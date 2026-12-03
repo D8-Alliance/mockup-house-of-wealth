@@ -12,10 +12,15 @@
     "lint": "tsc --noEmit",
     "dev:demo": "vite --mode demo --host=0.0.0.0 --port=3000 --strictPort",
     "build:demo": "vite build --mode demo",
+    "apk:demo": "node scripts/apk.mjs demo",
+    "apk:staging": "node scripts/apk.mjs staging",
+    "apk:icons": "node scripts/apk-icon-sources.mjs && capacitor-assets generate --android",
     "demo:record": "node scripts/demo-recorder.mjs",
     "demo:sanitize": "node scripts/demo-sanitize.mjs"
   },
   "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
     "@google/genai": "^2.4.0",
     "@tailwindcss/vite": "^4.1.14",
     "@vitejs/plugin-react": "^5.0.4",
@@ -29,6 +34,8 @@
     "vite": "^6.2.3"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.6.3",
     "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
     "@types/react": "^19.2.18",

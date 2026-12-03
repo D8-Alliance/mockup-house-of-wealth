@@ -8,3 +8,6 @@ coverage/
 !.env.example
 !.env.production.example
 !.env.demo
+!.env.apk
+dist-apk/
+apk/

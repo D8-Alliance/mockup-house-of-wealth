@@ -33,6 +33,9 @@ const MobileApp = lazy(loadScreens(() => import('./mobile/MobileApp')));
 // Show all dates in the user's country-node time zone (Malaysia: GMT+8), not the device's.
 installPlatformTimeZone();
 
+// The Android app (npm run build:apk) opens at the app's root: show the mini-app there, never the web app.
+if (import.meta.env.VITE_APK === 'true' && !isMobileApp()) window.history.replaceState(null, '', '/m/');
+
 const mobile = isMobileApp();
 // Only the mini-app follows the phone's dark mode (see the dark variant in index.css); the web app stays light.
 if (mobile) document.documentElement.classList.add('mini-app');

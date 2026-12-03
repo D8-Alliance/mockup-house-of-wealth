@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">House of Wealth</string>
+    <string name="title_activity_main">House of Wealth</string>
+    <string name="package_name">my.com.alhidayahgroup.houseofwealth</string>
+    <string name="custom_url_scheme">my.com.alhidayahgroup.houseofwealth</string>
+</resources>
