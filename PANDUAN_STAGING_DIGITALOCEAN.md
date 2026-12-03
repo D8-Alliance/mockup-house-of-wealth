@@ -370,22 +370,25 @@ Sebagai pengguna `how` di droplet:
 cd /opt/how
 git pull
 # Backend
-cd server 
+cd server
 npm ci
 npm run prisma:generate
-
-npx tsc -p tsconfig.json --incremental false
-Check that the entry file exists:
-ls -l dist/main.js
-@
 npm run build
-
+ls -l dist/main.js            # mesti wujud; jika tiada, lihat nota di bawah
 npm run prisma:migrate:deploy
 pm2 restart how-api
 pm2 status
+cd ..
 # Frontend
 npm ci
 npx vite build --outDir /opt/how-web --emptyOutDir
+```
+
+Jika `dist/main.js` tiada selepas `npm run build`, puncanya biasanya fail cache build lama (`tsconfig.json` menggunakan `incremental`). Bina semula tanpa cache, kemudian sambung dengan `npm run prisma:migrate:deploy`:
+
+```bash
+npx tsc -p tsconfig.json --incremental false
+ls -l dist/main.js
 ```
 
 Jika fail dalam `server/keycloak/themes/` (halaman log masuk dan daftar) berubah, cipta semula container Keycloak juga. Jangan guna `restart` sahaja: Keycloak menyimpan salinan fail CSS dan JS yang dimampatkan (gzip) dalam container, dan salinan itu tidak dipadam bila Keycloak dimulakan semula. Pelayar akan terus menerima CSS lama.
