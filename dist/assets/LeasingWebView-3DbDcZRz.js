@@ -1,0 +1,1 @@
+import{j as e}from"./index-Ct4sV3uB.js";import{aV as s}from"./beneficiaryApi-RW9Z48OE.js";import{M as a}from"./MobileLeasing-1f1L_RhG.js";const n=({lang:i})=>e.jsx(s,{fixed:i==="ms"?"ms":"en",children:e.jsx("div",{className:"leasing-web animate-fade-in text-slate-900 dark:text-white",children:e.jsx(a,{web:!0})})});export{n as LeasingWebView};
