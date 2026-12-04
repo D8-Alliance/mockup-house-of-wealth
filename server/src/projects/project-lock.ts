@@ -1,5 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
+import { DECIDING_REVIEW_STAGE, LEGACY_FINAL_STAGE } from '../ai/project-feasibility.dto';
 
 /**
  * Once a project has a final decision, anything that changes that decision (feasibility
@@ -24,10 +25,15 @@ export function assertProjectUnlocked(project: { status: string }, action: strin
   }
 }
 
-/** True when the latest feasibility revision carries an approved final committee decision. */
+/**
+ * True when the latest feasibility revision carries an approved deciding decision: the Investment Committee
+ * review, or for revisions decided before 2026-12-04 the former Final decision (which then decides, since the
+ * committee's approval only sent the analysis on to it).
+ */
 export async function hasCurrentFinalApproval(prisma: PrismaService, project: { projectId: string; organisationId: string; countryNodeId: string }) {
   const currentRevision = await prisma.projectFeasibilityRevision.findFirst({ where: { projectId: project.projectId, organisationId: project.organisationId, countryNodeId: project.countryNodeId }, orderBy: { revisionNumber: 'desc' }, select: { id: true } });
   if (!currentRevision) return false;
-  const approval = await prisma.projectApproval.findFirst({ where: { projectId: project.projectId, revisionId: currentRevision.id, stage: 'FINAL_DECISION', status: 'APPROVED' }, select: { id: true } });
-  return Boolean(approval);
+  const decisions = await prisma.projectApproval.findMany({ where: { projectId: project.projectId, revisionId: currentRevision.id, stage: { in: [DECIDING_REVIEW_STAGE, LEGACY_FINAL_STAGE] }, status: { not: 'SUPERSEDED' } }, select: { stage: true, status: true } });
+  const deciding = decisions.find((item) => item.stage === LEGACY_FINAL_STAGE) ?? decisions.find((item) => item.stage === DECIDING_REVIEW_STAGE);
+  return deciding?.status === 'APPROVED';
 }

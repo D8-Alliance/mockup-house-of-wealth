@@ -1,17 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { apiClient, BackendEvidenceRequirement, BackendFeasibilityAssessment } from '../../services/apiClient';
 
-/** The review stages a project's feasibility analysis passes, and who decides each (mirrors the server). */
+/** The review stages a project's feasibility analysis passes, and who decides each (mirrors the server). The Investment committee decides the project. */
 const STAGES: Array<{ key: string; label: string; who: string }> = [
   { key: 'FINANCE_REVIEW', label: 'Finance review', who: 'Finance Officer or Country Admin' },
   { key: 'RISK_REVIEW', label: 'Risk review', who: 'Risk Officer or Country Admin' },
   { key: 'COMPLIANCE_REVIEW', label: 'Compliance review', who: 'Compliance Officer or Country Admin' },
   { key: 'SHARIAH_REVIEW', label: 'Shariah review', who: 'Shariah Reviewer or Country Admin' },
   { key: 'INVESTMENT_COMMITTEE_REVIEW', label: 'Investment committee', who: 'Shariah Committee' },
-  { key: 'FINAL_DECISION', label: 'Final decision', who: 'Shariah Committee' },
 ];
 const EVIDENCE_LABELS: Record<string, string> = { FINANCIAL_MODEL: 'Financial model', CASHFLOW_FORECAST: 'Cashflow forecast', ASSET_VALUATION: 'Asset valuation', LEGAL_OWNERSHIP: 'Legal ownership' };
-const tone = (value: string) => (/ACCEPT|APPROV|VERIFIED|PASS/i.test(value) ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : /REJECT|FAIL|MISSING/i.test(value) ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300' : /CHANGE|REVIEW|WARN/i.test(value) ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300' : 'bg-slate-500/10 text-slate-600 dark:text-slate-300');
+const tone = (value: string) => (/ACCEPT|APPROV|VERIFIED|PASS/i.test(value) ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : /REJECT|FAIL|MISSING/i.test(value) ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300' : /PRECHECK|REQUIRES_REVIEW/i.test(value) ? 'bg-yellow-500/15 text-yellow-800 dark:text-yellow-300' : /CHANGE|REVIEW|WARN/i.test(value) ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300' : 'bg-slate-500/10 text-slate-600 dark:text-slate-300');
 const words = (value?: string | null) => (value ?? '').replaceAll('_', ' ').toLowerCase();
 
 /** What the reviewers decided so far, what the AI pre-check found, and the state of each piece of evidence. */
@@ -25,7 +24,8 @@ export const ProjectDueDiligencePanel: React.FC<{ projectId: string }> = ({ proj
   }, [projectId]);
 
   const decisionFor = (stage: string) => [...(analysis?.reviewHistory ?? [])].reverse().find((entry) => entry.stage === stage);
-  const reached = (stage: string) => STAGES.findIndex((item) => item.key === stage);
+  // Analyses decided before 2026-12-04 can sit at the former FINAL_DECISION stage, past every stage listed.
+  const reached = (stage: string) => stage === 'FINAL_DECISION' ? STAGES.length : STAGES.findIndex((item) => item.key === stage);
   const current = analysis ? reached(analysis.reviewStage) : -1;
 
   return (

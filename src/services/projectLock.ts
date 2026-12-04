@@ -1,4 +1,4 @@
-// Mirrors server/src/projects/project-lock.ts. After a final decision, actions that would
+// Mirrors server/src/projects/project-lock.ts. After the Investment Committee decision, actions that would
 // change it (feasibility re-runs, evidence changes, contract structuring) are locked until a
 // Country Admin reopens the project.
 export const LOCKED_PROJECT_STATUSES = ['APPROVED', 'FUNDING_OPEN', 'POOLING', 'FUNDED', 'EXECUTION', 'PROFIT_DISTRIBUTION', 'COMPLETED', 'REJECTED'];

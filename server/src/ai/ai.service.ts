@@ -16,7 +16,7 @@ import * as XLSX from 'xlsx';
 import { AiProvider } from './ai.provider';
 import { AiDecisionDto, ChatDto, ContractAdvisorDto, ContractDraftDto, ContractRetrievalDto, DueDiligenceDto, RagDocumentDto, RagReviewDto, RagSearchDto, RagSupersedeDto, RagUploadMetadataDto, ShariahAnalyzeDto, ShariahValidationDto } from './ai.dto';
 import { scopeOf } from './ai.types';
-import { FEASIBILITY_REVIEWER_ROLES, FeasibilityReviewStage } from './project-feasibility.dto';
+import { DECIDING_REVIEW_STAGE, FEASIBILITY_REVIEWER_ROLES, FeasibilityReviewStage } from './project-feasibility.dto';
 import { GroundedAnswer, groundAnswer, labelSources, noSourcesAnswer } from './ai-citations';
 import { chunkPages, chunkText, cleanPages, expandQuery, extractPdfPages, MIN_KEYWORD_SCORE, queryVariants, RagChunkInput, scoreChunk } from './rag-text';
 import { RAG_EMBEDDING_DIMENSIONS, RagEmbeddingService } from './rag-embedding.service';
@@ -578,7 +578,7 @@ export class AiService {
     if (!run || (run.input as { projectId?: string }).projectId !== projectId) throw new NotFoundException('Project feasibility run not found');
     if (!input.comment?.trim()) throw new BadRequestException('A review comment is required.');
 
-    const nextStage: Record<string, string> = { DRAFT: 'FINANCE_REVIEW', FINANCE_REVIEW: 'RISK_REVIEW', RISK_REVIEW: 'COMPLIANCE_REVIEW', COMPLIANCE_REVIEW: 'SHARIAH_REVIEW', SHARIAH_REVIEW: 'INVESTMENT_COMMITTEE_REVIEW', INVESTMENT_COMMITTEE_REVIEW: 'FINAL_DECISION' };
+    const nextStage: Record<string, string> = { DRAFT: 'FINANCE_REVIEW', FINANCE_REVIEW: 'RISK_REVIEW', RISK_REVIEW: 'COMPLIANCE_REVIEW', COMPLIANCE_REVIEW: 'SHARIAH_REVIEW', SHARIAH_REVIEW: 'INVESTMENT_COMMITTEE_REVIEW' };
     // The sponsor's own organisation never decides a review stage of its own project (segregation of duties).
     if (!FEASIBILITY_REVIEWER_ROLES[run.reviewStage as FeasibilityReviewStage]?.includes(actor.role)) throw new ForbiddenException('Your role cannot perform this feasibility review stage.');
     // DRAFT is the sponsor sending the analysis to review; every later stage is decided from outside the project's organisation.
@@ -587,7 +587,8 @@ export class AiService {
     }
     // Reviewers only see submitted projects, so the analysis goes to Finance once the project itself is submitted.
     if (run.reviewStage === 'DRAFT' && project.status === 'DRAFT') throw new ConflictException('Submit the project for review first (project roadmap: Project submitted for review); Finance cannot see a draft project.');
-    const isFinalCommitteeReview = run.reviewStage === 'FINAL_DECISION';
+    // The Investment Committee's decision is the last one: it approves, rejects or returns the project.
+    const isFinalCommitteeReview = run.reviewStage === DECIDING_REVIEW_STAGE;
     const accepted = ['ACCEPTED', 'ACCEPTED_WITH_CONDITIONS'].includes(input.decision);
     const targetStage = isFinalCommitteeReview || !accepted ? run.reviewStage : nextStage[run.reviewStage];
     if (!targetStage || (accepted && !isFinalCommitteeReview && ![run.reviewStage, targetStage].includes(input.reviewStage)) || (!accepted && input.reviewStage !== run.reviewStage) || (isFinalCommitteeReview && input.reviewStage !== run.reviewStage)) throw new BadRequestException(`Invalid feasibility review transition from ${run.reviewStage} to ${input.reviewStage}`);
@@ -600,8 +601,8 @@ export class AiService {
       if (!revision) throw new ConflictException('Feasibility analysis revision is missing; review cannot be recorded.');
       const currentRevision = await tx.projectFeasibilityRevision.findFirst({ where: { projectId, organisationId: project.organisationId, countryNodeId: project.countryNodeId }, orderBy: { revisionNumber: 'desc' }, select: { id: true } });
       if (currentRevision?.id !== revision.id) throw new ConflictException('This analysis revision is superseded; review the latest revision instead.');
-      if (isFinalCommitteeReview && await tx.projectApproval.findFirst({ where: { revisionId: revision.id, stage: 'FINAL_DECISION', status: { not: 'SUPERSEDED' } }, select: { id: true } })) {
-        throw new ConflictException('A final decision is already recorded for this revision. Run a new feasibility analysis to decide again.');
+      if (isFinalCommitteeReview && await tx.projectApproval.findFirst({ where: { revisionId: revision.id, stage: DECIDING_REVIEW_STAGE, status: { not: 'SUPERSEDED' } }, select: { id: true } })) {
+        throw new ConflictException('The Investment Committee decision is already recorded for this revision. Run a new feasibility analysis to decide again.');
       }
       // Re-read under the lock: the stage must still be the one this review was validated against,
       // and the history must include any decision recorded meanwhile.
@@ -615,7 +616,7 @@ export class AiService {
       // One active decision per stage: a new decision replaces an earlier one (e.g. after REQUEST_CHANGES).
       await tx.projectApproval.updateMany({ where: { revisionId: revision.id, stage: run.reviewStage, status: { not: 'SUPERSEDED' } }, data: { status: 'SUPERSEDED', supersededAt: new Date() } });
       await tx.projectApproval.create({ data: { projectId, revisionId: revision.id, organisationId: project.organisationId, countryNodeId: project.countryNodeId, stage: run.reviewStage, status: reviewStatus, decision: input.decision, reviewerId: actor.userId, reviewerRole: actor.role, comment: input.comment.trim(), supportingEvidence: input.supportingEvidence || [] } });
-      if (run.reviewStage === 'FINAL_DECISION') {
+      if (isFinalCommitteeReview) {
         await tx.project.update({ where: { projectId }, data: { status: input.decision === 'REJECTED' ? 'REJECTED' : input.decision === 'REQUEST_CHANGES' ? 'DUE_DILIGENCE' : 'APPROVED' } });
       }
       return updatedRun;
@@ -635,7 +636,6 @@ export class AiService {
       COMPLIANCE_REVIEW: ['Documents', 'Regulatory requirements'],
       SHARIAH_REVIEW: ['Contract structure', 'Shariah concerns'],
       INVESTMENT_COMMITTEE_REVIEW: ['Final human investment decision'],
-      FINAL_DECISION: ['Final human investment decision'],
     };
     return responsibilities[stage] || ['Project submission and readiness for formal review'];
   }

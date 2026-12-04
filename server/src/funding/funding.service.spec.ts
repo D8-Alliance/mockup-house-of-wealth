@@ -41,7 +41,7 @@ function actor(
 const prismaMock = {
   project: { findUnique: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
   projectFeasibilityRevision: { findFirst: jest.fn() },
-  projectApproval: { findFirst: jest.fn() },
+  projectApproval: { findFirst: jest.fn(), findMany: jest.fn() },
   projectMilestone: { findFirst: jest.fn(), update: jest.fn() },
   projectLifecycleEvent: { create: jest.fn() },
   wealthPool: { findFirst: jest.fn() },
@@ -173,7 +173,7 @@ describe('FundingService tranche requests', () => {
   const sponsor = () => actor('Project Sponsor', 'CN-MYS', 'ORG-A');
   const approvedRevision = () => {
     prismaMock.projectFeasibilityRevision.findFirst.mockResolvedValue({ id: 'REV-1' });
-    prismaMock.projectApproval.findFirst.mockResolvedValue({ id: 'APR-1' });
+    prismaMock.projectApproval.findMany.mockResolvedValue([{ stage: 'INVESTMENT_COMMITTEE_REVIEW', status: 'APPROVED' }]);
   };
 
   it('asks for one tranche, for the amount set on it, once the pool has raised the funding', async () => {

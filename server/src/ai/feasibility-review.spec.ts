@@ -20,7 +20,7 @@ function setup(stage: string, options: { activeFinal?: boolean; latestRevisionId
   const state = {
     stage,
     history: [] as unknown[],
-    approvals: options.activeFinal ? [{ id: 'A0', revisionId: 'REV-1', stage: 'FINAL_DECISION', status: 'APPROVED' }] : [] as Array<{ id: string; revisionId: string; stage: string; status: string }>,
+    approvals: options.activeFinal ? [{ id: 'A0', revisionId: 'REV-1', stage: 'INVESTMENT_COMMITTEE_REVIEW', status: 'APPROVED' }] : [] as Array<{ id: string; revisionId: string; stage: string; status: string }>,
     locks: 0,
   };
   const run = { id: 'RUN-1', input: { projectId: 'P1' }, reviewStage: stage, reviewHistory: [] };
@@ -51,17 +51,19 @@ function setup(stage: string, options: { activeFinal?: boolean; latestRevisionId
 }
 
 describe('AiService.reviewProjectFeasibility', () => {
-  it('records the final decision once, under the project lock', async () => {
-    const { service, state, tx } = setup('FINAL_DECISION');
-    await service.reviewProjectFeasibility(committee, 'P1', 'RUN-1', { reviewStage: 'FINAL_DECISION', decision: 'ACCEPTED', comment: 'Approved by committee' });
+  it('lets the Investment Committee decide the project, once, under the project lock', async () => {
+    const { service, state, tx } = setup('INVESTMENT_COMMITTEE_REVIEW');
+    await service.reviewProjectFeasibility(committee, 'P1', 'RUN-1', { reviewStage: 'INVESTMENT_COMMITTEE_REVIEW', decision: 'ACCEPTED', comment: 'Approved by committee' });
     expect(state.locks).toBe(1);
+    // It is the last stage: the analysis stays there and the project is approved.
+    expect(state.stage).toBe('INVESTMENT_COMMITTEE_REVIEW');
     expect(state.approvals.filter((item) => item.status !== 'SUPERSEDED')).toHaveLength(1);
     expect(tx.project.update).toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'APPROVED' } }));
   });
 
-  it('refuses a second final decision on the same revision', async () => {
-    const { service, tx } = setup('FINAL_DECISION', { activeFinal: true });
-    await expect(service.reviewProjectFeasibility(committee, 'P1', 'RUN-1', { reviewStage: 'FINAL_DECISION', decision: 'REJECTED', comment: 'Changed my mind' })).rejects.toThrow(/final decision is already recorded/);
+  it('refuses a second Investment Committee decision on the same revision', async () => {
+    const { service, tx } = setup('INVESTMENT_COMMITTEE_REVIEW', { activeFinal: true });
+    await expect(service.reviewProjectFeasibility(committee, 'P1', 'RUN-1', { reviewStage: 'INVESTMENT_COMMITTEE_REVIEW', decision: 'REJECTED', comment: 'Changed my mind' })).rejects.toThrow(/Investment Committee decision is already recorded/);
     expect(tx.projectApproval.create).not.toHaveBeenCalled();
     expect(tx.project.update).not.toHaveBeenCalled();
   });

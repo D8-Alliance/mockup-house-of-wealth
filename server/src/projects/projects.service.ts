@@ -147,7 +147,7 @@ export class ProjectsService {
     }
     // Approval and reopening have their own governed paths; a plain status change must not bypass them.
     if (isProjectLocked(project.status) && ['DRAFT', 'DUE_DILIGENCE'].includes(dto.status)) throw new ConflictException('An approved or rejected project can only return to due diligence through Reopen project.');
-    if (dto.status === 'APPROVED' && project.status !== 'APPROVED' && !(await hasCurrentFinalApproval(this.prisma, project))) throw new ConflictException('A project becomes APPROVED only through the final committee decision on its current feasibility revision.');
+    if (dto.status === 'APPROVED' && project.status !== 'APPROVED' && !(await hasCurrentFinalApproval(this.prisma, project))) throw new ConflictException('A project becomes APPROVED only through the Investment Committee decision on its current feasibility revision.');
     if (project.status === 'DRAFT' && dto.status === 'DUE_DILIGENCE') {
       const safeguards = await safeguardFacts(this.prisma, projectId);
       if (safeguards && safeguards.capital.pledged < safeguards.capital.required) throw new ConflictException(`Pledge the sponsor's own capital before submitting: at least ${safeguards.capital.pct}% of the project cost (${safeguards.currency} ${safeguards.capital.required.toLocaleString('en-MY', { minimumFractionDigits: 2 })}); ${safeguards.currency} ${safeguards.capital.pledged.toLocaleString('en-MY', { minimumFractionDigits: 2 })} is pledged.`);
@@ -212,12 +212,14 @@ export class ProjectsService {
     return this.prisma.projectMilestone.update({ where: { id: milestoneId }, data: { completionPct: dto.completionPct === undefined ? undefined : Math.max(0, Math.min(100, dto.completionPct)), status: dto.status, shariahSignoff: dto.shariahSignoff, auditorSignoff: dto.auditorSignoff } });
   }
 
-  private async ensureMilestones(project: { projectId: string; organisationId: string; countryNodeId: string; fundingRequired: Prisma.Decimal; status: string }) {
-    const existing = await this.prisma.projectMilestone.findMany({ where: { projectId: project.projectId }, orderBy: { createdAt: 'asc' } });
-    if (existing.length) return { ...project, milestones: existing };
-    const titles = ['Project information and sponsor evidence', 'Shariah term sheet review', 'Due diligence and risk clearance', 'Funding, execution and completion'];
-    await this.prisma.projectMilestone.createMany({ data: titles.map((title, index) => ({ projectId: project.projectId, organisationId: project.organisationId, countryNodeId: project.countryNodeId, title, completionPct: index === 0 && project.status !== 'DRAFT' ? 100 : 0, status: index === 0 && project.status !== 'DRAFT' ? 'COMPLETED' : 'UPCOMING', disbursementAmount: 0 })) });
-    return { ...project, milestones: await this.prisma.projectMilestone.findMany({ where: { projectId: project.projectId }, orderBy: { createdAt: 'asc' } }) };
+  /**
+   * The project with its disbursement tranches, so the sponsor's first tranche is M1. Older projects also have four
+   * review-stage milestones with no amount (created automatically before 2026-12-04); they repeat the project roadmap
+   * and are left out. Every tranche has an amount (addMilestone requires one).
+   */
+  private async ensureMilestones<T extends { projectId: string }>(project: T) {
+    const milestones = await this.prisma.projectMilestone.findMany({ where: { projectId: project.projectId, disbursementAmount: { gt: 0 } }, orderBy: { createdAt: 'asc' } });
+    return { ...project, milestones };
   }
 
   async get(id: string, user: AuthenticatedUser) {

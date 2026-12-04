@@ -19,15 +19,38 @@ const SECTIONS: Array<{ key: 'summary' | 'evidence' | 'shariah' | 'financial' | 
 const SPONSOR_ROLES = ['Project Sponsor', 'Project Manager', 'Organization Admin'];
 /** Plain words for the cashflow source the analysis found. */
 const CASHFLOW_SOURCE: Record<string, string> = { NOT_AVAILABLE: 'no cashflow projection submitted yet', DOCUMENT: 'the uploaded cashflow projection', PROJECT_RECORD: 'the project record' };
-const reviewStages = ['DRAFT', 'FINANCE_REVIEW', 'RISK_REVIEW', 'COMPLIANCE_REVIEW', 'SHARIAH_REVIEW', 'INVESTMENT_COMMITTEE_REVIEW', 'FINAL_DECISION'];
+/** The review stages in order; the Investment Committee's decision is the last one and approves or rejects the project. */
+const reviewStages = ['DRAFT', 'FINANCE_REVIEW', 'RISK_REVIEW', 'COMPLIANCE_REVIEW', 'SHARIAH_REVIEW', 'INVESTMENT_COMMITTEE_REVIEW'];
+const stageWords = (stage: string) => stage.replaceAll('_', ' ').toLowerCase();
+
+/**
+ * What the reviewer confirms before a decision is recorded: it carries their name in the review history and cannot
+ * be taken back, and the Investment Committee's decision settles the project.
+ */
+const reviewConfirmation = (stage: string, decision: string, nextStage?: string) => {
+  const recorded = 'It is recorded under your name and cannot be undone.';
+  if (stage === 'DRAFT') return `Send the feasibility analysis to the finance review? ${recorded}`;
+  const accepted = ['ACCEPTED', 'ACCEPTED_WITH_CONDITIONS'].includes(decision);
+  const conditions = decision === 'ACCEPTED_WITH_CONDITIONS' ? ' with conditions' : '';
+  if (stage === 'INVESTMENT_COMMITTEE_REVIEW') {
+    if (accepted) return `Approve the project${conditions}? This is the Investment Committee decision: the project becomes Approved and a wealth pool can be launched. ${recorded}`;
+    if (decision === 'REJECTED') return `Reject the project? This is the Investment Committee decision: the project becomes Rejected. ${recorded}`;
+    return `Send the project back for changes? It returns to due diligence and needs a new feasibility analysis. ${recorded}`;
+  }
+  if (accepted) return `Approve the ${stageWords(stage)}${conditions} and send the analysis to the ${nextStage ? stageWords(nextStage) : 'next stage'}? ${recorded}`;
+  if (decision === 'REJECTED') return `Reject the analysis at the ${stageWords(stage)}? ${recorded}`;
+  return `Ask for changes at the ${stageWords(stage)}? ${recorded}`;
+};
+
+/** Where a stage sits in the list; analyses decided before 2026-12-04 can still sit at the former FINAL_DECISION stage, after all of them. */
+const stagePosition = (stage: string) => stage === 'FINAL_DECISION' ? reviewStages.length : reviewStages.indexOf(stage);
 const reviewRoles: Record<string, string[]> = {
   DRAFT: ['Project Sponsor', 'Project Manager', 'Country Admin', 'Organization Admin'],
   FINANCE_REVIEW: ['Finance Officer', 'Country Admin'],
   RISK_REVIEW: ['Risk Officer', 'Country Admin'],
   COMPLIANCE_REVIEW: ['Compliance Officer', 'Country Admin'],
   SHARIAH_REVIEW: ['Shariah Reviewer', 'Shariah Advisor', 'Country Admin'],
-  INVESTMENT_COMMITTEE_REVIEW: ['Shariah Committee'],
-  FINAL_DECISION: ['Shariah Committee']
+  INVESTMENT_COMMITTEE_REVIEW: ['Shariah Committee']
 };
 
 /** With projectId (inside a project's page) the analysis is for that project and the project picker is hidden. */
@@ -160,6 +183,7 @@ export const AIProjectAnalyzer: React.FC<{ user: any; projectId?: string }> = ({
     const nextStage = reviewStages[reviewStages.indexOf(currentStage) + 1];
     if (!reviewRoles[currentStage]?.includes(user.role)) return;
     if (!reviewComment.trim()) { setError('A reviewer comment is required.'); return; }
+    if (!window.confirm(reviewConfirmation(currentStage, decision, nextStage))) return;
     const targetStage = ['ACCEPTED', 'ACCEPTED_WITH_CONDITIONS'].includes(decision) && nextStage ? nextStage : currentStage;
     try {
       const updated = await apiClient.reviewProjectFeasibility(selectedProjectId, projectData.id, { reviewStage: targetStage, decision, comment: reviewComment, supportingEvidence: reviewEvidence.split('\n').map((item) => item.trim()).filter(Boolean) });
@@ -187,11 +211,15 @@ export const AIProjectAnalyzer: React.FC<{ user: any; projectId?: string }> = ({
     ? `${value.toLocaleString(undefined, { maximumFractionDigits: 2 })}${suffix}`
     : '—';
   const confidence = projectData?.confidence as any;
+  // Green: done. Yellow: uploaded and pre-checked, waiting for a human reviewer to verify. Orange: still in progress.
+  // Red: missing.
   const statusClass = (status: string) => status === 'COMPLETED' || status === 'AVAILABLE' || status === 'VERIFIED'
     ? 'bg-emerald-100 text-emerald-800'
-    : status === 'PARTIAL' || status === 'UPLOADED' || status === 'AI_PROCESSING'
-      ? 'bg-amber-100 text-amber-800'
-      : 'bg-rose-100 text-rose-800';
+    : status === 'AI_PRECHECKED' || status === 'REQUIRES_REVIEW'
+      ? 'bg-yellow-100 text-yellow-800'
+      : status === 'PARTIAL' || status === 'UPLOADED' || status === 'AI_PROCESSING' || status === 'PENDING'
+        ? 'bg-orange-100 text-orange-800'
+        : 'bg-rose-100 text-rose-800';
   const priorityClass = (priority: string) => priority === 'Critical' ? 'text-rose-700' : priority === 'High' ? 'text-amber-700' : 'text-slate-600';
   const evidenceTypeFor = (name: string) => name === 'Financial Model' || name === 'Financial Model Evidence' ? 'FINANCIAL_MODEL' : name === 'Cashflow Forecast' || name === 'Cashflow Projection' ? 'CASHFLOW_FORECAST' : name === 'Valuation Report' || name === 'Asset Valuation' ? 'ASSET_VALUATION' : name === 'Legal Documents' || name === 'Legal Ownership Documents' ? 'LEGAL_OWNERSHIP' : undefined;
   const requirementFor = (name: string) => evidenceRequirements.find((item) => item.evidenceType === evidenceTypeFor(name));
@@ -270,8 +298,8 @@ export const AIProjectAnalyzer: React.FC<{ user: any; projectId?: string }> = ({
         {section === 'review' && <>
         <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
           <div className="flex items-center justify-between"><span className="text-[10px] font-extrabold uppercase tracking-wider text-purple-600">Human review workflow</span><span className="rounded-full bg-purple-500/10 px-2 py-1 text-[10px] font-black text-purple-700">{projectData.reviewStage?.replaceAll('_', ' ')}</span></div>
-           <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px] font-bold">{reviewStages.map((stage, index) => <React.Fragment key={stage}><span className={index < reviewStages.indexOf(projectData.reviewStage) ? 'rounded-xl bg-emerald-100 px-2.5 py-1 text-emerald-800' : index === reviewStages.indexOf(projectData.reviewStage) ? 'rounded-xl bg-purple-100 px-2.5 py-1 text-purple-800' : 'rounded-xl bg-slate-100 px-2.5 py-1 text-slate-500'}>{stage?.replaceAll('_', ' ')}</span>{index < reviewStages.length - 1 && <span className="text-slate-400">→</span>}</React.Fragment>)}</div>
-           <div className="mt-2 rounded-xl bg-slate-50 p-2.5 text-[10px] text-slate-600 dark:bg-slate-900 dark:text-slate-300"><strong>Current status:</strong> {projectData.reviewStage === 'DRAFT' ? 'AI DRAFT · AWAITING SUBMISSION' : projectData.reviewStage === 'FINAL_DECISION' ? 'FINAL DECISION' : 'IN REVIEW'} · <strong>Responsibility:</strong> {projectData.roleResponsibility?.join(', ') || 'Project submission and readiness for formal review'}</div>
+           <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px] font-bold">{reviewStages.map((stage, index) => <React.Fragment key={stage}><span className={index < stagePosition(projectData.reviewStage) ? 'rounded-xl bg-emerald-100 px-2.5 py-1 text-emerald-800' : index === stagePosition(projectData.reviewStage) ? 'rounded-xl bg-purple-100 px-2.5 py-1 text-purple-800' : 'rounded-xl bg-slate-100 px-2.5 py-1 text-slate-500'}>{stage?.replaceAll('_', ' ')}</span>{index < reviewStages.length - 1 && <span className="text-slate-400">→</span>}</React.Fragment>)}</div>
+           <div className="mt-2 rounded-xl bg-slate-50 p-2.5 text-[10px] text-slate-600 dark:bg-slate-900 dark:text-slate-300"><strong>Current status:</strong> {projectData.reviewStage === 'DRAFT' ? 'AI DRAFT · AWAITING SUBMISSION' : projectData.reviewStage === 'INVESTMENT_COMMITTEE_REVIEW' ? 'INVESTMENT COMMITTEE · DECIDES THE PROJECT' : projectData.reviewStage === 'FINAL_DECISION' ? 'DECIDED' : 'IN REVIEW'} · <strong>Responsibility:</strong> {projectData.roleResponsibility?.join(', ') || 'Project submission and readiness for formal review'}</div>
            {canReviewCurrentStage && projectData.reviewStage === 'DRAFT' && <div className="mt-3 space-y-2 rounded-xl border border-purple-100 p-3 dark:border-purple-800/50"><p className="text-[11px] text-slate-600 dark:text-slate-300">Send this analysis to the reviewers. Finance reviews it first, then Risk, Compliance, Shariah and the committee.</p>{selectedProjectStatus === 'DRAFT' && <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">Submit the project for review first (project roadmap: Project submitted for review). Reviewers cannot see a draft project.</p>}<textarea value={reviewComment} onChange={(event) => setReviewComment(event.target.value)} placeholder="A note for the reviewers (required), e.g. what changed since the last analysis" className="min-h-9 w-full rounded-xl border border-slate-200 bg-white p-2 text-[11px] dark:border-slate-700 dark:bg-slate-900" /><button onClick={() => { setReviewDecision('ACCEPTED'); void advanceReview('ACCEPTED'); }} disabled={!reviewComment.trim() || selectedProjectStatus === 'DRAFT'} title={selectedProjectStatus === 'DRAFT' ? 'Submit the project for review first' : undefined} className="rounded-xl bg-purple-600 px-3 py-2 text-[11px] font-extrabold text-white disabled:opacity-50">Send to Finance review</button></div>}
            {canReviewCurrentStage && projectData.reviewStage !== 'DRAFT' && <div className="mt-3 space-y-2 rounded-xl border border-purple-100 p-3 dark:border-purple-800/50"><div className="flex flex-col gap-2 sm:flex-row"><select value={reviewDecision} onChange={(event) => setReviewDecision(event.target.value)} className="rounded-xl border border-slate-200 bg-white p-2 text-[11px] font-bold dark:border-slate-700 dark:bg-slate-900"><option value="ACCEPTED">Approved and advance</option><option value="ACCEPTED_WITH_CONDITIONS">Approved with conditions</option><option value="REQUEST_CHANGES">Request changes</option><option value="REJECTED">Rejected</option></select><textarea value={reviewComment} onChange={(event) => setReviewComment(event.target.value)} placeholder="Required reviewer comment" className="min-h-9 flex-1 rounded-xl border border-slate-200 bg-white p-2 text-[11px] dark:border-slate-700 dark:bg-slate-900" /></div><textarea value={reviewEvidence} onChange={(event) => setReviewEvidence(event.target.value)} placeholder="Supporting evidence references (one per line)" className="min-h-12 w-full rounded-xl border border-slate-200 bg-white p-2 text-[11px] dark:border-slate-700 dark:bg-slate-900" /><button onClick={() => void advanceReview()} className="rounded-xl bg-purple-600 px-3 py-2 text-[11px] font-extrabold text-white">Record the {projectData.reviewStage?.replaceAll('_', ' ').toLowerCase()} decision</button></div>}
           <p className="mt-2 text-[10px] text-slate-500">Every reviewer, date, decision, comment, and transition is audit logged. AI cannot approve funding.</p>

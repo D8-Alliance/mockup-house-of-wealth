@@ -29,16 +29,6 @@ import { openAiEngineSection, preferAiProject } from '../../ai/aiEngineNavigatio
 
 const PROJECT_CATEGORIES: SponsorProject['category'][] = ['Green Energy & Solar', 'Agro-Industrial', 'SME Export', 'Commercial Real Estate', 'Social Waqf Housing'];
 
-const defaultProjectMilestones = (projectId: string, funding: number, workflowStage: WorkflowStage): ProjectMilestone[] => {
-  const stages: { title: string; status: ProjectMilestone['status']; completionPct: number }[] = [
-    { title: 'Project information and sponsor evidence', status: workflowStage === 'Draft' ? 'In Progress' : 'Completed', completionPct: workflowStage === 'Draft' ? 50 : 100 },
-    { title: 'Shariah term sheet review', status: workflowStage === 'Shariah Review' ? 'Pending Verification' : workflowStage === 'Draft' ? 'Upcoming' : 'Completed', completionPct: workflowStage === 'Shariah Review' ? 50 : workflowStage === 'Draft' ? 0 : 100 },
-    { title: 'Due diligence and risk clearance', status: workflowStage === 'Approved' ? 'In Progress' : 'Upcoming', completionPct: workflowStage === 'Approved' ? 25 : 0 },
-    { title: 'Funding, execution and completion', status: 'Upcoming', completionPct: 0 },
-  ];
-  return stages.map((stage, index) => ({ id: `${projectId}-M${index + 1}`, title: stage.title, targetDate: new Date(Date.now() + (index + 1) * 30 * 86400000).toISOString().slice(0, 10), completionPct: stage.completionPct, disbursementAmount: 0, status: stage.status, shariahSignoff: stage.completionPct === 100, auditorSignoff: stage.completionPct === 100 }));
-};
-
 /** The portal's stage for each lifecycle status on the server. */
 const STAGE_OF_STATUS: Record<string, WorkflowStage> = { DRAFT: 'Draft', DUE_DILIGENCE: 'Shariah Review', APPROVED: 'Approved', FUNDING_OPEN: 'Funding Open', POOLING: 'Pooling', FUNDED: 'Funded', EXECUTION: 'Execution', PROFIT_DISTRIBUTION: 'Profit Distribution', COMPLETED: 'Completed' };
 const stageOf = (status: string): WorkflowStage => STAGE_OF_STATUS[status] ?? 'Draft';
@@ -146,7 +136,7 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
           workflowStage: stageOf(item.status),
           serverStatus: item.status,
           healthScore: 0,
-           milestones: item.milestones?.map((milestone) => ({ id: milestone.id, title: milestone.title, targetDate: milestone.targetDate ? milestone.targetDate.slice(0, 10) : '', completionPct: milestone.completionPct, disbursementAmount: Number(milestone.disbursementAmount), status: milestone.status === 'RELEASED' ? 'Released' : milestone.status === 'COMPLETED' ? 'Completed' : milestone.status === 'IN_PROGRESS' ? 'In Progress' : milestone.status === 'PENDING_VERIFICATION' ? 'Pending Verification' : 'Upcoming', shariahSignoff: milestone.shariahSignoff, auditorSignoff: milestone.auditorSignoff })) || defaultProjectMilestones(item.projectId, Number(item.fundingRequired), stageOf(item.status)),
+           milestones: item.milestones?.map((milestone) => ({ id: milestone.id, title: milestone.title, targetDate: milestone.targetDate ? milestone.targetDate.slice(0, 10) : '', completionPct: milestone.completionPct, disbursementAmount: Number(milestone.disbursementAmount), status: milestone.status === 'RELEASED' ? 'Released' : milestone.status === 'COMPLETED' ? 'Completed' : milestone.status === 'IN_PROGRESS' ? 'In Progress' : milestone.status === 'PENDING_VERIFICATION' ? 'Pending Verification' : 'Upcoming', shariahSignoff: milestone.shariahSignoff, auditorSignoff: milestone.auditorSignoff })) ?? [],
           disbursements: [],
           documents: [],
           team: [],

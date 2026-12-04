@@ -47,7 +47,7 @@ export const MS_ROADMAP_TEXT: Record<string, string> = {
   'Submitted.': 'Sudah dihantar.',
   'Approved: agreements can be signed and the project can be funded.': 'Diluluskan: perjanjian boleh ditandatangani dan projek boleh dibiayai.',
   'Rejected. A Country Admin can reopen it.': 'Ditolak. Country Admin boleh membukanya semula.',
-  'After you submit: Finance, Risk, Compliance, Shariah, Investment committee, Final decision.': 'Selepas anda hantar: Kewangan, Risiko, Pematuhan, Shariah, Jawatankuasa pelaburan, Keputusan muktamad.',
+  'After you submit: Finance, Risk, Compliance, Shariah, then the Investment committee decides.': 'Selepas anda hantar: Kewangan, Risiko, Pematuhan, Shariah, kemudian Jawatankuasa pelaburan membuat keputusan.',
   'Run the feasibility analysis: the review works on it.': 'Jalankan analisis kebolehlaksanaan: semakan dibuat berdasarkannya.',
   'An approved partnership has no agreement yet: generate it from the partnership.': 'Perkongsian yang diluluskan belum ada perjanjian: jana daripada perkongsian itu.',
   'Each approved partnership gets one agreement, agreed by both sides and reviewed by Legal and Shariah.': 'Setiap perkongsian yang diluluskan mendapat satu perjanjian, dipersetujui kedua-dua pihak dan disemak oleh Legal dan Shariah.',
@@ -70,7 +70,7 @@ export const MS_ROADMAP_TEXT: Record<string, string> = {
 /** The review stages the server names in "Now at: …". */
 const REVIEW_STAGE_MS: Record<string, string> = {
   'Send the feasibility analysis to review': 'Hantar analisis kebolehlaksanaan untuk semakan', 'Finance review': 'Semakan Kewangan', 'Risk review': 'Semakan Risiko',
-  'Compliance review': 'Semakan Pematuhan', 'Shariah review': 'Semakan Shariah', 'Investment committee': 'Jawatankuasa pelaburan', 'Final decision': 'Keputusan muktamad',
+  'Compliance review': 'Semakan Pematuhan', 'Shariah review': 'Semakan Shariah', 'Investment committee': 'Jawatankuasa pelaburan',
 };
 
 export const MS_ROADMAP_PATTERNS: Array<[RegExp, string | ((match: RegExpExecArray) => string)]> = [

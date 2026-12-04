@@ -167,12 +167,15 @@ export const EndToEndWorkflowExplorer: React.FC<EndToEndWorkflowExplorerProps> =
         return {
           ...base,
           title: label(review.stage),
-          description: `The ${label(review.stage).toLowerCase()} decides whether the feasibility analysis moves to the next stage, goes back for changes or is rejected.`,
+          description: review.stage === 'INVESTMENT_COMMITTEE_REVIEW'
+            ? 'The Investment Committee decides the project: it approves it, rejects it or sends it back for changes.'
+            : `The ${label(review.stage).toLowerCase()} decides whether the feasibility analysis moves to the next stage, goes back for changes or is rejected.`,
           note: `${review.who} decides in ${FEASIBILITY_SCREEN}.`,
         };
       }
+      // An analysis decided at the former Final decision stage (before 2026-12-04) that asked for changes.
       if (reviewStage === 'FINAL_DECISION') {
-        return { ...base, title: 'Final decision', description: 'The Shariah Committee gives the final investment decision, which approves or rejects the project.', note: `The Shariah Committee decides in ${FEASIBILITY_SCREEN}.` };
+        return { ...base, title: 'Changes requested', description: 'The decision asked for changes. Run a new feasibility analysis and send it to review again.', note: `The project sponsor does this in ${FEASIBILITY_SCREEN}.` };
       }
       return {
         ...base,
