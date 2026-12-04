@@ -19,11 +19,14 @@ const text = (value: unknown): string | null => (typeof value === 'string' && va
  * checks (instant, always the same for the same data), and on request an AI summary, questions for
  * the parties and a draft note the reviewer can use.
  */
-export const ReviewChecksPanel: React.FC<{ engagementId: string; defaultTrack: Track; onUseNote: (note: string, aiRunId: string) => void; /** What failed on the reviewer's own track, and what the AI suggested: approving against them needs a reason. */ onSignals?: (signals: { failed: string[]; aiSuggested: string | null }) => void }> = ({ engagementId, defaultTrack, onUseNote, onSignals }) => {
+export const ReviewChecksPanel: React.FC<{ engagementId: string; defaultTrack: Track; onUseNote: (note: string, aiRunId: string) => void; /** What failed on the reviewer's own track, and what the AI suggested: approving against them needs a reason. */ onSignals?: (signals: { failed: string[]; aiSuggested: string | null }) => void; /** The approval this reviewer gives; the other track can be read but is greyed out. Unset for a Super Admin, who may give either. */ ownTrack?: Track }> = ({ engagementId, defaultTrack, onUseNote, onSignals, ownTrack }) => {
   const [checks, setChecks] = useState<PartnershipReviewCheck[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [track, setTrack] = useState<Track>(defaultTrack);
   const [showPassed, setShowPassed] = useState(false);
+  // Viewing the other approval's checks: shown for reference, but this reviewer cannot give that approval.
+  const viewOnly = ownTrack !== undefined && track !== ownTrack;
+  const trackName = (value: Track) => (value === 'LEGAL' ? 'Legal' : 'Shariah');
   const [assist, setAssist] = useState<(BackendAiRun & { failing: number }) | null>(null);
   const [asking, setAsking] = useState(false);
   const [assistError, setAssistError] = useState<string | null>(null);
@@ -66,14 +69,15 @@ export const ReviewChecksPanel: React.FC<{ engagementId: string; defaultTrack: T
         <h3 className="font-black text-slate-800 dark:text-slate-100 flex items-center gap-1.5"><ShieldCheck className="w-4 h-4 text-emerald-600" />Pre-approval checks</h3>
         <div className="flex gap-1">
           {(['LEGAL', 'SHARIAH'] as Track[]).map((value) => (
-            <button key={value} type="button" onClick={() => setTrack(value)} className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer ${track === value ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900' : 'bg-white dark:bg-slate-800 text-slate-500'}`}>{value === 'LEGAL' ? 'Legal' : 'Shariah'}</button>
+            <button key={value} type="button" onClick={() => setTrack(value)} title={ownTrack && value !== ownTrack ? `View only: the ${trackName(value)} approval is given by another reviewer` : undefined} className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer ${ownTrack && value !== ownTrack ? (track === value ? 'bg-slate-300 dark:bg-slate-600 text-slate-600 dark:text-slate-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-400') : track === value ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900' : 'bg-white dark:bg-slate-800 text-slate-500'}`}>{trackName(value)}{ownTrack && (value === ownTrack ? ' · yours' : ' · view only')}</button>
           ))}
         </div>
       </div>
+      {ownTrack && <p className={`font-semibold ${viewOnly ? 'text-slate-500' : 'text-emerald-700 dark:text-emerald-300'}`}>{viewOnly ? `View only. You give the ${trackName(ownTrack)} approval; the ${trackName(track)} approval is given by a different reviewer.` : `You give the ${trackName(ownTrack)} approval. The ${trackName(ownTrack === 'LEGAL' ? 'SHARIAH' : 'LEGAL')} approval is given by a different reviewer.`}</p>}
       {error && <p className="text-rose-600 font-bold">{error}</p>}
       {!checks && !error && <p className="text-slate-400">Checking…</p>}
       {checks && (
-        <>
+        <div className={viewOnly ? 'opacity-60 space-y-3' : 'space-y-3'}>
           <p className={`font-bold ${count('FAIL') ? 'text-rose-700 dark:text-rose-300' : count('WARN') ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300'}`}>
             {count('FAIL') ? `${count('FAIL')} to fix before approval` : 'Nothing blocks approval'}{count('WARN') ? ` · ${count('WARN')} to confirm` : ''} · {count('PASS')} passed
           </p>
@@ -87,10 +91,11 @@ export const ReviewChecksPanel: React.FC<{ engagementId: string; defaultTrack: T
           </ul>
           {count('PASS') > 0 && <button type="button" onClick={() => setShowPassed((value) => !value)} className="text-[11px] font-bold text-slate-500 hover:underline cursor-pointer">{showPassed ? 'Hide passed checks' : `Show ${count('PASS')} passed checks`}</button>}
           <p className="text-[10px] text-slate-400">Worked out by the platform from the terms, the asset's documents and its title checks. Read the documents yourself; you decide. What failed or warned is recorded with your decision.</p>
-        </>
+        </div>
       )}
 
-      <div className="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-2">
+      {/* The assistant drafts a note for the approval this reviewer gives, so it is not offered on the other track. */}
+      {!viewOnly && <div className="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5"><Sparkles className="w-4 h-4 text-purple-500" />AI review assistant</span>
           <button type="button" disabled={asking || !checks} onClick={() => void ask()} className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-bold cursor-pointer disabled:opacity-60">{asking ? 'Thinking… (can take a minute)' : assist ? 'Ask again' : 'Summarise and draft a note'}</button>
@@ -111,7 +116,7 @@ export const ReviewChecksPanel: React.FC<{ engagementId: string; defaultTrack: T
             <p className="text-[10px] text-slate-400">AI help from the checks and terms above. It may be wrong: edit the note before you use it. If you use it, your decision is recorded as AI-assisted. It never approves.</p>
           </div>
         )}
-      </div>
+      </div>}
     </section>
   );
 };

@@ -54,8 +54,12 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({ asset, defaultCu
     // Only the details for the chosen type are sent; empty text fields are left out.
     const filled = <T extends object>(details: T | undefined, wanted: boolean): T | undefined => (wanted && details ? Object.fromEntries(Object.entries(details).filter(([, value]) => value !== '' && value !== undefined)) as T : undefined);
     const type = form.assetType;
+    // Land is located by its title (mukim, district, state), so it has no separate address field; the location shown
+    // on lists is taken from the title.
+    const landPlace = [form.land?.mukim && `Mukim ${form.land.mukim}`, form.land?.district, form.land?.state].filter(Boolean).join(', ');
     const input: AssetInput = {
       ...form,
+      location: type === 'LAND' ? landPlace || form.location : form.location,
       land: filled(form.land, type === 'LAND'),
       vehicle: filled(form.vehicle, type === 'VEHICLE'),
       machine: filled(form.machine, type === 'MACHINERY' || type === 'EQUIPMENT'),
@@ -99,10 +103,12 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({ asset, defaultCu
             <label htmlFor="asset-name" className={LABEL}>Name</label>
             <input id="asset-name" required minLength={3} maxLength={160} value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. 5-acre agricultural land, Semenyih" className={INPUT} />
           </div>
-          <div className="sm:col-span-2">
-            <label htmlFor="asset-location" className={LABEL}>Location or address</label>
-            <input id="asset-location" maxLength={500} value={form.location} onChange={(e) => set('location', e.target.value)} className={INPUT} />
-          </div>
+          {form.assetType !== 'LAND' && (
+            <div className="sm:col-span-2">
+              <label htmlFor="asset-location" className={LABEL}>Address</label>
+              <input id="asset-location" maxLength={500} value={form.location} onChange={(e) => set('location', e.target.value)} placeholder={form.assetType === 'BUILDING' ? 'Street address of the building' : 'Where the asset is kept, e.g. the yard or site address'} className={INPUT} />
+            </div>
+          )}
           <div>
             <label htmlFor="asset-title" className={LABEL}>Title / registration reference</label>
             <input id="asset-title" maxLength={120} value={form.titleReference} onChange={(e) => set('titleReference', e.target.value)} placeholder={titleHint} className={INPUT} />

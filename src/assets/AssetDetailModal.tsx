@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { AlertTriangle, FileText, Trash2, Upload, X } from 'lucide-react';
+import { AlertTriangle, FileText, Pencil, Trash2, Upload, X } from 'lucide-react';
 import { apiClient, apiErrorMessage, AssetDocumentType, RegisteredAsset } from '../services/apiClient';
 import { AssetStructuringPanel } from './AssetStructuringPanel';
 import { ASSET_EDITABLE, ASSET_STATUS, ASSET_TYPE_LABELS, ASSET_USE_LABELS, documentChecklist, documentHint, documentLabel, formatMoney } from './assetLabels';
@@ -73,7 +73,11 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({ asset, canEd
             </div>
             <p className="text-xs text-slate-500 font-mono">{asset.id}{asset.organisationName ? ` · ${asset.organisationName}` : ''}</p>
           </div>
-          <button type="button" onClick={onClose} className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer" title="Close"><X className="w-5 h-5" /></button>
+          <div className="flex items-center gap-2 shrink-0">
+            {/* A draft (or one sent back for changes) can still be edited while its documents are added. */}
+            {editable && <button type="button" onClick={onEdit} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold hover:bg-emerald-500/10 cursor-pointer"><Pencil className="w-3.5 h-3.5" />Edit details</button>}
+            <button type="button" onClick={onClose} className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer" title="Close"><X className="w-5 h-5" /></button>
+          </div>
         </div>
 
         {asset.reviewNote && (asset.status === 'CHANGES_REQUESTED' || asset.status === 'REJECTED' || asset.status === 'VERIFIED') && (
@@ -92,7 +96,6 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({ asset, canEd
           {row('Charged or pledged', asset.isEncumbered ? `Yes${asset.encumbranceNote ? `: ${asset.encumbranceNote}` : ''}` : 'No')}
           <div className="sm:col-span-2">{row('Description', asset.description)}</div>
         </dl>
-        {editable && <button type="button" onClick={onEdit} className="text-xs font-extrabold text-emerald-600 hover:underline cursor-pointer">Edit details</button>}
 
         <AssetLocationAndTitle asset={asset} />
 
