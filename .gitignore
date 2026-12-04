@@ -11,3 +11,6 @@ coverage/
 !.env.apk
 dist-apk/
 apk/
+
+# TypeScript incremental build cache
+*.tsbuildinfo
