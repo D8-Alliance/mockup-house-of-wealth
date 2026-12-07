@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Download, FileSignature, RefreshCw, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, ExternalLink, FileSignature, RefreshCw, X } from 'lucide-react';
 import { AgreementAction, AgreementDetail, AgreementPartyAction, AgreementStatus, AgreementSummary, apiClient, apiErrorMessage } from '../../../services/apiClient';
 import { takeAgreementRecord } from '../../aiEngineNavigation';
 import { AgreementChecksPanel } from './AgreementChecksPanel';
@@ -218,6 +218,7 @@ export const AgreementReviewPanel: React.FC = () => {
           <thead>
             <tr className="bg-slate-50 dark:bg-slate-900/60 font-extrabold text-slate-400 uppercase tracking-wider border-b border-slate-200/60 dark:border-slate-700/60 text-[11px]">
               <th className="py-2.5 px-3">Agreement</th>
+              <th className="py-2.5 px-3">Asset</th>
               <th className="py-2.5 px-3">Type</th>
               <th className="py-2.5 px-3">Status</th>
               <th className="py-2.5 px-3">Updated</th>
@@ -228,6 +229,7 @@ export const AgreementReviewPanel: React.FC = () => {
             {visible.map((item) => (
               <tr key={item.id} onClick={() => void open(item.id)} className={`border-b border-slate-100 dark:border-slate-700/60 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-900/40 ${selected?.id === item.id ? 'bg-emerald-50/60 dark:bg-emerald-950/20' : ''}`}>
                 <td className="py-2.5 px-3 font-mono text-[11px] text-slate-700 dark:text-slate-200">{item.contractNumber}</td>
+                <td className="py-2.5 px-3">{item.subject ? <><div className="font-bold text-slate-900 dark:text-white">{item.subject.asset}</div><div className="text-[11px] text-slate-500">{item.subject.context}</div></> : <span className="text-slate-400">—</span>}</td>
                 <td className="py-2.5 px-3 text-slate-700 dark:text-slate-200">{item.title || item.contractType}</td>
                 <td className="py-2.5 px-3"><StatusChip status={item.status} /></td>
                 <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap">{formatDateTime(item.updatedAt)}</td>
@@ -235,7 +237,7 @@ export const AgreementReviewPanel: React.FC = () => {
               </tr>
             ))}
             {!loading && visible.length === 0 && (
-              <tr><td colSpan={5} className="py-6 px-3 text-center text-slate-500">{filter === 'mine' ? 'Nothing is waiting for you. Switch to "All I can see" to view other agreements.' : 'No agreements yet. Drafts created in Agreement Generation appear here.'}</td></tr>
+              <tr><td colSpan={6} className="py-6 px-3 text-center text-slate-500">{filter === 'mine' ? 'Nothing is waiting for you. Switch to "All I can see" to view other agreements.' : 'No agreements yet. Drafts created in Agreement Generation appear here.'}</td></tr>
             )}
           </tbody>
         </table>
@@ -249,6 +251,7 @@ export const AgreementReviewPanel: React.FC = () => {
                 <h4 className="text-lg font-extrabold text-slate-900 dark:text-white">{selected.title}</h4>
                 <StatusChip status={selected.status} />
               </div>
+              {(() => { const subject = items.find((item) => item.id === selected.id)?.subject; return subject ? <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{subject.asset} <span className="font-normal text-slate-500">· {subject.context}</span></p> : null; })()}
               <p className="text-xs text-slate-500 font-mono">{selected.contractNumber}</p>
             </div>
             <div className="flex items-center gap-2">
@@ -350,6 +353,12 @@ export const AgreementReviewPanel: React.FC = () => {
           ) : <AgreementChecksPanel agreementId={selected.id} version={latest} onUseNote={selected.availableActions.length > 0 ? (text, runId) => { setNote(text); setAiRunId(runId); } : undefined} onSignals={setSignals} />
 
           }
+
+          {/* The same agreement laid out as the document to be signed; every page is marked DRAFT until it is executed. */}
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <button type="button" onClick={() => void apiClient.viewAgreementPdf(selected.id).catch((cause) => setError(apiErrorMessage(cause, 'The PDF could not be opened.')))} className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 px-3 py-1.5 font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer"><ExternalLink className="w-3.5 h-3.5" />Open as PDF</button>
+            <span className="text-slate-500">Opens in a new tab to read{selected.status === 'EXECUTION' ? '.' : ', marked DRAFT on every page until both sides sign.'}</span>
+          </div>
 
           <details className="rounded-xl border border-slate-200 dark:border-slate-700">
             <summary className="px-4 py-2.5 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer">Read the agreement text ({version?.content.sections?.length ?? 0} sections)</summary>

@@ -354,10 +354,32 @@ export class AgreementGenerationService {
       ? { OR: [{ countryNodeId: actor.countryNodeId, status: { not: 'DRAFT' } }, tenantScopeFilter(actor), asParty] }
       : { OR: [tenantScopeFilter(actor), asParty] };
     const contracts = await this.prisma.contract.findMany({ where: { ...where, contractType: { in: [...AGREEMENT_TYPES] } }, orderBy: { updatedAt: 'desc' }, take: 100, select: { id: true, contractNumber: true, title: true, contractType: true, status: true, createdBy: true, organisationId: true, countryNodeId: true, createdAt: true, updatedAt: true, complianceReport: true, engagementId: true, leaseId: true, approvals: { select: { approverId: true, status: true, decidedAt: true } }, parties: { select: { role: true, organisationId: true, displayName: true, consentedVersion: true, signedAt: true } }, versions: { select: { version: true, createdAt: true }, orderBy: { version: 'desc' }, take: 1 } } });
+    const subjects = await this.agreementSubjects(contracts);
     return contracts.map(({ approvals, complianceReport, versions, ...contract }) => {
       const shape = { ...contract, approvals, latestVersion: versions[0]?.version ?? 1, latestVersionAt: versions[0]?.createdAt };
-      return { ...contract, latestVersion: shape.latestVersion, complianceStatus: (complianceReport as { status?: string } | null)?.status ?? null, availableActions: availableActions(actor, shape), partyActions: partyActions(actor, shape) };
+      return { ...contract, subject: subjects.get(contract.id) ?? null, latestVersion: shape.latestVersion, complianceStatus: (complianceReport as { status?: string } | null)?.status ?? null, availableActions: availableActions(actor, shape), partyActions: partyActions(actor, shape) };
     });
+  }
+
+  /**
+   * What each agreement is about, so two agreements of one partnership or project read as separate contracts:
+   * the asset, and the project (partnership agreements) or the leased unit (lease agreements).
+   */
+  private async agreementSubjects(contracts: Array<{ id: string; engagementId: string | null; leaseId: string | null }>) {
+    const engagementIds = contracts.map((item) => item.engagementId).filter((id): id is string => Boolean(id));
+    const leaseIds = contracts.map((item) => item.leaseId).filter((id): id is string => Boolean(id));
+    const [engagements, leases] = await Promise.all([
+      engagementIds.length ? this.prisma.assetEngagement.findMany({ where: { id: { in: engagementIds } }, select: { id: true, asset: { select: { name: true } }, project: { select: { projectName: true } } } }) : [],
+      leaseIds.length ? this.prisma.assetLease.findMany({ where: { id: { in: leaseIds } }, select: { id: true, unit: { select: { label: true, asset: { select: { name: true } } } } } }) : [],
+    ]);
+    const byEngagement = new Map(engagements.map((item) => [item.id, { asset: item.asset.name, context: `Project: ${item.project.projectName}` }]));
+    const byLease = new Map(leases.map((item) => [item.id, { asset: item.unit.asset.name, context: `Unit: ${item.unit.label}` }]));
+    const subjects = new Map<string, { asset: string; context: string }>();
+    for (const contract of contracts) {
+      const subject = (contract.engagementId && byEngagement.get(contract.engagementId)) || (contract.leaseId && byLease.get(contract.leaseId));
+      if (subject) subjects.set(contract.id, subject);
+    }
+    return subjects;
   }
 
   async review(actor: AuthenticatedUser, id: string, input: AgreementReviewDto) {
