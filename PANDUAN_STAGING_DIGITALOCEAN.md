@@ -364,6 +364,9 @@ Nama model dan URL mungkin berubah. Sahkan dalam dokumentasi DigitalOcean. Imej 
 
 ## Kemas kini selepas setiap push ke GitHub
 
+ssh root@152.42.232.149
+su - how
+
 Sebagai pengguna `how` di droplet:
 
 ```bash
@@ -375,7 +378,7 @@ npm ci
 npm run prisma:generate
 npm run build
 ls -l dist/main.js            # mesti wujud; jika tiada, lihat nota di bawah
-npm run prisma:migrate:deploy
+npm run prisma:migrate:deploy (hanya bila ada migration baharu)
 pm2 restart how-api
 pm2 status
 cd ..
