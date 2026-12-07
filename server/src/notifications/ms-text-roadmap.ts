@@ -86,7 +86,7 @@ export const MS_ROADMAP_PATTERNS: Array<[RegExp, string | ((match: RegExpExecArr
   [/^(\d+) open need\(s\); (\d+) offer\(s\) in negotiation or review; (\d+) partnership\(s\) approved\.$/, '$1 keperluan terbuka; $2 tawaran dalam rundingan atau semakan; $3 perkongsian diluluskan.'],
   [/^Now at: (.+) \((.+)\)\.$/, (match) => `Kini di peringkat: ${REVIEW_STAGE_MS[match[1]] ?? match[1]} (${match[2] === 'reviewers' ? 'penyemak' : match[2].replace(' or ', ' atau ')}).`],
   [/^(\d+) agreement\(s\); (\d+) signed by both sides\.$/, '$1 perjanjian; $2 ditandatangani kedua-dua pihak.'],
-  [/^(\d+) of (\d+) signed \(one-time code and sealed PDF\)\.$/, '$1 daripada $2 ditandatangani (kod sekali guna dan PDF bermeterai).'],
+  [/^(\d+) of (\d+) signed \(signed on paper, checked by Legal\)\.$/, '$1 daripada $2 ditandatangani (ditandatangani atas kertas, disemak oleh Legal).'],
   [/^(\d+) pool\(s\) open to investors\.$/, '$1 pool dibuka kepada pelabur.'],
   [/^All (\d+) required covers in force\.$/, 'Kesemua $1 perlindungan yang diperlukan berkuat kuasa.'],
   [/^Needed before funds are released: (.+)\.$/, 'Diperlukan sebelum dana dilepaskan: $1.'],

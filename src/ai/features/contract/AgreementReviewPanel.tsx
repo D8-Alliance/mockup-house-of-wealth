@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Download, ExternalLink, FileSignature, RefreshCw, X } from 'lucide-react';
-import { AgreementAction, AgreementDetail, AgreementPartyAction, AgreementStatus, AgreementSummary, apiClient, apiErrorMessage } from '../../../services/apiClient';
+import { SignedCopyPanel } from './SignedCopyPanel';
+import { AgreementAction, AgreementDetail, AgreementStatus, AgreementSummary, apiClient, apiErrorMessage } from '../../../services/apiClient';
 import { takeAgreementRecord } from '../../aiEngineNavigation';
 import { AgreementChecksPanel } from './AgreementChecksPanel';
 import { agreementOverrideGrounds, overrideReasonMissing } from './agreementOverride';
@@ -23,6 +24,9 @@ const EVENT_LABELS: Record<string, (version?: number) => string> = {
   REVISED: (version) => `Version ${version ?? ''} drafted`,
   PARTY_CONSENTED: (version) => `Agreed to version ${version ?? ''}`,
   PARTY_SIGNED: () => 'Signed',
+  SIGNED_COPY_UPLOADED: () => 'Signed copy uploaded',
+  SIGNED_COPY_ACCEPTED: () => 'Signed copy accepted by Legal',
+  SIGNED_COPY_REJECTED: () => 'Signed copy rejected by Legal',
 };
 
 const STATUS_STYLES: Record<AgreementStatus, string> = {
@@ -66,12 +70,6 @@ export const AgreementReviewPanel: React.FC = () => {
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState<AgreementAction | null>(null);
   const [actionError, setActionError] = useState('');
-  const [signatureName, setSignatureName] = useState('');
-  const [authorised, setAuthorised] = useState(false);
-  // Signing needs a one-time code sent to the signer.
-  const [signCode, setSignCode] = useState<{ challengeId: string; channel: string; destination: string; expiresAt: string; testCode?: string } | null>(null);
-  const [otp, setOtp] = useState('');
-  const [sendingCode, setSendingCode] = useState(false);
   // Approving against the text checks, the AI scan or one's own note needs a reason, kept with the decision.
   const [aiRunId, setAiRunId] = useState<string | null>(null);
   const [signals, setSignals] = useState<{ failed: string[]; highGaps: number }>({ failed: [], highGaps: 0 });
@@ -110,44 +108,18 @@ export const AgreementReviewPanel: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /** Agreeing to the latest version, or signing it, for the viewer's side of a partnership agreement. */
-  const actAsParty = async (action: AgreementPartyAction) => {
+  /** Agreeing to the latest version for the viewer's side. Signing is on paper (SignedCopyPanel). */
+  const consent = async () => {
     if (!selected) return;
-    if (action === 'SIGN' && (!signatureName.trim() || !authorised)) {
-      setActionError('Type your full name and confirm you may sign for your organisation.');
-      return;
-    }
-    if (action === 'SIGN' && (!signCode || otp.trim().length !== 6)) {
-      setActionError('Send yourself a signing code and enter the 6 digits.');
-      return;
-    }
-    setSaving(action === 'SIGN' ? 'EXECUTION' : 'LEGAL_REVIEW');
+    setSaving('LEGAL_REVIEW');
     setActionError('');
     try {
-      await apiClient.agreementPartyAction(selected.id, { action, ...(action === 'SIGN' ? { signatureName: signatureName.trim(), otpChallengeId: signCode?.challengeId, otpCode: otp.trim() } : {}) });
-      setSignatureName('');
-      setAuthorised(false);
-      setSignCode(null);
-      setOtp('');
+      await apiClient.agreementPartyAction(selected.id, { action: 'CONSENT' });
       await Promise.all([load(), open(selected.id)]);
     } catch (cause) {
-      setActionError(apiErrorMessage(cause, action === 'SIGN' ? 'The signature was not saved.' : 'Your agreement was not saved.'));
+      setActionError(apiErrorMessage(cause, 'Your agreement was not saved.'));
     } finally {
       setSaving(null);
-    }
-  };
-
-  const sendSignCode = async () => {
-    if (!selected) return;
-    setSendingCode(true);
-    setActionError('');
-    try {
-      setSignCode(await apiClient.requestSignCode(selected.id));
-      setOtp('');
-    } catch (cause) {
-      setActionError(apiErrorMessage(cause, 'The code could not be sent.'));
-    } finally {
-      setSendingCode(false);
     }
   };
 
@@ -173,14 +145,15 @@ export const AgreementReviewPanel: React.FC = () => {
     }
   };
 
-  const needsMe = (item: AgreementSummary) => item.availableActions.length > 0 || (item.partyActions?.length ?? 0) > 0;
+  const needsMe = (item: AgreementSummary) => item.availableActions.length > 0 || (item.partyActions?.length ?? 0) > 0 || Boolean(item.signedCopyToCheck);
   const visible = filter === 'mine' ? items.filter(needsMe) : items;
   const parties = (selected?.parties ?? []).filter((party) => party.role);
   const latest = selected?.latestVersion ?? selected?.versions[0]?.version ?? 1;
   const myParty = parties.find((party) => party.organisationId === tenantContext.organisationId);
   // A lease's agreement is revised by the owner under Leasing; a partnership's by either side on its page.
   const isLease = parties.some((party) => party.role === 'TENANT');
-  const partyActions = selected?.partyActions ?? [];
+  // Uploading the paper-signed copy has its own panel; this box is for agreeing to a version.
+  const partyActions = (selected?.partyActions ?? []).filter((item) => item.action === 'CONSENT');
   const canApprove = (selected?.availableActions ?? []).some((item) => item.action === 'SHARIAH_REVIEW' || item.action === 'APPROVED');
   const overrideGrounds = agreementOverrideGrounds(canApprove, signals, aiRunId, note);
   const overrideMissing = overrideReasonMissing(overrideGrounds, overrideReason);
@@ -233,7 +206,7 @@ export const AgreementReviewPanel: React.FC = () => {
                 <td className="py-2.5 px-3 text-slate-700 dark:text-slate-200">{item.title || item.contractType}</td>
                 <td className="py-2.5 px-3"><StatusChip status={item.status} /></td>
                 <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap">{formatDateTime(item.updatedAt)}</td>
-                <td className="py-2.5 px-3 text-slate-700 dark:text-slate-200">{[...(item.partyActions ?? []), ...item.availableActions].map((action) => action.label).join(' / ') || '—'}</td>
+                <td className="py-2.5 px-3 text-slate-700 dark:text-slate-200">{[...(item.partyActions ?? []), ...item.availableActions].map((action) => action.label).concat(item.signedCopyToCheck ? ['Check the signed copy'] : []).join(' / ') || (item.signedCopyPending ? 'Signed copy with Legal' : '—')}</td>
               </tr>
             ))}
             {!loading && visible.length === 0 && (
@@ -281,47 +254,26 @@ export const AgreementReviewPanel: React.FC = () => {
 
           {parties.length > 0 && (
             <div className="space-y-2">
-              <p className="text-xs text-slate-500">One agreement for both sides of the {isLease ? 'lease' : 'asset partnership'}, now at version {latest}. Both sides agree to the same version before legal review, and both sign once it is approved.</p>
+              <p className="text-xs text-slate-500">One agreement for both sides of the {isLease ? 'lease' : 'asset partnership'}, now at version {latest}. Both sides agree to the same version before legal review; once approved, both sign it on paper and one side uploads the signed copy.</p>
               <div className="grid sm:grid-cols-2 gap-3 text-xs">
                 {parties.map((party) => (
                   <div key={party.role} className={`rounded-xl p-3 ${party.signedAt || party.consentedVersion === latest ? 'bg-emerald-50 dark:bg-emerald-950/30' : 'bg-slate-50 dark:bg-slate-900/50'}`}>
                     <div className="text-slate-500 font-bold">{PARTY_ROLE_LABELS[party.role ?? ''] ?? party.role}{party === myParty ? ' (your side)' : ''}</div>
                     <div className="font-extrabold text-slate-900 dark:text-white">{party.displayName}</div>
-                    <div className="text-slate-600 dark:text-slate-300">{party.signedAt ? `Signed by ${party.signatureName} on ${formatDateTime(party.signedAt)}` : party.consentedVersion === latest ? `Agreed to version ${latest}` : party.consentedVersion ? `Agreed to version ${party.consentedVersion}, not yet to version ${latest}` : 'Has not agreed yet'}</div>
+                    <div className="text-slate-600 dark:text-slate-300">{party.signedAt ? (party.signatureMethod === 'PAPER' ? `Signed on paper; copy accepted by Legal ${formatDateTime(party.signedAt)}` : `Signed by ${party.signatureName} on ${formatDateTime(party.signedAt)}`) : party.consentedVersion === latest ? `Agreed to version ${latest}` : party.consentedVersion ? `Agreed to version ${party.consentedVersion}, not yet to version ${latest}` : 'Has not agreed yet'}</div>
                   </div>
                 ))}
               </div>
             </div>
           )}
 
-          {selected.signingBlocked && selected.status === 'APPROVED' && (
-            <p className="rounded-xl border border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/20 p-3 text-xs font-semibold text-amber-800 dark:text-amber-300">{selected.signingBlocked}</p>
-          )}
+          <SignedCopyPanel agreement={selected} onChanged={async () => { await Promise.all([load(), open(selected.id)]); }} />
           {partyActions.length > 0 && (
             <div className="rounded-xl border border-emerald-300 dark:border-emerald-800 p-4 space-y-2 text-xs">
               {partyActions.some((item) => item.action === 'CONSENT') && (
                 <>
                   <p className="text-slate-600 dark:text-slate-300">Read version {latest} below. Agreeing means your side accepts this text. If something must change, {isLease ? 'ask the owner for a new version under Leasing' : 'draft a revision from the partnership page instead; the other side then agrees to it'}.</p>
-                  <button type="button" disabled={saving !== null} onClick={() => void actAsParty('CONSENT')} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer disabled:opacity-60"><CheckCircle2 className="w-4 h-4" />{saving ? 'Saving…' : `Agree to version ${latest}`}</button>
-                </>
-              )}
-              {partyActions.some((item) => item.action === 'SIGN') && (
-                <>
-                  <p className="text-slate-600 dark:text-slate-300">Sign electronically for {myParty?.displayName ?? 'your organisation'}. The agreement comes into force when both sides have signed.</p>
-                  <input value={signatureName} onChange={(event) => setSignatureName(event.target.value)} placeholder="Type your full name as registered" className="w-full sm:w-80 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm" />
-                  <label className="flex items-start gap-2 text-slate-600 dark:text-slate-300"><input type="checkbox" checked={authorised} onChange={(event) => setAuthorised(event.target.checked)} className="mt-0.5" />I have read version {latest} and I am authorised to sign it for {myParty?.displayName ?? 'my organisation'}.</label>
-                  <div className="space-y-1.5 p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-                    {!signCode ? (
-                      <button type="button" disabled={sendingCode || !signatureName.trim() || !authorised} onClick={() => void sendSignCode()} className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 font-bold text-slate-700 dark:text-slate-200 cursor-pointer disabled:opacity-50">{sendingCode ? 'Sending…' : 'Send me a signing code'}</button>
-                    ) : (
-                      <>
-                        <p className="text-slate-600 dark:text-slate-300">Code sent {signCode.channel === 'EMAIL' ? `by email to ${signCode.destination}` : '(test mode)'}; it expires {formatDateTime(signCode.expiresAt)}. <button type="button" disabled={sendingCode} onClick={() => void sendSignCode()} className="font-bold underline cursor-pointer">Send again</button></p>
-                        {signCode.testCode && <p className="font-bold text-amber-700 dark:text-amber-300">Test mode (no email set up): your code is <span className="font-mono">{signCode.testCode}</span>. In production it is sent by email only.</p>}
-                        <input value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" placeholder="6-digit code" className="w-40 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-sm tracking-widest" />
-                      </>
-                    )}
-                  </div>
-                  <button type="button" disabled={saving !== null || !signCode || otp.length !== 6} onClick={() => void actAsParty('SIGN')} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold cursor-pointer disabled:opacity-60"><FileSignature className="w-4 h-4" />{saving ? 'Signing…' : 'Sign the agreement'}</button>
+                  <button type="button" disabled={saving !== null} onClick={() => void consent()} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer disabled:opacity-60"><CheckCircle2 className="w-4 h-4" />{saving ? 'Saving…' : `Agree to version ${latest}`}</button>
                 </>
               )}
               {actionError && selected.availableActions.length === 0 && <div className="flex items-start gap-2 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 font-semibold"><AlertTriangle className="w-4 h-4 shrink-0" />{actionError}</div>}
@@ -346,18 +298,18 @@ export const AgreementReviewPanel: React.FC = () => {
             </div>
           </div>
 
-          {selected.status === 'EXECUTION' && parties.length > 0 && <SignedAgreementPanel agreementId={selected.id} />}
+          {selected.status === 'EXECUTION' && <SignedAgreementPanel agreementId={selected.id} />}
 
           {(selected.status === 'APPROVED' || selected.status === 'EXECUTION') ? (
-            <p className="text-[11px] text-slate-500">The text of version {latest} is final: it was approved by Legal and Shariah{selected.status === 'EXECUTION' ? ' and signed by both sides' : ''}. Checks and the AI scan were used before approval and are kept in the History.</p>
+            <p className="text-[11px] text-slate-500">The text of version {latest} is final: it was approved by Legal and Shariah{selected.status === 'EXECUTION' ? ' and signed by every side' : ''}. Checks and the AI scan were used before approval and are kept in the History.</p>
           ) : <AgreementChecksPanel agreementId={selected.id} version={latest} onUseNote={selected.availableActions.length > 0 ? (text, runId) => { setNote(text); setAiRunId(runId); } : undefined} onSignals={setSignals} />
 
           }
 
-          {/* The same agreement laid out as the document to be signed; every page is marked DRAFT until it is executed. */}
+          {/* The same agreement laid out as the document to be signed; marked DRAFT until Legal and Shariah approve it. */}
           <div className="flex flex-wrap items-center gap-2 text-[11px]">
             <button type="button" onClick={() => void apiClient.viewAgreementPdf(selected.id).catch((cause) => setError(apiErrorMessage(cause, 'The PDF could not be opened.')))} className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 px-3 py-1.5 font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer"><ExternalLink className="w-3.5 h-3.5" />Open as PDF</button>
-            <span className="text-slate-500">Opens in a new tab to read{selected.status === 'EXECUTION' ? '.' : ', marked DRAFT on every page until both sides sign.'}</span>
+            <span className="text-slate-500">Opens in a new tab to read{selected.status === 'APPROVED' ? '. This is the version to print and sign.' : selected.status === 'EXECUTION' ? '. The signed copy is below.' : ', marked DRAFT on every page until Legal and Shariah approve it.'}</span>
           </div>
 
           <details className="rounded-xl border border-slate-200 dark:border-slate-700">
@@ -395,13 +347,13 @@ export const AgreementReviewPanel: React.FC = () => {
             </div>
           ) : partyActions.length > 0 ? null : selected.status === 'EXECUTION' ? (
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/50 text-xs text-slate-600 dark:text-slate-300 space-y-1">
-              <p className="font-bold text-slate-800 dark:text-slate-100">Signed by both sides. What happens next</p>
+              <p className="font-bold text-slate-800 dark:text-slate-100">Signed by every side. What happens next</p>
               <p>1. Stamp duty: pay it through e-Duti Setem (MyTax) within 30 days of the date of the agreement, as clause on costs and stamp duty says. The platform does not record it yet.</p>
               <p>2. Takaful, hand-over of the asset and, where needed, registration of the interest in the land: arranged between the parties for now.</p>
-              <p>3. Keep the signed PDF and the time-stamp token: they prove what was signed and when.</p>
+              <p>3. Keep the original signed paper copy. The platform keeps the accepted scan with its time-stamp: it proves what was signed and when.</p>
             </div>
           ) : (
-            <p className="text-xs text-slate-500">No action for you at this stage. Each step is taken by a different person: the drafting organisation submits and executes, a Legal Officer gives the legal decision and a Shariah reviewer gives the Shariah decision.</p>
+            <p className="text-xs text-slate-500">No action for you at this stage. Each step is taken by a different person: the drafting organisation submits, a Legal Officer gives the legal decision, a Shariah reviewer gives the Shariah decision, and a Legal Officer checks the copy signed on paper.</p>
           )}
 
           <div className="space-y-2">

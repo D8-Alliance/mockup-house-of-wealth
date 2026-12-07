@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { AgreementAction, AgreementDetail, AgreementStatus, AgreementSummary, apiClient, apiErrorMessage } from '../../services/apiClient';
 import { AgreementChecksPanel } from '../../ai/features/contract/AgreementChecksPanel';
+import { SignedCopyPanel } from '../../ai/features/contract/SignedCopyPanel';
 import { AgreementSignals, agreementOverrideGrounds, overrideReasonMissing } from '../../ai/features/contract/agreementOverride';
 import { useT } from '../i18n';
 
@@ -34,7 +35,7 @@ export const MobileAgreementReview: React.FC = () => {
   useEffect(load, [load]);
 
   if (openId) return <AgreementReviewDetail id={openId} onBack={() => { setOpenId(null); load(); }} />;
-  const waiting = (items ?? []).filter(item => item.availableActions.length > 0);
+  const waiting = (items ?? []).filter(item => item.availableActions.length > 0 || item.signedCopyToCheck);
   const shown = mine ? waiting : items ?? [];
 
   return (
@@ -58,7 +59,7 @@ export const MobileAgreementReview: React.FC = () => {
             <span className="block text-[11px] text-slate-500 font-mono">{item.contractNumber}</span>
             <span className="flex flex-wrap gap-1.5">
               <span className="text-[10px] font-black rounded-full px-2 py-0.5 bg-sky-500/10 text-sky-700 dark:text-sky-300">{t(STATUS_LABEL[item.status] ?? item.status)}</span>
-              {item.availableActions.length > 0 && <span className="text-[10px] font-black rounded-full px-2 py-0.5 bg-amber-400 text-emerald-950">{t('Your turn')}</span>}
+              {(item.availableActions.length > 0 || item.signedCopyToCheck) && <span className="text-[10px] font-black rounded-full px-2 py-0.5 bg-amber-400 text-emerald-950">{t('Your turn')}</span>}
             </span>
           </span>
           <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
@@ -133,6 +134,8 @@ const AgreementReviewDetail: React.FC<{ id: string; onBack: () => void }> = ({ i
       </section>
 
       {agreement.status !== 'APPROVED' && agreement.status !== 'EXECUTION' && <AgreementChecksPanel agreementId={agreement.id} version={latest} onUseNote={actions.length > 0 ? (text, runId) => { setNote(text); setAiRunId(runId); } : undefined} onSignals={setSignals} />}
+
+      {(agreement.canCheckSignedCopy || (agreement.signedCopies ?? []).length > 0) && <SignedCopyPanel agreement={agreement} onChanged={async () => { await load(); }} />}
 
       <button type="button" onClick={() => void apiClient.downloadAgreement(agreement.id, 'pdf').catch((cause) => setError(apiErrorMessage(cause, t('The file is unavailable.'))))} className={secondary}>{t('Read the agreement (PDF)')}</button>
       <details className={`${card} text-xs`}>

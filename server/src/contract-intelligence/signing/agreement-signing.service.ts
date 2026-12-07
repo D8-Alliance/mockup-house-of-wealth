@@ -1,12 +1,7 @@
-import { BadRequestException, ConflictException, Injectable, Logger, Optional, ServiceUnavailableException, ForbiddenException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { UserRole as PrismaUserRole } from '@prisma/client';
-import { createHash, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { existsSync, writeFileSync } from 'node:fs';
 import { AuditService } from '../../audit/audit.service';
-import { AuthenticatedUser } from '../../auth/identity.service';
-import { NotificationDeliveryService } from '../../notifications/notification-delivery.service';
-import { inLanguage, notificationLanguage } from '../../notifications/notification-language';
-import { emailProvider } from '../../notifications/email-config';
 import { NotificationService } from '../../notifications/notification.service';
 import { PrismaService } from '../../prisma.service';
 import { formatLocalDateTime } from '../../tenancy/country-time';
@@ -17,18 +12,13 @@ import { AgreementFront } from '../agreement-document';
 import { datedLine } from '../agreement-pdf-layout';
 import { readStoredToken, requestTimestamp } from './timestamp';
 
-const CODE_MINUTES = 10;
-const MAX_ATTEMPTS = 5;
-const codeHash = (challengeId: string, code: string) => createHash('sha256').update(`${challengeId}:${code}`).digest('hex');
-/** "anuar@gmail.com" → "a***@gmail.com". */
-export const maskEmail = (email: string) => email.replace(/^(.)[^@]*(@.*)$/, '$1***$2');
-
 interface Section { number: string; title: string; paragraphs: string[] }
 
 /**
- * The platform's own electronic signature (phase 1): a one-time code to the signer before each signature,
- * then, once both sides signed, the final PDF with a Certificate of Completion, sealed by the platform
- * (PAdES) and time-stamped by an independent authority (RFC 3161), and checked again regularly.
+ * The signed agreement as kept by the platform. Agreements are signed on paper: the copy a Legal Officer
+ * accepted is stored as uploaded (PAPER_SCAN), time-stamped by an independent authority (RFC 3161) and checked
+ * again regularly. Agreements signed electronically before that (E_SIGNATURE) keep their PDF with its
+ * Certificate of Completion, sealed by the platform (PAdES), checked the same way.
  */
 @Injectable()
 export class AgreementSigningService {
@@ -38,23 +28,12 @@ export class AgreementSigningService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
-    @Optional() private readonly delivery?: NotificationDeliveryService,
     @Optional() private readonly notifications?: NotificationService,
   ) {}
 
-  /** EMAIL when an email provider is set up; TEST (the code shown on screen) only outside production. */
-  codeChannel(): 'EMAIL' | 'TEST' {
-    const wanted = (process.env.SIGNING_OTP_CHANNEL ?? '').toLowerCase();
-    const emailReady = emailProvider() !== null;
-    if (wanted !== 'test' && emailReady) return 'EMAIL';
-    if (process.env.NODE_ENV === 'production' && wanted !== 'test') throw new ServiceUnavailableException('Signing codes cannot be sent: no email provider is set up.');
-    return 'TEST';
-  }
-
-  /** Sends a one-time code for signing this version; at most one a minute and five an hour. */
   /**
    * The signer's own identity check (KYC) and its organisation's (KYB: the organisation's own verification,
-   * or an approved delivery partner application).
+   * or an approved delivery partner application). Shown on agreements signed electronically.
    */
   async identity(userId: string, organisation: { id: string | null; name: string }) {
     const [kyc, kyb] = await Promise.all([
@@ -64,53 +43,6 @@ export class AgreementSigningService {
     const own = organisation.id ? await this.prisma.organisation.findUnique({ where: { id: organisation.id }, select: { kybStatus: true, registrationNumber: true } }) : null;
     const verified = own?.kybStatus === 'APPROVED' ? { applicationNumber: `organisation verification${own.registrationNumber ? `, ${own.registrationNumber}` : ''}` } : null;
     return { kyc, kyb: verified ?? kyb };
-  }
-
-  async issueCode(actor: AuthenticatedUser, contract: { id: string; contractNumber: string; version: number; side?: string | null; organisationName?: string }) {
-    // Production can require verified identities before anyone signs (SIGNING_REQUIRE_VERIFIED_IDENTITY=true).
-    if (process.env.SIGNING_REQUIRE_VERIFIED_IDENTITY === 'true') {
-      const { kyc, kyb } = await this.identity(actor.userId, { id: actor.organisationId, name: contract.organisationName ?? '' });
-      if (!kyc) throw new ForbiddenException('Complete your identity verification (KYC) before signing.');
-      if (!kyb) throw new ForbiddenException('Your organisation must pass business verification (KYB) before it signs: submit it under Organisation verification.');
-    }
-    const recent = await this.prisma.signatureChallenge.findMany({ where: { contractId: contract.id, userId: actor.userId, createdAt: { gte: new Date(Date.now() - 3600_000) } }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } });
-    if (recent[0] && Date.now() - recent[0].createdAt.getTime() < 60_000) throw new ConflictException('A code was sent less than a minute ago. Check your inbox, or wait a minute.');
-    if (recent.length >= 5) throw new ConflictException('Too many codes this hour. Try again later.');
-    const channel = this.codeChannel();
-    const id = randomUUID();
-    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-    const expiresAt = new Date(Date.now() + CODE_MINUTES * 60_000);
-    const destination = channel === 'EMAIL' ? maskEmail(actor.email) : 'shown on screen (test mode)';
-    await this.prisma.signatureChallenge.create({ data: { id, contractId: contract.id, userId: actor.userId, version: contract.version, codeHash: codeHash(id, code), channel, destination, expiresAt } });
-    if (channel === 'EMAIL') {
-      if (!this.delivery) throw new ServiceUnavailableException('Email delivery is not available.');
-      const signer = await this.prisma.user.findUnique({ where: { id: actor.userId }, select: { profile: true } });
-      const language = notificationLanguage(signer?.profile, actor.countryNodeId);
-      await this.delivery.deliver({ channels: 'EMAIL', recipientEmail: actor.email, language, title: inLanguage(`Your code to sign ${contract.contractNumber}`, language), message: inLanguage(`Your code to sign ${contract.contractNumber} (version ${contract.version}) is ${code}. It expires in ${CODE_MINUTES} minutes. If you did not ask for it, do not share it and tell the platform.`, language) });
-    }
-    await this.audit.recordActor(actor, { action: 'agreement.sign_code_sent', resourceType: 'Contract', resourceId: contract.id, organisationId: actor.organisationId, countryNodeId: actor.countryNodeId, metadata: { channel, destination, version: contract.version, challengeId: id } });
-    return { challengeId: id, channel, destination, expiresAt: expiresAt.toISOString(), ...(channel === 'TEST' ? { testCode: code } : {}) };
-  }
-
-  /** Checks a code for this signer and version, once; five wrong tries end the code. */
-  async verifyCode(actor: AuthenticatedUser, contractId: string, version: number, challengeId: string | undefined, code: string | undefined) {
-    if (!challengeId || !code) throw new BadRequestException('Ask for a code and enter it to sign.');
-    const challenge = await this.prisma.signatureChallenge.findFirst({ where: { id: challengeId, contractId, userId: actor.userId } });
-    if (!challenge) throw new BadRequestException('That code is not for you or this agreement. Ask for a new one.');
-    if (challenge.usedAt) throw new BadRequestException('That code was already used. Ask for a new one.');
-    if (challenge.expiresAt < new Date()) throw new BadRequestException('The code has expired. Ask for a new one.');
-    if (challenge.version !== version) throw new BadRequestException('The agreement changed since the code was sent. Ask for a new one.');
-    if (challenge.attempts >= MAX_ATTEMPTS) throw new BadRequestException('Too many wrong codes. Ask for a new one.');
-    const expected = Buffer.from(challenge.codeHash, 'hex');
-    const given = Buffer.from(codeHash(challenge.id, code.trim()), 'hex');
-    if (!timingSafeEqual(expected, given)) {
-      const left = MAX_ATTEMPTS - challenge.attempts - 1;
-      await this.prisma.signatureChallenge.update({ where: { id: challenge.id }, data: { attempts: { increment: 1 } } });
-      throw new BadRequestException(`Wrong code. ${left} tries left.`);
-    }
-    const used = await this.prisma.signatureChallenge.updateMany({ where: { id: challenge.id, usedAt: null }, data: { usedAt: new Date() } });
-    if (!used.count) throw new ConflictException('That code was already used. Ask for a new one.');
-    return { channel: challenge.channel, destination: challenge.destination };
   }
 
   /** The platform's sealing certificate: configured, or (outside production, or when allowed) self-signed and kept. */
@@ -126,7 +58,10 @@ export class AgreementSigningService {
     return (this.seal = created);
   }
 
-  /** Builds, seals and time-stamps the final PDF of an executed agreement; safe to call again. */
+  /**
+   * Builds, seals and time-stamps the final PDF of an agreement signed electronically (before paper signing);
+   * safe to call again. A paper-signed agreement stores its accepted scan instead and is only time-stamped.
+   */
   async finalize(contractId: string) {
     const existing = await this.prisma.signedAgreementDocument.findUnique({ where: { contractId }, select: { id: true, timestampToken: true } });
     if (existing) {
@@ -134,7 +69,7 @@ export class AgreementSigningService {
       return;
     }
     const contract = await this.prisma.contract.findUnique({ where: { id: contractId }, include: { versions: { orderBy: { version: 'desc' }, take: 1 }, parties: true, approvals: { orderBy: { decidedAt: 'asc' } }, events: { orderBy: { createdAt: 'asc' } } } });
-    if (!contract || contract.status !== 'EXECUTION') return;
+    if (!contract || contract.status !== 'EXECUTION' || contract.parties.some((party) => party.signatureMethod === 'PAPER')) return;
     const version = contract.versions[0];
     if (!version) return;
     const local = (date: Date | null | undefined) => (date ? formatLocalDateTime(date, contract.countryNodeId) : '-');
@@ -199,9 +134,10 @@ export class AgreementSigningService {
     const previous = document.integrityStatus;
     const pdf = Buffer.from(document.pdf);
     if (sha256Hex(pdf) !== document.sha256) problems.push('the stored file no longer has its recorded SHA-256');
-    const seal = verifySealedPdf(pdf);
-    if (!seal.digestMatches || !seal.signatureValid) problems.push(seal.reason ?? 'the platform seal does not verify');
-    if (seal.certificateSha256 && seal.certificateSha256 !== document.sealCertSha256) problems.push('the seal was made with a different certificate');
+    // A paper scan is kept exactly as uploaded: its hash and time-stamp prove it is unchanged; it has no platform seal.
+    const seal = document.source === 'PAPER_SCAN' ? null : verifySealedPdf(pdf);
+    if (seal && (!seal.digestMatches || !seal.signatureValid)) problems.push(seal.reason ?? 'the platform seal does not verify');
+    if (seal?.certificateSha256 && seal.certificateSha256 !== document.sealCertSha256) problems.push('the seal was made with a different certificate');
     let stampedAt: Date | null = null;
     if (document.timestampToken) {
       try {
@@ -214,7 +150,7 @@ export class AgreementSigningService {
     const note = problems.length ? `Integrity check failed: ${problems.join('; ')}.` : null;
     await this.prisma.signedAgreementDocument.update({ where: { contractId }, data: { integrityStatus: status, integrityCheckedAt: new Date(), integrityNote: note } });
     if (status === 'MISMATCH' && previous !== 'MISMATCH') await this.reportMismatch(contractId, note!);
-    return { status, checkedAt: new Date().toISOString(), sha256: document.sha256, sealedAt: document.sealedAt.toISOString(), signer: seal.signer, certificateSha256: document.sealCertSha256, timestamp: document.timestampToken ? { at: (stampedAt ?? document.timestampAt)?.toISOString() ?? null, authority: document.timestampAuthority, serial: document.timestampSerial } : null, note };
+    return { status, source: document.source, checkedAt: new Date().toISOString(), sha256: document.sha256, sealedAt: document.sealedAt.toISOString(), signer: seal?.signer ?? null, certificateSha256: document.sealCertSha256, timestamp: document.timestampToken ? { at: (stampedAt ?? document.timestampAt)?.toISOString() ?? null, authority: document.timestampAuthority, serial: document.timestampSerial } : null, note };
   }
 
   private async reportMismatch(contractId: string, note: string) {
@@ -228,8 +164,8 @@ export class AgreementSigningService {
   /** The sealed PDF, checked first: a file that no longer matches is not handed out. */
   async signedPdf(contractId: string) {
     const integrity = await this.checkIntegrity(contractId);
-    if (integrity.status === 'NOT_SEALED') throw new ConflictException('The signed agreement is still being sealed. Try again in a moment.');
-    if (integrity.status === 'MISMATCH') throw new ConflictException('The stored signed agreement no longer matches its seal; an administrator has been told.');
+    if (integrity.status === 'NOT_SEALED') throw new ConflictException('The signed agreement is not stored yet. Try again in a moment.');
+    if (integrity.status === 'MISMATCH') throw new ConflictException('The stored signed agreement no longer matches what was recorded; an administrator has been told.');
     const document = await this.prisma.signedAgreementDocument.findUniqueOrThrow({ where: { contractId }, select: { pdf: true } });
     return Buffer.from(document.pdf);
   }

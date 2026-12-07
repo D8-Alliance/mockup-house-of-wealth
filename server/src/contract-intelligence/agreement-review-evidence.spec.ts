@@ -8,7 +8,7 @@ const legal: AuthenticatedUser = { userId: 'USR-LEGAL', idpSubjectId: 'USR-LEGAL
 describe('agreement review evidence', () => {
   const contract = {
     id: 'AGR-1', contractNumber: 'HOF-1', contractType: 'MUSHARAKAH', status: 'LEGAL_REVIEW', createdBy: 'USR-DRAFT', organisationId: 'ORG-AO', countryNodeId: 'CN-MYS', engagementId: null, complianceReport: { status: 'PASS' },
-    approvals: [{ approverId: 'USR-DRAFT', status: 'LEGAL_REVIEW', decidedAt: new Date('2026-10-22T08:00:00Z') }], parties: [], events: [],
+    approvals: [{ approverId: 'USR-DRAFT', status: 'LEGAL_REVIEW', decidedAt: new Date('2026-10-22T08:00:00Z') }], parties: [], events: [], signedCopies: [],
     versions: [{ id: 'V1', version: 1, content: { sections: [{ number: '3', title: 'Terms', paragraphs: ['Profit: owner 60%. FELCRA: [state its capital contribution].'] }], approvedClauseIds: ['C1'], shariahRuleIds: ['R1'] } }],
   };
   const tx = { contract: { updateMany: jest.fn().mockResolvedValue({ count: 1 }), findUniqueOrThrow: jest.fn().mockResolvedValue({ ...contract, status: 'SHARIAH_REVIEW', updatedAt: new Date() }) }, contractEvent: { create: jest.fn() }, contractApproval: { create: jest.fn() } };
@@ -43,7 +43,7 @@ describe('agreement review evidence', () => {
     await expect(service.review(amran, 'AGR-1', { reviewStatus: 'LEGAL_REVIEW', note: 'Version 2.' })).resolves.toBeDefined();
   });
 
-  it('lets both sides sign a partnership agreement only once the Shariah board approved the project', async () => {
+  it('lets both sides upload the paper-signed copy only once the Shariah board approved the project', async () => {
     const amran = { ...legal, userId: 'USR-AO', name: 'Amran', role: 'Asset Owner' as const, organisationId: 'ORG-AO' };
     const parties = [{ id: 'P1', role: 'OWNER', organisationId: 'ORG-AO', displayName: 'Al Hidayah', consentedVersion: 1, signedAt: null }, { id: 'P2', role: 'PDP', organisationId: 'ORG-PDP', displayName: 'FELCRA', consentedVersion: 1, signedAt: null }];
     const approved = { ...contract, status: 'APPROVED', engagementId: 'ENG-1', parties };
@@ -52,11 +52,11 @@ describe('agreement review evidence', () => {
     const draftProject = await service.get(amran, 'AGR-1');
     expect(draftProject.partyActions).toEqual([]);
     expect(draftProject.signingBlocked).toMatch('must be approved by the Shariah board');
-    await expect(service.partyAction(amran, 'AGR-1', { action: 'SIGN', signatureName: 'Amran' })).rejects.toThrow('must be approved by the Shariah board');
+    await expect(service.uploadSignedCopy(amran, 'AGR-1', { buffer: Buffer.from('%PDF-1.4'), size: 8, originalname: 'signed.pdf' } as Express.Multer.File)).rejects.toThrow('must be approved by the Shariah board');
     prisma.assetEngagement.findUnique.mockResolvedValue({ project: { projectName: 'Durian Jengka', status: 'APPROVED' } });
     const approvedProject = await service.get(amran, 'AGR-1');
     expect(approvedProject.signingBlocked).toBeNull();
-    expect(approvedProject.partyActions).toEqual([{ action: 'SIGN', label: 'Sign the agreement' }]);
+    expect(approvedProject.partyActions).toEqual([{ action: 'UPLOAD_SIGNED', label: 'Sign on paper and upload the signed copy' }]);
     prisma.contract.findUnique.mockResolvedValue(contract);
   });
 });

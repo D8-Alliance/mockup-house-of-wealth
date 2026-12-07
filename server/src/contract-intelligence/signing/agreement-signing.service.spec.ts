@@ -1,11 +1,9 @@
-import { AuthenticatedUser } from '../../auth/identity.service';
-import { AgreementSigningService, maskEmail } from './agreement-signing.service';
+import { AgreementSigningService } from './agreement-signing.service';
 import { createSelfSignedSeal, sha256Hex } from './pdf-seal';
 import { fakeTimestampResponse } from './timestamp.fixture';
 
 jest.mock('../../prisma.service', () => ({ PrismaService: class {} }));
 
-const umar: AuthenticatedUser = { userId: 'USR-UMAR', idpSubjectId: 'USR-UMAR', email: 'r.muhd.umar@gmail.com', name: 'Raja Muhamad Umar', role: 'Project Sponsor', countryNodeId: 'CN-MYS', organisationId: 'ORG-FELCRA', assignedRoles: ['Project Sponsor'] };
 
 /** Just enough of Prisma, in memory, for codes and the signed document. */
 function memoryPrisma() {
@@ -45,43 +43,29 @@ function memoryPrisma() {
   };
 }
 
-describe('platform e-signature', () => {
+describe('signed agreement storage', () => {
   const audit = { recordActor: jest.fn(), record: jest.fn() };
   const env = { ...process.env };
   afterEach(() => { process.env = { ...env }; jest.restoreAllMocks(); });
 
-  it('asks for verified identities before a code is sent, when production requires them', async () => {
-    process.env.SIGNING_REQUIRE_VERIFIED_IDENTITY = 'true';
+  it('keeps a paper-signed copy as uploaded: checked by its hash and time-stamp, without a platform seal', async () => {
     const prisma = memoryPrisma();
-    const service = new AgreementSigningService(prisma as never, audit as never);
-    const amran = { ...umar, userId: 'USR-AMRAN', name: 'Amran Zain' };
-    await expect(service.issueCode(amran, { id: 'AGR-1', contractNumber: 'HOF-1', version: 2, side: 'OWNER' })).rejects.toThrow('identity verification (KYC)');
-    await expect(service.issueCode(umar, { id: 'AGR-1', contractNumber: 'HOF-1', version: 2, side: 'PDP', organisationName: 'FELCRA' })).rejects.toThrow('KYB');
+    const service = new AgreementSigningService(prisma as never, audit as never, { enqueue: jest.fn().mockResolvedValue(undefined) } as never);
+    const scan = Buffer.from('%PDF-1.4 scanned pages signed on paper %%EOF');
+    prisma.document = { contractId: 'AGR-1', version: 2, pdf: scan, sha256: sha256Hex(scan), source: 'PAPER_SCAN', sealedAt: new Date(), sealCertSha256: null, integrityStatus: 'SEALED', timestampToken: null };
+    jest.spyOn(global, 'fetch').mockImplementation(async () => ({ ok: true, arrayBuffer: async () => fakeTimestampResponse(sha256Hex(scan)) }) as unknown as Response);
+    await service.timestamp('AGR-1');
+    expect(prisma.document).toMatchObject({ timestampSerial: '0102', integrityStatus: 'VERIFIED' });
+    await expect(service.checkIntegrity('AGR-1')).resolves.toMatchObject({ status: 'VERIFIED', source: 'PAPER_SCAN', signer: null });
+    await expect(service.signedPdf('AGR-1')).resolves.toEqual(scan);
+    // A changed file no longer matches its recorded hash.
+    prisma.document!.pdf = Buffer.from(scan.toString().replace('paper', 'Paper'));
+    await expect(service.checkIntegrity('AGR-1')).resolves.toMatchObject({ status: 'MISMATCH' });
   });
 
-  it('sends a one-time code (shown on screen in test mode) and accepts it once, for this signer and version only', async () => {
+  it('seals the final PDF of an agreement signed electronically (before paper signing) with its Certificate of Completion, time-stamps it, and detects a later change', async () => {
     const prisma = memoryPrisma();
-    const service = new AgreementSigningService(prisma as never, audit as never);
-    const issued = await service.issueCode(umar, { id: 'AGR-1', contractNumber: 'HOF-1', version: 2 });
-    expect(issued).toMatchObject({ channel: 'TEST', testCode: expect.stringMatching(/^\d{6}$/) });
-    expect(prisma.challenges[0].codeHash).not.toContain(issued.testCode);
-    await expect(service.issueCode(umar, { id: 'AGR-1', contractNumber: 'HOF-1', version: 2 })).rejects.toThrow('less than a minute');
-    await expect(service.verifyCode(umar, 'AGR-1', 2, issued.challengeId, '000000' === issued.testCode ? '111111' : '000000')).rejects.toThrow('Wrong code. 4 tries left.');
-    await expect(service.verifyCode(umar, 'AGR-1', 3, issued.challengeId, issued.testCode)).rejects.toThrow('agreement changed');
-    await expect(service.verifyCode(umar, 'AGR-1', 2, issued.challengeId, issued.testCode)).resolves.toEqual({ channel: 'TEST', destination: 'shown on screen (test mode)' });
-    await expect(service.verifyCode(umar, 'AGR-1', 2, issued.challengeId, issued.testCode)).rejects.toThrow('already used');
-  });
-
-  it('never shows the code on screen in production without an email provider', () => {
-    process.env.NODE_ENV = 'production';
-    delete process.env.RESEND_API_KEY;
-    expect(() => new AgreementSigningService({} as never, audit as never).codeChannel()).toThrow('no email provider');
-    expect(maskEmail('r.muhd.umar@gmail.com')).toBe('r***@gmail.com');
-  });
-
-  it('seals the final PDF with its Certificate of Completion, time-stamps it, and detects a later change', async () => {
-    const prisma = memoryPrisma();
-    const service = new AgreementSigningService(prisma as never, audit as never, undefined, { enqueue: jest.fn().mockResolvedValue(undefined) } as never);
+    const service = new AgreementSigningService(prisma as never, audit as never, { enqueue: jest.fn().mockResolvedValue(undefined) } as never);
     (service as unknown as { seal: unknown }).seal = createSelfSignedSeal('Test seal', 'pass');
     jest.spyOn(global, 'fetch').mockImplementation(async (_url, init) => {
       const body = Buffer.from((init as RequestInit).body as Buffer);

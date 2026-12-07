@@ -6,7 +6,8 @@ import { isWithinTenantScope } from '../tenancy/tenant-scope';
  * and execution. Kept as data so the chain can later move into the configurable workflow
  * engine (Master Architecture, Phase 3) without changing the callers.
  *
- *   DRAFT ──submit──▶ LEGAL_REVIEW ──legal approves──▶ SHARIAH_REVIEW ──Shariah approves──▶ APPROVED ──sign──▶ EXECUTION
+ *   DRAFT ──submit──▶ LEGAL_REVIEW ──legal approves──▶ SHARIAH_REVIEW ──Shariah approves──▶ APPROVED ──signed on paper,
+ *                                                                                   copy uploaded, Legal accepts──▶ EXECUTION
  *                          │                                 │
  *                          └──────── CHANGES_REQUESTED ◀─────┘ ──resubmit──▶ LEGAL_REVIEW
  */
@@ -47,7 +48,8 @@ export const AGREEMENT_TRANSITIONS: Record<AgreementStatus, Partial<Record<Agree
     APPROVED: { roles: SHARIAH_ROLES, step: 'shariah', label: 'Shariah approved' },
     CHANGES_REQUESTED: { roles: SHARIAH_ROLES, step: 'shariah', label: 'Request changes' },
   },
-  APPROVED: { EXECUTION: { roles: DRAFTER_ROLES, step: 'maker', label: 'Mark as signed and executed' } },
+  // Executed only when a Legal Officer accepts the copy signed on paper (signedCopyCheckBlocker).
+  APPROVED: {},
   CHANGES_REQUESTED: { LEGAL_REVIEW: { roles: DRAFTER_ROLES, step: 'maker', label: 'Resubmit for legal review' } },
   EXECUTION: {},
 };
@@ -55,8 +57,8 @@ export const AGREEMENT_TRANSITIONS: Record<AgreementStatus, Partial<Record<Agree
 export interface AgreementDecision { approverId: string; status: string; decidedAt: Date | null }
 /** A party to an asset partnership agreement (role OWNER or PDP) or a lease agreement (OWNER or TENANT); other agreements have no party roles. */
 export interface AgreementParty { role: string | null; organisationId: string | null; consentedVersion: number | null; signedAt: Date | null }
-export interface AgreementForReview { status: string; createdBy: string; organisationId: string; countryNodeId: string; approvals: AgreementDecision[]; parties?: AgreementParty[]; latestVersion?: number; /** When the latest version was written. */ latestVersionAt?: Date }
-export type PartyAction = 'CONSENT' | 'SIGN';
+export interface AgreementForReview { status: string; createdBy: string; organisationId: string; countryNodeId: string; approvals: AgreementDecision[]; parties?: AgreementParty[]; latestVersion?: number; /** When the latest version was written. */ latestVersionAt?: Date; /** A signed copy is uploaded and waiting for Legal's check. */ signedCopyPending?: boolean }
+export type PartyAction = 'CONSENT' | 'UPLOAD_SIGNED';
 
 const partnershipParties = (agreement: { parties?: AgreementParty[] }) => (agreement.parties ?? []).filter((party) => party.role);
 /** The actor's side of a partnership agreement, if their organisation is a party. */
@@ -111,26 +113,53 @@ export function reviewBlocker(actor: AuthenticatedUser, agreement: AgreementForR
     if (!agreement.latestVersionAt || agreement.latestVersionAt.getTime() <= requested) return 'Changes were requested: either side drafts a revision from the partnership page first, then both agree to it.';
   }
   if (partnership && action === 'LEGAL_REVIEW' && !bothConsented(agreement)) return `Both parties must agree to version ${agreement.latestVersion ?? 1} before it goes to legal review.`;
-  if (partnership && action === 'EXECUTION') return 'Each party signs this agreement; it is executed once both have signed.';
   const round = currentRound(agreement.approvals);
   const submitter = round[0]?.approverId;
   const legalDecider = round.find((decision) => decision.status === 'SHARIAH_REVIEW')?.approverId;
-  const shariahDecider = round.find((decision) => decision.status === 'APPROVED')?.approverId;
   if (transition.step !== 'maker' && (actor.userId === agreement.createdBy || actor.userId === submitter)) return 'You drafted or submitted this agreement, so another person must review it.';
   if (transition.step === 'shariah' && actor.userId === legalDecider) return 'You gave the legal approval, so another person must give the Shariah decision.';
-  if (action === 'EXECUTION' && (actor.userId === legalDecider || actor.userId === shariahDecider)) return 'You reviewed this agreement, so another person must execute it.';
   return null;
 }
 
-/** What the actor's side of a partnership agreement can do now: agree to the latest draft, or sign once approved. */
-export function partyActions(actor: AuthenticatedUser, agreement: AgreementForReview): Array<{ action: PartyAction; label: string }> {
-  const party = partyOf(actor, agreement);
+/** Whether the actor acts for their side of a partnership or lease agreement. */
+function actsForParty(actor: AuthenticatedUser, party: AgreementParty | undefined): party is AgreementParty {
   // A company renting space may act through its Corporate Investor account too (src/leasing TENANT_ROLES).
   const signsForTenant = party?.role === 'TENANT' && actor.role === 'Corporate Investor';
-  if (!party || (!(DRAFTER_ROLES as readonly string[]).includes(actor.role) && !signsForTenant)) return [];
+  return Boolean(party) && ((DRAFTER_ROLES as readonly string[]).includes(actor.role) || signsForTenant);
+}
+
+/**
+ * Why the actor may not upload the paper-signed copy of this agreement, or null when allowed. Agreements are
+ * signed on paper: once approved, either side (or, without parties, the drafting organisation) prints it, has it
+ * signed, and uploads the scan; a Legal Officer then checks it.
+ */
+export function signedCopyUploadBlocker(actor: AuthenticatedUser, agreement: AgreementForReview): string | null {
+  if (agreement.status !== 'APPROVED') return 'Only an agreement approved by Legal and Shariah is signed.';
+  if (agreement.signedCopyPending) return 'A signed copy is already waiting for Legal to check it.';
+  if (partnershipParties(agreement).length) return actsForParty(actor, partyOf(actor, agreement)) ? null : 'Only the parties to this agreement upload its signed copy.';
+  if (!(DRAFTER_ROLES as readonly string[]).includes(actor.role) || !isWithinTenantScope(actor, agreement)) return 'Only the drafting organisation uploads the signed copy of this agreement.';
+  return null;
+}
+
+/**
+ * Why the actor may not check an uploaded signed copy, or null when allowed: a Legal Officer of the country, from
+ * neither party, who neither drafted the agreement nor uploaded the copy.
+ */
+export function signedCopyCheckBlocker(actor: AuthenticatedUser, agreement: AgreementForReview, uploadedBy: string): string | null {
+  if (!(LEGAL_ROLES as readonly string[]).includes(actor.role)) return 'A Legal Officer checks the signed copy.';
+  if (actor.countryNodeId !== agreement.countryNodeId) return 'This agreement is outside your scope.';
+  if (partyOf(actor, agreement) || isWithinTenantScope(actor, agreement)) return 'You belong to one of the parties, so a Legal Officer from outside both must check it.';
+  if (actor.userId === uploadedBy || actor.userId === agreement.createdBy) return 'You drafted the agreement or uploaded this copy, so another Legal Officer must check it.';
+  return null;
+}
+
+/** What the actor's side can do now: agree to the latest draft, or, once approved, upload the copy signed on paper. */
+export function partyActions(actor: AuthenticatedUser, agreement: AgreementForReview): Array<{ action: PartyAction; label: string }> {
+  if (agreement.status === 'APPROVED') return signedCopyUploadBlocker(actor, agreement) ? [] : [{ action: 'UPLOAD_SIGNED', label: 'Sign on paper and upload the signed copy' }];
+  const party = partyOf(actor, agreement);
+  if (!actsForParty(actor, party)) return [];
   const version = agreement.latestVersion ?? 1;
   if ((agreement.status === 'DRAFT' || agreement.status === 'CHANGES_REQUESTED') && party.consentedVersion !== version) return [{ action: 'CONSENT', label: `Agree to version ${version}` }];
-  if (agreement.status === 'APPROVED' && !party.signedAt) return [{ action: 'SIGN', label: 'Sign the agreement' }];
   return [];
 }
 

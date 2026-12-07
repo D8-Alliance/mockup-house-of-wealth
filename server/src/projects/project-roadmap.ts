@@ -132,7 +132,7 @@ export function projectRoadmap(facts: RoadmapFacts): RoadmapStep[] {
     steps.push({
       key: 'sign', phase: 'FUND', title: 'Asset agreements signed', who: 'Both sides', action: 'contracts',
       status: facts.agreements.length && executed === facts.agreements.length ? 'DONE' : !approved ? 'LOCKED' : 'TODO',
-      detail: !approved ? 'Signing opens once the project is approved.' : `${executed} of ${facts.agreements.length} signed (one-time code and sealed PDF).`,
+      detail: !approved ? 'Signing opens once the project is approved.' : `${executed} of ${facts.agreements.length} signed (signed on paper, checked by Legal).`,
     });
   }
   steps.push({

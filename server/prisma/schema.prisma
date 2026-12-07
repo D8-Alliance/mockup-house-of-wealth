@@ -1711,11 +1711,41 @@ model Contract {
   events           ContractEvent[]
   documentVersions DocumentVersion[]
   signedDocument   SignedAgreementDocument?
+  signedCopies     AgreementSignedCopy[]
 
   @@index([organisationId, countryNodeId])
   @@index([status])
   @@index([contractType, status])
   @@index([projectId, contractType])
+}
+
+/// A copy of an approved agreement signed on paper and uploaded by a party (or, for an agreement without
+/// parties, the drafting organisation). A Legal Officer checks it against the approved version: accepted, the
+/// agreement is executed; rejected, a new copy is uploaded. Every upload is kept.
+model AgreementSignedCopy {
+  id             String    @id @default(cuid())
+  contractId     String
+  /// The approved version the copy is of.
+  version        Int
+  fileName       String
+  pdf            Bytes
+  sha256         String
+  uploadedBy     String
+  uploadedByName String
+  /// OWNER, PDP or TENANT; null for an agreement without parties.
+  side           String?
+  uploadedAt     DateTime  @default(now())
+  /// PENDING, ACCEPTED or REJECTED.
+  status         String    @default("PENDING")
+  reviewedBy     String?
+  reviewedByName String?
+  reviewedAt     DateTime?
+  /// Why it was rejected, or what Legal noted when accepting.
+  reviewNote     String?
+
+  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+
+  @@index([contractId, status])
 }
 
 /// A one-time code sent to a party's signer; the signature is accepted only with it.
@@ -1739,16 +1769,22 @@ model SignatureChallenge {
   @@index([contractId, userId])
 }
 
-/// The final agreement PDF once both parties signed: with its Certificate of Completion, sealed by the
-/// platform (PAdES) and time-stamped by a third party (RFC 3161). Checked again regularly.
+/// The final agreement PDF once both parties signed, time-stamped by a third party (RFC 3161) and checked again
+/// regularly. PAPER_SCAN: the copy signed on paper, as uploaded and accepted by Legal (not sealed: the hash and
+/// time-stamp prove it is unchanged). E_SIGNATURE (agreements signed before paper signing): the platform's PDF
+/// with its Certificate of Completion, sealed by the platform (PAdES).
 model SignedAgreementDocument {
   id                 String    @id @default(cuid())
   contractId         String    @unique
   version            Int
   pdf                Bytes
   sha256             String
+  /// PAPER_SCAN or E_SIGNATURE.
+  source             String    @default("E_SIGNATURE")
+  /// When the file was stored: sealed (E_SIGNATURE) or accepted by Legal (PAPER_SCAN).
   sealedAt           DateTime
-  sealCertSha256     String
+  /// The platform seal's certificate; null for a paper scan, which is not sealed.
+  sealCertSha256     String?
   /// Base64 DER time-stamp token over sha256; checkable with openssl ts -verify.
   timestampToken     String?
   timestampAt        DateTime?

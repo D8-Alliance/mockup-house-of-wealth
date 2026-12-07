@@ -1,4 +1,4 @@
-import { IsIn, IsObject, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsIn, IsObject, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { D8_JURISDICTIONS } from './jurisdiction-profiles';
 
 export const AGREEMENT_TYPES = ['IJARAH', 'MUSHARAKAH', 'MUDARABAH', 'WAKALAH', 'SUKUK'] as const;
@@ -23,16 +23,21 @@ export class LeaseAgreementDto {
 }
 
 export class AgreementPartyActionDto {
-  @IsIn(['CONSENT', 'SIGN']) action!: 'CONSENT' | 'SIGN';
-  /** SIGN: the signer's full name, typed as their electronic signature. */
-  @IsOptional() @IsString() @MaxLength(200) signatureName?: string;
-  /** SIGN: the one-time code sent to the signer, and the challenge it answers. */
-  @IsOptional() @IsString() @MaxLength(60) otpChallengeId?: string;
-  @IsOptional() @IsString() @MaxLength(12) otpCode?: string;
+  /** Agreements are signed on paper: the signed copy is uploaded separately (POST .../signed-copies). */
+  @IsIn(['CONSENT']) action!: 'CONSENT';
+}
+
+/** A Legal Officer's check of an uploaded paper-signed copy. */
+export class SignedCopyDecisionDto {
+  @IsIn(['ACCEPT', 'REJECT']) decision!: 'ACCEPT' | 'REJECT';
+  /** Required when rejecting: what is wrong with the copy. */
+  @IsOptional() @IsString() @MaxLength(1000) note?: string;
+  /** Accepting: the officer confirms the copy is complete, matches the approved version and is signed by every side. */
+  @IsOptional() @IsBoolean() confirmed?: boolean;
 }
 
 export class AgreementReviewDto {
-  @IsIn(['LEGAL_REVIEW', 'SHARIAH_REVIEW', 'APPROVED', 'CHANGES_REQUESTED', 'EXECUTION']) reviewStatus!: 'LEGAL_REVIEW' | 'SHARIAH_REVIEW' | 'APPROVED' | 'CHANGES_REQUESTED' | 'EXECUTION';
+  @IsIn(['LEGAL_REVIEW', 'SHARIAH_REVIEW', 'APPROVED', 'CHANGES_REQUESTED']) reviewStatus!: 'LEGAL_REVIEW' | 'SHARIAH_REVIEW' | 'APPROVED' | 'CHANGES_REQUESTED';
   @IsOptional() @IsString() note?: string;
   /** The AI gap scan whose draft note the reviewer used, so the record shows the note was AI-assisted. */
   @IsOptional() @IsString() @MaxLength(60) aiRunId?: string;

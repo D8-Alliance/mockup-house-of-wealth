@@ -1,11 +1,12 @@
-import { Body, Controller, Get, Param, Post, Query, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { AuthenticatedUser } from '../auth/identity.service';
 import { CreateContractClauseDto, CreateContractInputSchemaDto, CreateContractTemplateDto, CreateDocumentVersionDto, CreateShariahRuleDto } from './contract-intelligence.dto';
 import { ContractIntelligenceService } from './contract-intelligence.service';
 import { AgreementGenerationService } from './agreement-generation.service';
-import { AgreementPartyActionDto, AgreementReviewDto, AgreementWizardDto, LeaseAgreementDto } from './agreement.dto';
+import { AgreementPartyActionDto, AgreementReviewDto, AgreementWizardDto, LeaseAgreementDto, SignedCopyDecisionDto } from './agreement.dto';
 import { FeatureModuleGuard } from '../modules/feature-module.guard';
 import { RequireFeatureModule } from '../modules/feature-module.decorator';
 
@@ -22,7 +23,10 @@ export class ContractIntelligenceController {
   @Get('agreements/:agreementId') agreement(@Param('agreementId') id: string, @CurrentUser() actor: AuthenticatedUser) { return this.agreements.get(actor, id); }
   @Get('agreements/:agreementId/checks') agreementChecks(@Param('agreementId') id: string, @CurrentUser() actor: AuthenticatedUser) { return this.agreements.textChecks(actor, id); }
   @Post('agreements/:agreementId/gap-scan') agreementGapScan(@Param('agreementId') id: string, @CurrentUser() actor: AuthenticatedUser) { return this.agreements.gapScan(actor, id); }
-  @Post('agreements/:agreementId/sign-code') signCode(@Param('agreementId') id: string, @CurrentUser() actor: AuthenticatedUser) { return this.agreements.issueSignCode(actor, id); }
+  /** Agreements are signed on paper: a party uploads the scan of the signed approved version; a Legal Officer checks it. */
+  @Post('agreements/:agreementId/signed-copies') @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 20 * 1024 * 1024 } })) uploadSignedCopy(@Param('agreementId') id: string, @UploadedFile() file: Express.Multer.File | undefined, @CurrentUser() actor: AuthenticatedUser) { return this.agreements.uploadSignedCopy(actor, id, file); }
+  @Get('agreements/:agreementId/signed-copies/:copyId/file') async signedCopyFile(@Param('agreementId') id: string, @Param('copyId') copyId: string, @CurrentUser() actor: AuthenticatedUser, @Res() response: Response) { const result = await this.agreements.signedCopyFile(actor, id, copyId); return response.set({ 'Content-Type': 'application/pdf', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': `inline; filename="${result.filename}"` }).send(result.buffer); }
+  @Post('agreements/:agreementId/signed-copies/:copyId/decision') decideSignedCopy(@Param('agreementId') id: string, @Param('copyId') copyId: string, @Body() input: SignedCopyDecisionDto, @CurrentUser() actor: AuthenticatedUser) { return this.agreements.decideSignedCopy(actor, id, copyId, input); }
   @Get('agreements/:agreementId/integrity') integrity(@Param('agreementId') id: string, @CurrentUser() actor: AuthenticatedUser) { return this.agreements.integrity(actor, id); }
   @Get('agreements/:agreementId/history.pdf') async historyPdf(@Param('agreementId') id: string, @CurrentUser() actor: AuthenticatedUser, @Res() response: Response) { const result = await this.agreements.historyPdf(actor, id); return response.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${result.filename}"` }).send(result.buffer); }
   @Get('agreements/:agreementId/signed.pdf') async signedPdf(@Param('agreementId') id: string, @CurrentUser() actor: AuthenticatedUser, @Res() response: Response) { const result = await this.agreements.signedPdf(actor, id); return response.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${result.filename}"` }).send(result.buffer); }

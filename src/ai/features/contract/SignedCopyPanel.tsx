@@ -1,0 +1,118 @@
+import React, { useState } from 'react';
+import { AlertTriangle, CheckCircle2, Download, ExternalLink, Upload, XCircle } from 'lucide-react';
+import { AgreementDetail, apiClient, apiErrorMessage } from '../../../services/apiClient';
+import { formatDateTimeWithZone } from '../../../utils/platformTime';
+
+const SIDE_LABELS: Record<string, string> = { OWNER: 'asset owner', PDP: 'delivery partner', TENANT: 'tenant' };
+
+/** What the Legal Officer confirms before accepting a signed copy. */
+const CHECKS = [
+  'Every page is there, and each page shows this agreement number and version',
+  'The text is the approved version (nothing added, crossed out or changed by hand)',
+  'Every side has signed, with name and designation, and witnessed where the agreement asks for it',
+];
+
+/**
+ * Signing on paper. Once Legal and Shariah approve, a party (or, without parties, the drafting organisation)
+ * prints the approved PDF, has every side sign it, and uploads the scan. A Legal Officer from outside the parties
+ * checks the scan against the approved version: accepted, the agreement is executed; rejected, a new copy is uploaded.
+ */
+export const SignedCopyPanel: React.FC<{ agreement: AgreementDetail; onChanged: () => Promise<void> }> = ({ agreement, onChanged }) => {
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [ticked, setTicked] = useState<boolean[]>(CHECKS.map(() => false));
+  const [note, setNote] = useState('');
+  const copies = agreement.signedCopies ?? [];
+  const pending = copies.find((copy) => copy.status === 'PENDING');
+  const canUpload = (agreement.partyActions ?? []).some((item) => item.action === 'UPLOAD_SIGNED');
+  const version = agreement.latestVersion ?? agreement.versions[0]?.version ?? 1;
+
+  const run = async (call: () => Promise<unknown>, fallback: string) => {
+    setBusy(true);
+    setError('');
+    try {
+      await call();
+      setFile(null);
+      setNote('');
+      setTicked(CHECKS.map(() => false));
+      await onChanged();
+    } catch (cause) {
+      setError(apiErrorMessage(cause, fallback));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const open = (copyId: string) => void apiClient.viewSignedAgreementCopy(agreement.id, copyId).catch((cause) => setError(apiErrorMessage(cause, 'The signed copy could not be opened.')));
+
+  if (agreement.status !== 'APPROVED' && copies.length === 0) return null;
+
+  return (
+    <section className="space-y-3 rounded-xl border border-emerald-300 dark:border-emerald-800 p-4 text-xs">
+      <h4 className="font-black text-slate-800 dark:text-slate-100">Signing on paper</h4>
+
+      {agreement.status === 'APPROVED' && (
+        <ol className="list-decimal pl-5 space-y-1 text-slate-600 dark:text-slate-300">
+          <li>Download the approved agreement (version {version}) and print it. Every page shows the agreement number, version and a reference, so Legal can match the scan to it.</li>
+          <li>Every side signs it on paper, with witnesses and company stamp where the agreement asks for them.</li>
+          <li>One side scans all pages into one PDF and uploads it here. Both sides see it.</li>
+          <li>A Legal Officer checks the scan against the approved version. Once accepted, the agreement is executed.</li>
+        </ol>
+      )}
+      {agreement.status === 'APPROVED' && (
+        <button type="button" onClick={() => void apiClient.downloadAgreement(agreement.id, 'pdf').catch((cause) => setError(apiErrorMessage(cause, 'The PDF could not be downloaded.')))} className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/50 px-3 py-1.5 font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer"><Download className="w-3.5 h-3.5" />Download the agreement to print (version {version})</button>
+      )}
+
+      {agreement.signingBlocked && agreement.status === 'APPROVED' && <p className="font-semibold text-amber-700 dark:text-amber-300">{agreement.signingBlocked}</p>}
+
+      {canUpload && !agreement.signingBlocked && (
+        <div className="space-y-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-3">
+          <p className="font-bold text-slate-700 dark:text-slate-200">Upload the signed copy</p>
+          <input type="file" accept="application/pdf,.pdf" onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="block text-xs" />
+          <p className="text-[11px] text-slate-500">One PDF with every page, up to 20 MB. Upload it only when every side has signed.</p>
+          <button type="button" disabled={busy || !file} onClick={() => file && void run(() => apiClient.uploadSignedAgreementCopy(agreement.id, file), 'The signed copy was not uploaded.')} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer disabled:opacity-60"><Upload className="w-4 h-4" />{busy ? 'Uploading…' : 'Upload the signed copy'}</button>
+        </div>
+      )}
+
+      {pending && (
+        <div className="space-y-2 rounded-xl bg-amber-50 dark:bg-amber-950/20 border border-amber-300 dark:border-amber-800 p-3">
+          <p className="font-bold text-amber-800 dark:text-amber-300">Signed copy waiting for Legal's check</p>
+          <p className="text-slate-600 dark:text-slate-300">{pending.fileName}, version {pending.version}, uploaded by {pending.uploadedByName}{pending.side ? ` (${SIDE_LABELS[pending.side] ?? pending.side})` : ''} on {formatDateTimeWithZone(pending.uploadedAt)}.</p>
+          <button type="button" onClick={() => open(pending.id)} className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-300 underline cursor-pointer"><ExternalLink className="w-3.5 h-3.5" />Open the signed copy</button>
+
+          {agreement.canCheckSignedCopy && (
+            <div className="space-y-2 pt-2 border-t border-amber-200 dark:border-amber-800">
+              <p className="font-bold text-slate-700 dark:text-slate-200">Your check (Legal Officer)</p>
+              <p className="text-slate-500">Open the signed copy and compare it with the approved version (Open as PDF, below). Tick each point to accept.</p>
+              {CHECKS.map((label, index) => (
+                <label key={label} className="flex items-start gap-2 text-slate-700 dark:text-slate-200 cursor-pointer">
+                  <input type="checkbox" checked={ticked[index]} onChange={(event) => setTicked((current) => current.map((value, at) => (at === index ? event.target.checked : value)))} className="mt-0.5" />
+                  {label}
+                </label>
+              ))}
+              <textarea rows={2} maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Note for the record (required to reject: say what is wrong)" className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm" />
+              <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={busy || ticked.some((value) => !value)} onClick={() => { if (window.confirm('Accept this signed copy? The agreement becomes executed and cannot be changed afterwards.')) void run(() => apiClient.decideSignedAgreementCopy(agreement.id, pending.id, { decision: 'ACCEPT', confirmed: true, note: note.trim() || undefined }), 'The decision was not saved.'); }} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer disabled:opacity-60"><CheckCircle2 className="w-4 h-4" />Accept: agreement executed</button>
+                <button type="button" disabled={busy || !note.trim()} onClick={() => void run(() => apiClient.decideSignedAgreementCopy(agreement.id, pending.id, { decision: 'REJECT', note: note.trim() }), 'The decision was not saved.')} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-rose-300 text-rose-700 dark:border-rose-800 dark:text-rose-300 font-bold cursor-pointer disabled:opacity-60"><XCircle className="w-4 h-4" />Reject: upload again</button>
+              </div>
+            </div>
+          )}
+          {!agreement.canCheckSignedCopy && <p className="text-[11px] text-slate-500">A Legal Officer from outside both sides checks it. You are notified of the result.</p>}
+        </div>
+      )}
+
+      {copies.filter((copy) => copy.status !== 'PENDING').map((copy) => (
+        <div key={copy.id} className={`rounded-xl p-3 ${copy.status === 'ACCEPTED' ? 'bg-emerald-50 dark:bg-emerald-950/20' : 'bg-rose-50 dark:bg-rose-950/20'}`}>
+          <p className={`font-bold ${copy.status === 'ACCEPTED' ? 'text-emerald-800 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}`}>
+            {copy.status === 'ACCEPTED' ? 'Accepted' : 'Rejected'} by {copy.reviewedByName ?? 'Legal'}{copy.reviewedAt ? ` on ${formatDateTimeWithZone(copy.reviewedAt)}` : ''}
+          </p>
+          <p className="text-slate-600 dark:text-slate-300">{copy.fileName}, uploaded by {copy.uploadedByName} on {formatDateTimeWithZone(copy.uploadedAt)}.</p>
+          {copy.reviewNote && <p className="italic text-slate-600 dark:text-slate-300">“{copy.reviewNote}”</p>}
+          <button type="button" onClick={() => open(copy.id)} className="inline-flex items-center gap-1 font-bold text-slate-600 dark:text-slate-300 underline cursor-pointer"><ExternalLink className="w-3.5 h-3.5" />Open</button>
+        </div>
+      ))}
+
+      {error && <p className="flex items-start gap-2 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 font-semibold"><AlertTriangle className="w-4 h-4 shrink-0" />{error}</p>}
+    </section>
+  );
+};

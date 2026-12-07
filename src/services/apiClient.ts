@@ -634,9 +634,12 @@ export const apiClient = {
   getAgreement: (id: string) => request<AgreementDetail>(`/contract-intelligence/agreements/${encodeURIComponent(id)}`),
   /** The agreement's history as a PDF: versions, parties, every step and who opened it. */
   downloadAgreementHistory: (id: string) => openAuthenticatedFile(`/contract-intelligence/agreements/${encodeURIComponent(id)}/history.pdf`),
-  /** A party to a partnership agreement agrees to the latest draft, or signs with their typed full name. */
-  /** Sends the signer a one-time code (in test mode the code comes back to show on screen). */
-  requestSignCode: (id: string) => request<{ challengeId: string; channel: 'EMAIL' | 'TEST'; destination: string; expiresAt: string; testCode?: string }>(`/contract-intelligence/agreements/${encodeURIComponent(id)}/sign-code`, { method: 'POST' }),
+  /** Agreements are signed on paper: a party uploads the scan of the signed approved version (one PDF). */
+  uploadSignedAgreementCopy: (id: string, file: File) => { const body = new FormData(); body.append('file', file, file.name); return request<AgreementDetail>(`/contract-intelligence/agreements/${encodeURIComponent(id)}/signed-copies`, { method: 'POST', body }); },
+  /** Opens an uploaded signed copy in a new tab. */
+  viewSignedAgreementCopy: (id: string, copyId: string) => openAuthenticatedFile(`/contract-intelligence/agreements/${encodeURIComponent(id)}/signed-copies/${encodeURIComponent(copyId)}/file`),
+  /** A Legal Officer accepts the signed copy (the agreement is executed) or rejects it with the reason. */
+  decideSignedAgreementCopy: (id: string, copyId: string, input: { decision: 'ACCEPT' | 'REJECT'; note?: string; confirmed?: boolean }) => request<AgreementDetail>(`/contract-intelligence/agreements/${encodeURIComponent(id)}/signed-copies/${encodeURIComponent(copyId)}/decision`, { method: 'POST', body: JSON.stringify(input) }),
   getAgreementIntegrity: (id: string) => request<AgreementIntegrity>(`/contract-intelligence/agreements/${encodeURIComponent(id)}/integrity`),
   // Rent collection: the owner's team chases unpaid months (server/src/leasing/rent-collection.service.ts).
   getLeasingTeam: () => request<LeasingTeam>('/leasing/team'),
@@ -659,7 +662,8 @@ export const apiClient = {
   getLeaseReminderLetters: (leaseId: string) => request<Array<{ caseId: string; period: string; number: 1 | 2 | 3; sentAt: string; stage: CollectionStage }>>(`/leasing/leases/${encodeURIComponent(leaseId)}/reminder-letters`),
   downloadSignedAgreement: (id: string) => openAuthenticatedFile(`/contract-intelligence/agreements/${encodeURIComponent(id)}/signed.pdf`),
   downloadAgreementTimestamp: (id: string) => openAuthenticatedFile(`/contract-intelligence/agreements/${encodeURIComponent(id)}/timestamp.tsr`),
-  agreementPartyAction: (id: string, input: { action: AgreementPartyAction; signatureName?: string; otpChallengeId?: string; otpCode?: string }) => request<AgreementDetail>(`/contract-intelligence/agreements/${encodeURIComponent(id)}/party-action`, { method: 'POST', body: JSON.stringify(input) }),
+  /** A party agrees to the latest draft. */
+  agreementPartyAction: (id: string, input: { action: 'CONSENT' }) => request<AgreementDetail>(`/contract-intelligence/agreements/${encodeURIComponent(id)}/party-action`, { method: 'POST', body: JSON.stringify(input) }),
   getAgreementChecks: (id: string) => request<{ agreementId: string; version: number; checks: AgreementTextCheck[] }>(`/contract-intelligence/agreements/${encodeURIComponent(id)}/checks`),
   scanAgreementGaps: (id: string) => request<BackendAiRun>(`/contract-intelligence/agreements/${encodeURIComponent(id)}/gap-scan`, { method: 'POST' }),
   reviewAgreement: (id: string, input: { reviewStatus: AgreementAction; note?: string; aiRunId?: string; overrideReason?: string }) => request(`/contract-intelligence/agreements/${encodeURIComponent(id)}/review`, { method: 'POST', body: JSON.stringify(input) }),
@@ -2231,7 +2235,9 @@ function mapPdpApplication(application: BackendPdpApplication): PDPApplication {
 export type AgreementStatus = 'DRAFT' | 'LEGAL_REVIEW' | 'SHARIAH_REVIEW' | 'APPROVED' | 'CHANGES_REQUESTED' | 'EXECUTION';
 export type AgreementAction = 'LEGAL_REVIEW' | 'SHARIAH_REVIEW' | 'APPROVED' | 'CHANGES_REQUESTED' | 'EXECUTION';
 export interface AgreementAvailableAction { action: AgreementAction; label: string }
-export type AgreementPartyAction = 'CONSENT' | 'SIGN';
+export type AgreementPartyAction = 'CONSENT' | 'UPLOAD_SIGNED';
+/** A copy of an approved agreement signed on paper and uploaded; a Legal Officer accepts or rejects it. */
+export interface AgreementSignedCopy { id: string; version: number; fileName: string; sha256: string; uploadedBy: string; uploadedByName: string; side: 'OWNER' | 'PDP' | 'TENANT' | null; uploadedAt: string; status: 'PENDING' | 'ACCEPTED' | 'REJECTED'; reviewedByName: string | null; reviewedAt: string | null; reviewNote: string | null }
 export type OrganisationKybStatus = 'NOT_SUBMITTED' | 'SUBMITTED' | 'CHANGES_REQUESTED' | 'APPROVED' | 'REJECTED';
 export type OrganisationKybDocumentType = 'SSM_PROFILE' | 'DIRECTORS' | 'SHAREHOLDERS' | 'BOARD_RESOLUTION' | 'OTHER';
 /** An organisation's registration details and business verification (KYB). */
@@ -2288,10 +2294,10 @@ export interface OrganisationKyb {
   canEdit: boolean;
 }
 /** The signed agreement's seal and time-stamp, checked by the server. */
-export interface AgreementIntegrity { status: 'NOT_SEALED' | 'SEALED' | 'VERIFIED' | 'MISMATCH'; checkedAt?: string; sha256?: string; sealedAt?: string; signer?: string | null; certificateSha256?: string; timestamp?: { at: string | null; authority: string | null; serial: string | null } | null; note?: string | null }
+export interface AgreementIntegrity { status: 'NOT_SEALED' | 'SEALED' | 'VERIFIED' | 'MISMATCH'; /** PAPER_SCAN: the accepted copy signed on paper; E_SIGNATURE: signed electronically before paper signing. */ source?: 'PAPER_SCAN' | 'E_SIGNATURE'; checkedAt?: string; sha256?: string; sealedAt?: string; signer?: string | null; certificateSha256?: string; timestamp?: { at: string | null; authority: string | null; serial: string | null } | null; note?: string | null }
 /** One of the platform's checks on an agreement's text. */
 export interface AgreementTextCheck { key: string; label: string; status: 'PASS' | 'WARN' | 'FAIL' | 'INFO'; detail: string }
-export interface AgreementPartyRow { id?: string; role: 'OWNER' | 'PDP' | 'TENANT' | null; organisationId: string | null; displayName: string; consentedVersion: number | null; consentedAt?: string | null; signedAt: string | null; signatureName?: string | null }
+export interface AgreementPartyRow { id?: string; role: 'OWNER' | 'PDP' | 'TENANT' | null; organisationId: string | null; displayName: string; consentedVersion: number | null; consentedAt?: string | null; signedAt: string | null; signatureName?: string | null; /** PAPER, or how it was signed electronically before paper signing. */ signatureMethod?: string | null }
 
 export interface AgreementSummary {
   id: string;
@@ -2306,8 +2312,11 @@ export interface AgreementSummary {
   updatedAt: string;
   complianceStatus: string | null;
   availableActions: AgreementAvailableAction[];
-  /** Partnership agreements: what the viewer's side can do (agree to the latest version, sign). */
+  /** What the viewer's side can do: agree to the latest version, or upload the copy signed on paper. */
   partyActions?: Array<{ action: AgreementPartyAction; label: string }>;
+  /** A signed copy waits for Legal's check; and whether the viewer is the Legal Officer who may check it. */
+  signedCopyPending?: boolean;
+  signedCopyToCheck?: boolean;
   /** Why the parties cannot sign yet (the project awaits the Shariah board's approval). */
   signingBlocked?: string | null;
   engagementId?: string | null;
@@ -2320,6 +2329,10 @@ export interface AgreementSummary {
 export interface AgreementDetail extends Omit<AgreementSummary, 'complianceStatus'> {
   /** Everyone who has opened the agreement (counted at most once an hour per person), most recent first. */
   viewedBy?: Array<{ userId: string; name: string; role: string; lastViewedAt: string; times: number }>;
+  /** Every copy signed on paper and uploaded, newest first. */
+  signedCopies?: AgreementSignedCopy[];
+  /** The viewer is a Legal Officer who may check the pending signed copy. */
+  canCheckSignedCopy?: boolean;
   complianceReport: { status?: string; checks?: Array<{ key: string; label: string; pass: boolean; severity: string }> } | null;
   versions: Array<{ id: string; version: number; content: { sections?: Array<{ number: string; title: string; paragraphs: string[] }>; approvedClauseIds?: string[]; shariahRuleIds?: string[] } }>;
   events: Array<{ id: string; eventType: string; fromStatus: string | null; toStatus: string | null; actorId: string; createdAt: string; metadata: { note?: string | null; role?: string; byName?: string; version?: number; versionHash?: string | null; checks?: { fail: string[]; warn: string[] }; aiAssisted?: { runId: string }; override?: { grounds: string[]; reason: string } } | null }>;

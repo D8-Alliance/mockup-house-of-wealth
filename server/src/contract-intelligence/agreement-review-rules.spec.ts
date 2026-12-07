@@ -1,5 +1,5 @@
 import { AuthenticatedUser } from '../auth/identity.service';
-import { AgreementForReview, AgreementParty, availableActions, canSeeAgreement, partyActions, projectAgreementStep, reviewBlocker, agreementTypeBlocker } from './agreement-review-rules';
+import { AgreementForReview, AgreementParty, availableActions, canSeeAgreement, partyActions, projectAgreementStep, reviewBlocker, agreementTypeBlocker, signedCopyCheckBlocker, signedCopyUploadBlocker } from './agreement-review-rules';
 
 function actor(userId: string, role: AuthenticatedUser['role'], organisationId = 'ORG-FELDA', countryNodeId = 'CN-MYS'): AuthenticatedUser {
   return { userId, idpSubjectId: userId, email: `${userId}@example.test`, name: userId, role, countryNodeId, organisationId, assignedRoles: [role] };
@@ -16,14 +16,21 @@ function agreement(status: string, approvals: AgreementForReview['approvals'] = 
 }
 
 describe('agreement review rules', () => {
-  it('lets the drafting organisation submit, legal approve, Shariah approve and the organisation execute', () => {
+  it('lets the drafting organisation submit, legal approve, Shariah approve, then sign on paper for Legal to check', () => {
     expect(reviewBlocker(sponsor, agreement('DRAFT'), 'LEGAL_REVIEW')).toBeNull();
     const submitted = [{ approverId: 'USR-SPONSOR', status: 'LEGAL_REVIEW', decidedAt: at(1) }];
     expect(reviewBlocker(legal, agreement('LEGAL_REVIEW', submitted), 'SHARIAH_REVIEW')).toBeNull();
     const legalDone = [...submitted, { approverId: 'USR-LEGAL', status: 'SHARIAH_REVIEW', decidedAt: at(2) }];
     expect(reviewBlocker(shariah, agreement('SHARIAH_REVIEW', legalDone), 'APPROVED')).toBeNull();
     const approved = [...legalDone, { approverId: 'USR-SHARIAH', status: 'APPROVED', decidedAt: at(3) }];
-    expect(reviewBlocker(orgAdmin, agreement('APPROVED', approved), 'EXECUTION')).toBeNull();
+    // Nobody marks it executed: the drafting organisation uploads the copy signed on paper and a Legal Officer accepts it.
+    expect(reviewBlocker(orgAdmin, agreement('APPROVED', approved), 'EXECUTION')).toMatch(/cannot move to EXECUTION/);
+    expect(partyActions(orgAdmin, agreement('APPROVED', approved))).toEqual([{ action: 'UPLOAD_SIGNED', label: 'Sign on paper and upload the signed copy' }]);
+    expect(signedCopyUploadBlocker(legal, agreement('APPROVED', approved))).toMatch(/drafting organisation/);
+    expect(signedCopyUploadBlocker(orgAdmin, { ...agreement('APPROVED', approved), signedCopyPending: true })).toMatch(/already waiting/);
+    expect(signedCopyCheckBlocker(legal, agreement('APPROVED', approved), 'USR-ORGADMIN')).toBeNull();
+    expect(signedCopyCheckBlocker(shariah, agreement('APPROVED', approved), 'USR-ORGADMIN')).toMatch(/Legal Officer checks/);
+    expect(signedCopyCheckBlocker(actor('USR-IN-HOUSE', 'Legal Officer'), agreement('APPROVED', approved), 'USR-ORGADMIN')).toMatch(/one of the parties/);
   });
 
   it('lets reviewers from other organisations in the same country see and review, but not another country', () => {
@@ -39,13 +46,11 @@ describe('agreement review rules', () => {
     expect(reviewBlocker(actor('USR-INV', 'Retail Investor'), agreement('DRAFT'), 'LEGAL_REVIEW')).toMatch(/cannot take this step/);
   });
 
-  it('separates duties: no self-review, no double approval, no executing what you reviewed', () => {
+  it('separates duties: no self-review, no double approval', () => {
     const legalSponsor = { ...legal, userId: 'USR-SPONSOR' };
     expect(reviewBlocker(legalSponsor, agreement('LEGAL_REVIEW', [{ approverId: 'USR-SPONSOR', status: 'LEGAL_REVIEW', decidedAt: at(1) }]), 'SHARIAH_REVIEW')).toMatch(/drafted or submitted/);
     const legalDone = [{ approverId: 'USR-SPONSOR', status: 'LEGAL_REVIEW', decidedAt: at(1) }, { approverId: 'USR-BOTH', status: 'SHARIAH_REVIEW', decidedAt: at(2) }];
     expect(reviewBlocker(actor('USR-BOTH', 'Shariah Advisor', 'ORG-ISLAMIC-BANK'), agreement('SHARIAH_REVIEW', legalDone), 'APPROVED')).toMatch(/legal approval/);
-    const approved = [...legalDone, { approverId: 'USR-SHARIAH', status: 'APPROVED', decidedAt: at(3) }];
-    expect(reviewBlocker({ ...orgAdmin, userId: 'USR-BOTH' }, agreement('APPROVED', approved), 'EXECUTION')).toMatch(/reviewed this agreement/);
   });
 
   it('starts a fresh review round after changes are requested and the draft is resubmitted', () => {
@@ -126,11 +131,16 @@ describe('asset partnership agreements', () => {
     expect(reviewBlocker(pdp, revised, 'LEGAL_REVIEW')).toBeNull();
   });
 
-  it('is executed by both signatures, not by one side marking it executed', () => {
-    const approved = deal('APPROVED', 1, [party('OWNER', 'ORG-ALHIDAYAH', 1, at(5)), party('PDP', 'ORG-FELCRA', 1)]);
-    expect(reviewBlocker(pdp, approved, 'EXECUTION')).toMatch(/Each party signs/);
-    expect(partyActions(pdp, approved)).toEqual([{ action: 'SIGN', label: 'Sign the agreement' }]);
-    expect(partyActions(owner, approved)).toEqual([]);
+  it('is signed on paper: either side uploads the signed copy, a Legal Officer from outside both checks it', () => {
+    const approved = deal('APPROVED', 1, [party('OWNER', 'ORG-ALHIDAYAH', 1), party('PDP', 'ORG-FELCRA', 1)]);
+    expect(reviewBlocker(pdp, approved, 'EXECUTION')).toMatch(/cannot move to EXECUTION/);
+    expect(partyActions(pdp, approved)).toEqual([{ action: 'UPLOAD_SIGNED', label: 'Sign on paper and upload the signed copy' }]);
+    expect(partyActions(owner, approved)).toEqual([{ action: 'UPLOAD_SIGNED', label: 'Sign on paper and upload the signed copy' }]);
+    expect(partyActions(actor('USR-OUT', 'Project Sponsor', 'ORG-OTHER'), approved)).toEqual([]);
+    expect(partyActions(owner, { ...approved, signedCopyPending: true })).toEqual([]);
+    expect(signedCopyCheckBlocker(legal, approved, 'USR-UMAR')).toBeNull();
+    expect(signedCopyCheckBlocker({ ...legal, userId: 'USR-UMAR' }, approved, 'USR-UMAR')).toMatch(/uploaded this copy/);
+    expect(signedCopyCheckBlocker(actor('USR-LAW-PDP', 'Legal Officer', 'ORG-FELCRA'), approved, 'USR-AMRAN')).toMatch(/one of the parties/);
   });
 });
 

@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { AlignmentType, Document, Packer, PageBreak, Paragraph, TextRun } from 'docx';
 import PDFDocument from 'pdfkit';
 import { Prisma } from '@prisma/client';
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import { PROJECT_APPROVED_STATUSES } from '../projects/project-roadmap';
 import { AuditService } from '../audit/audit.service';
 import { AiService } from '../ai/ai.service';
@@ -10,8 +10,8 @@ import { AuthenticatedUser } from '../auth/identity.service';
 import { PrismaService } from '../prisma.service';
 import { assertTenantScope, tenantScopeFilter } from '../tenancy/tenant-scope';
 import { ContractClauseRetriever } from '../ai/contract-clause-retriever.service';
-import { AGREEMENT_TYPES, AgreementPartyActionDto, AgreementReviewDto, AgreementType, AgreementWizardDto, LeaseAgreementDto } from './agreement.dto';
-import { agreementTypeBlocker, availableActions, canSeeAgreement, DRAFTER_ROLES, isAgreementReviewer, partyActions, projectAgreementStep, reviewBlocker } from './agreement-review-rules';
+import { AGREEMENT_TYPES, AgreementPartyActionDto, AgreementReviewDto, AgreementType, AgreementWizardDto, LeaseAgreementDto, SignedCopyDecisionDto } from './agreement.dto';
+import { agreementTypeBlocker, availableActions, canSeeAgreement, DRAFTER_ROLES, isAgreementReviewer, partyActions, projectAgreementStep, reviewBlocker, signedCopyCheckBlocker, signedCopyUploadBlocker } from './agreement-review-rules';
 import { NotificationService } from '../notifications/notification.service';
 import { UserRole as PrismaUserRole } from '@prisma/client';
 import { D8_JURISDICTIONS, getJurisdictionProfile } from './jurisdiction-profiles';
@@ -23,6 +23,10 @@ import { renderAgreementHistoryPdf } from './agreement-history-pdf';
 import { entryHash } from '../asset-partnerships/engagement-record';
 import { NOTE_READS_AS_REFUSAL } from '../asset-partnerships/partnership-review-checks';
 import { AgreementSigningService } from './signing/agreement-signing.service';
+import { detectDocumentType } from '../kyc/kyc.service';
+
+/** A scanned agreement of many pages stays well under this. */
+const SIGNED_COPY_MAX_BYTES = 20 * 1024 * 1024;
 
 type Section = { number: string; title: string; paragraphs: string[] };
 
@@ -210,66 +214,132 @@ export class AgreementGenerationService {
     return { content, compliance, sections, clauses: clauses.clauses, rules, aiSkippedReason };
   }
 
-  /** A party agrees to the latest draft, or signs the approved agreement; both signatures execute it. */
+  /** A party agrees to the latest draft. Once approved, the agreement is signed on paper and the copy uploaded (uploadSignedCopy). */
   async partyAction(actor: AuthenticatedUser, id: string, input: AgreementPartyActionDto) {
     const contract = await this.get(actor, id);
     const party = contract.parties.find((item) => item.role && item.organisationId === actor.organisationId);
-    if (input.action === 'SIGN' && contract.signingBlocked) throw new ForbiddenException(contract.signingBlocked);
-    if (!party || !contract.partyActions.some((item) => item.action === input.action)) {
-      throw new BadRequestException(input.action === 'CONSENT' ? 'There is no new version for your side to agree to.' : 'This agreement is not waiting for your signature.');
-    }
+    if (!party || !contract.partyActions.some((item) => item.action === input.action)) throw new BadRequestException('There is no new version for your side to agree to.');
     const latest = contract.versions[0]?.version ?? 1;
-    // Each side agrees to, and signs, a version identified by its fingerprint.
+    // Each side agrees to a version identified by its fingerprint.
     const versionHash = contract.versions[0] ? entryHash(contract.versions[0].content) : null;
     const other = contract.parties.find((item) => item.role && item.id !== party.id);
     const side = sideName(party.role);
-    if (input.action === 'CONSENT') {
-      await this.prisma.$transaction([
-        this.prisma.contractParty.update({ where: { id: party.id }, data: { consentedVersion: latest, consentedAt: new Date(), consentedBy: actor.userId } }),
-        this.prisma.contractEvent.create({ data: { contractId: id, eventType: 'PARTY_CONSENTED', actorId: actor.userId, metadata: { version: latest, versionHash, role: actor.role, byName: actor.name, note: `The ${side} agreed to version ${latest}` } } }),
-      ]);
-      await this.auditRecord(actor, 'agreement.party_consented', id, { version: latest, versionHash, side: party.role, byName: actor.name });
-      if (other?.organisationId) {
-        const both = other.consentedVersion === latest;
-        await this.notifyOrganisation(other.organisationId, contract.countryNodeId, id, `consent-v${latest}-${party.role}`, both ? 'Agreement ready for legal review' : 'Agreement: the other side agreed', both ? `Both sides agreed to version ${latest} of ${contract.contractNumber}. It can now be submitted for legal review.` : `The ${side} agreed to version ${latest} of ${contract.contractNumber}. Read it and agree, or draft a revision.`);
-      }
-    } else {
-      const typed = input.signatureName?.trim() ?? '';
-      if (!typed || typed.toLowerCase() !== actor.name.trim().toLowerCase()) throw new BadRequestException(`Type your full name exactly as registered (${actor.name}) to sign.`);
-      // The one-time code sent to the signer proves the account holder signs, not someone at their screen.
-      const otp = this.signing ? await this.signing.verifyCode(actor, id, latest, input.otpChallengeId, input.otpCode) : null;
-      const executed = await this.prisma.$transaction(async (tx) => {
-        const signed = await tx.contractParty.updateMany({ where: { id: party.id, signedAt: null }, data: { signedAt: new Date(), signedBy: actor.userId, signatureName: typed, signatureMethod: otp ? 'TYPED_NAME_OTP' : 'TYPED_NAME', otpChannel: otp?.channel ?? null } });
-        if (!signed.count) throw new ConflictException('Your side has already signed.');
-        await tx.contractEvent.create({ data: { contractId: id, eventType: 'PARTY_SIGNED', actorId: actor.userId, metadata: { version: latest, versionHash, role: actor.role, byName: actor.name, note: `Signed for the ${side} by ${typed}`, ...(otp ? { otp } : {}) } } });
-        const unsigned = await tx.contractParty.count({ where: { contractId: id, role: { not: null }, signedAt: null } });
-        if (unsigned) return false;
-        const claimed = await tx.contract.updateMany({ where: { id, status: 'APPROVED' }, data: { status: 'EXECUTION' } });
-        if (!claimed.count) throw new ConflictException('This agreement was changed by someone else. Reload and try again.');
-        await tx.contractEvent.create({ data: { contractId: id, eventType: 'STATUS_CHANGED', fromStatus: 'APPROVED', toStatus: 'EXECUTION', actorId: actor.userId, metadata: { note: 'Signed by both parties', role: actor.role, byName: actor.name } } });
-        await tx.contractApproval.create({ data: { contractId: id, versionId: contract.versions[0]?.id || '', approverId: actor.userId, status: 'EXECUTION', decisionNote: 'Signed by both parties', decidedAt: new Date() } });
-        return true;
-      });
-      await this.auditRecord(actor, 'agreement.party_signed', id, { version: latest, versionHash, side: party.role, signatureName: typed, executed, ...(otp ? { otp } : {}) });
-      // Both signed: build, seal and time-stamp the final PDF; the integrity sweeper retries if this fails.
-      // Sealing runs in the background; if it fails, the integrity sweep retries a minute after a restart and every six hours.
-      if (executed && this.signing) void this.signing.finalize(id).catch((error) => this.logger.warn(`Agreement ${id} not sealed yet: ${error instanceof Error ? error.message : String(error)}`));
-      for (const recipient of contract.parties.filter((item) => item.role && item.organisationId && (executed || item.id !== party.id))) {
-        await this.notifyOrganisation(recipient.organisationId!, contract.countryNodeId, id, executed ? 'executed' : `signed-${party.role}`, executed ? 'Agreement signed by both sides' : 'Agreement: the other side signed', executed ? `${contract.contractNumber} is signed by both sides. Next: pay the stamp duty (LHDN STAMPS) within 30 days; the agreement takes effect as written in it.` : `The ${side} signed ${contract.contractNumber}. Sign it to complete the agreement.`);
-      }
+    await this.prisma.$transaction([
+      this.prisma.contractParty.update({ where: { id: party.id }, data: { consentedVersion: latest, consentedAt: new Date(), consentedBy: actor.userId } }),
+      this.prisma.contractEvent.create({ data: { contractId: id, eventType: 'PARTY_CONSENTED', actorId: actor.userId, metadata: { version: latest, versionHash, role: actor.role, byName: actor.name, note: `The ${side} agreed to version ${latest}` } } }),
+    ]);
+    await this.auditRecord(actor, 'agreement.party_consented', id, { version: latest, versionHash, side: party.role, byName: actor.name });
+    if (other?.organisationId) {
+      const both = other.consentedVersion === latest;
+      await this.notifyOrganisation(other.organisationId, contract.countryNodeId, id, `consent-v${latest}-${party.role}`, both ? 'Agreement ready for legal review' : 'Agreement: the other side agreed', both ? `Both sides agreed to version ${latest} of ${contract.contractNumber}. It can now be submitted for legal review.` : `The ${side} agreed to version ${latest} of ${contract.contractNumber}. Read it and agree, or draft a revision.`);
     }
     return this.get(actor, id);
   }
 
   async get(actor: AuthenticatedUser, id: string) {
-    const contract = await this.prisma.contract.findUnique({ where: { id }, include: { versions: { orderBy: { version: 'desc' } }, parties: true, approvals: { orderBy: { decidedAt: 'asc' } }, events: { orderBy: { createdAt: 'desc' } } } });
+    const contract = await this.prisma.contract.findUnique({ where: { id }, include: { versions: { orderBy: { version: 'desc' } }, parties: true, approvals: { orderBy: { decidedAt: 'asc' } }, events: { orderBy: { createdAt: 'desc' } }, signedCopies: { orderBy: { uploadedAt: 'desc' }, omit: { pdf: true } } } });
     if (!contract) throw new NotFoundException('Agreement not found');
     if (!canSeeAgreement(actor, contract)) throw new ForbiddenException('Agreement is outside your scope');
-    const shape = { ...contract, latestVersion: contract.versions[0]?.version ?? 1, latestVersionAt: contract.versions[0]?.createdAt };
-    const signingBlocked = await this.signingBlocker(contract.engagementId);
-    const actions = partyActions(actor, shape).filter((item) => !(signingBlocked && item.action === 'SIGN'));
+    const { signedCopies, ...rest } = contract;
+    const pending = signedCopies.find((copy) => copy.status === 'PENDING');
+    const shape = { ...rest, latestVersion: contract.versions[0]?.version ?? 1, latestVersionAt: contract.versions[0]?.createdAt, signedCopyPending: Boolean(pending) };
+    const signingBlocked = contract.status === 'APPROVED' ? await this.signingBlocker(contract.engagementId) : null;
+    const actions = partyActions(actor, shape).filter((item) => !(signingBlocked && item.action === 'UPLOAD_SIGNED'));
     await this.recordView(actor, contract);
-    return { ...contract, latestVersion: shape.latestVersion, latestVersionAt: shape.latestVersionAt, availableActions: availableActions(actor, shape), partyActions: actions, signingBlocked, viewedBy: await this.viewers(id) };
+    return {
+      ...rest, latestVersion: shape.latestVersion, latestVersionAt: shape.latestVersionAt, availableActions: availableActions(actor, shape), partyActions: actions, signingBlocked, viewedBy: await this.viewers(id),
+      // Every copy signed on paper and uploaded, newest first; Legal checks the pending one.
+      signedCopies, canCheckSignedCopy: Boolean(pending) && contract.status === 'APPROVED' && signedCopyCheckBlocker(actor, shape, pending!.uploadedBy) === null,
+    };
+  }
+
+  /**
+   * Uploads the scan of the approved agreement as signed on paper by every side. Either side (or, for an agreement
+   * without parties, the drafting organisation) uploads it; a Legal Officer then checks it against the approved
+   * version before the agreement is executed.
+   */
+  async uploadSignedCopy(actor: AuthenticatedUser, id: string, file: Express.Multer.File | undefined) {
+    const contract = await this.get(actor, id);
+    if (contract.signingBlocked) throw new ForbiddenException(contract.signingBlocked);
+    const blocked = signedCopyUploadBlocker(actor, { ...contract, signedCopyPending: contract.signedCopies.some((copy) => copy.status === 'PENDING') });
+    if (blocked) throw new BadRequestException(blocked);
+    if (!file?.buffer?.length) throw new BadRequestException('Choose the PDF of the signed agreement.');
+    if (file.size > SIGNED_COPY_MAX_BYTES) throw new BadRequestException('The file is larger than 20 MB. Scan in black and white or at a lower resolution.');
+    if (detectDocumentType(file.buffer) !== 'application/pdf') throw new BadRequestException('The signed copy must be a PDF: scan every page into one PDF file.');
+    const party = contract.parties.find((item) => item.role && item.organisationId === actor.organisationId);
+    const version = contract.latestVersion;
+    const sha256 = createHash('sha256').update(file.buffer).digest('hex');
+    const fileName = (file.originalname || `${contract.contractNumber}-signed.pdf`).replace(/[^\w.\- ]/g, '_').slice(0, 120);
+    const copy = await this.prisma.$transaction(async (tx) => {
+      // Conditional, so two uploads at once leave one pending copy.
+      if (await tx.agreementSignedCopy.count({ where: { contractId: id, status: 'PENDING' } })) throw new ConflictException('A signed copy is already waiting for Legal to check it.');
+      const created = await tx.agreementSignedCopy.create({ data: { contractId: id, version, fileName, pdf: new Uint8Array(file.buffer), sha256, uploadedBy: actor.userId, uploadedByName: actor.name, side: party?.role ?? null }, omit: { pdf: true } });
+      await tx.contractEvent.create({ data: { contractId: id, eventType: 'SIGNED_COPY_UPLOADED', actorId: actor.userId, metadata: { version, sha256, fileName, role: actor.role, byName: actor.name, note: `Signed copy uploaded${party ? ` by the ${sideName(party.role)}` : ''}: ${fileName}` } } });
+      return created;
+    });
+    await this.auditRecord(actor, 'agreement.signed_copy_uploaded', id, { version, sha256, fileName, side: party?.role ?? null });
+    await this.notifyLegal(contract, `signed-copy-${copy.id}`, 'Signed agreement to check', `${contract.contractNumber} (${contract.title ?? contract.contractType}, version ${version}) was signed on paper and uploaded. Check the signed copy against the approved version.`);
+    for (const other of contract.parties.filter((item) => item.role && item.organisationId && item.organisationId !== actor.organisationId)) {
+      await this.notifyOrganisation(other.organisationId!, contract.countryNodeId, id, `signed-copy-${copy.id}`, 'Agreement: signed copy uploaded', `The signed copy of ${contract.contractNumber} was uploaded. A Legal Officer checks it; the agreement is then executed.`);
+    }
+    return this.get(actor, id);
+  }
+
+  /** The file of one uploaded signed copy, for whoever can see the agreement. */
+  async signedCopyFile(actor: AuthenticatedUser, id: string, copyId: string) {
+    await this.get(actor, id);
+    const copy = await this.prisma.agreementSignedCopy.findFirst({ where: { id: copyId, contractId: id }, select: { fileName: true, pdf: true } });
+    if (!copy) throw new NotFoundException('Signed copy not found');
+    await this.auditRecord(actor, 'agreement.signed_copy_opened', id, { copyId });
+    return { filename: copy.fileName, buffer: Buffer.from(copy.pdf) };
+  }
+
+  /**
+   * A Legal Officer's check of the pending signed copy. Accepted: the agreement is executed and the copy kept, as
+   * uploaded, as the signed agreement (time-stamped and checked regularly). Rejected, with the reason: a new copy
+   * is uploaded.
+   */
+  async decideSignedCopy(actor: AuthenticatedUser, id: string, copyId: string, input: SignedCopyDecisionDto) {
+    const contract = await this.get(actor, id);
+    const copy = contract.signedCopies.find((item) => item.id === copyId);
+    if (!copy || copy.status !== 'PENDING' || contract.status !== 'APPROVED') throw new BadRequestException('This signed copy is not waiting for a check.');
+    const blocked = signedCopyCheckBlocker(actor, contract, copy.uploadedBy);
+    if (blocked) throw new ForbiddenException(blocked);
+    const note = input.note?.trim() || null;
+    const accept = input.decision === 'ACCEPT';
+    if (!accept && !note) throw new BadRequestException('Say what is wrong with the copy, so the parties can fix it.');
+    if (accept && !input.confirmed) throw new BadRequestException('Confirm the copy is complete, matches the approved version and is signed by every side.');
+    if (accept && copy.version !== contract.latestVersion) throw new BadRequestException(`This copy is of version ${copy.version}, but version ${contract.latestVersion} was approved.`);
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      const decided = await tx.agreementSignedCopy.updateMany({ where: { id: copyId, status: 'PENDING' }, data: { status: accept ? 'ACCEPTED' : 'REJECTED', reviewedBy: actor.userId, reviewedByName: actor.name, reviewedAt: now, reviewNote: note } });
+      if (!decided.count) throw new ConflictException('This signed copy was already checked. Reload the agreement.');
+      await tx.contractEvent.create({ data: { contractId: id, eventType: accept ? 'SIGNED_COPY_ACCEPTED' : 'SIGNED_COPY_REJECTED', actorId: actor.userId, metadata: { version: copy.version, sha256: copy.sha256, role: actor.role, byName: actor.name, note: note ?? (accept ? 'Signed copy checked and accepted' : undefined) } } });
+      if (!accept) return;
+      const claimed = await tx.contract.updateMany({ where: { id, status: 'APPROVED' }, data: { status: 'EXECUTION' } });
+      if (!claimed.count) throw new ConflictException('This agreement was changed by someone else. Reload and try again.');
+      await tx.contractParty.updateMany({ where: { contractId: id, role: { not: null } }, data: { signedAt: now, signatureMethod: 'PAPER' } });
+      await tx.contractEvent.create({ data: { contractId: id, eventType: 'STATUS_CHANGED', fromStatus: 'APPROVED', toStatus: 'EXECUTION', actorId: actor.userId, metadata: { note: 'Signed on paper; the signed copy was checked by Legal', role: actor.role, byName: actor.name } } });
+      await tx.contractApproval.create({ data: { contractId: id, versionId: contract.versions[0]?.id || '', approverId: actor.userId, status: 'EXECUTION', decisionNote: note ?? 'Signed copy accepted', decidedAt: now } });
+      const file = await tx.agreementSignedCopy.findUniqueOrThrow({ where: { id: copyId }, select: { pdf: true } });
+      await tx.signedAgreementDocument.create({ data: { contractId: id, version: copy.version, pdf: file.pdf, sha256: copy.sha256, source: 'PAPER_SCAN', sealedAt: now } });
+    });
+    await this.auditRecord(actor, accept ? 'agreement.signed_copy_accepted' : 'agreement.signed_copy_rejected', id, { copyId, version: copy.version, sha256: copy.sha256, note });
+    // The independent time-stamp of the accepted copy; the integrity sweep retries if the authority does not answer.
+    if (accept && this.signing) void this.signing.timestamp(id).catch((error) => this.logger.warn(`Agreement ${id} not time-stamped yet: ${error instanceof Error ? error.message : String(error)}`));
+    const organisations = [...new Set([...contract.parties.filter((item) => item.role && item.organisationId).map((item) => item.organisationId!), ...(contract.parties.some((item) => item.role) ? [] : [contract.organisationId])])];
+    for (const organisationId of organisations) {
+      await this.notifyOrganisation(organisationId, contract.countryNodeId, id, `signed-copy-${copyId}-${input.decision}`, accept ? 'Agreement executed' : 'Signed copy rejected', accept ? `Legal accepted the signed copy of ${contract.contractNumber}; the agreement is executed. Next: pay the stamp duty (LHDN STAMPS) within 30 days; the agreement takes effect as written in it.` : `Legal rejected the signed copy of ${contract.contractNumber}: ${note}. Sign the approved version again if needed and upload a new copy.`);
+    }
+    return this.get(actor, id);
+  }
+
+  /** Tells the country's Legal Officers outside the parties that something waits for them. */
+  private async notifyLegal(contract: { id: string; organisationId: string; countryNodeId: string; parties: Array<{ organisationId: string | null }> }, key: string, title: string, message: string) {
+    if (!this.notifications) return;
+    const partyOrganisations = [contract.organisationId, ...contract.parties.map((party) => party.organisationId).filter((value): value is string => Boolean(value))];
+    const officers = await this.prisma.userRoleAssignment.findMany({ where: { role: { in: ['Legal_Officer'] as PrismaUserRole[] }, isActive: true, countryNodeId: contract.countryNodeId, organisationId: { notIn: partyOrganisations } }, select: { userId: true, organisationId: true } });
+    await Promise.all([...new Map(officers.map((officer) => [officer.userId, officer])).values()].map((officer) => this.notifications!.enqueue({ recipientUserId: officer.userId, organisationId: officer.organisationId, countryNodeId: contract.countryNodeId, type: 'AGREEMENT', title, message, resourceType: 'Contract', resourceId: contract.id, dedupeKey: `agreement:${contract.id}:${key}:${officer.userId}` }).catch(() => undefined)));
   }
 
   /** Who opened the agreement: written to the audit log at most once an hour per person. */
@@ -309,6 +379,9 @@ export class AgreementGenerationService {
         : event.eventType === 'REVISED' ? `wrote version ${meta.version ?? ''}`.trim()
         : event.eventType === 'PARTY_CONSENTED' ? `agreed to version ${meta.version ?? ''}`.trim()
         : event.eventType === 'PARTY_SIGNED' ? 'signed'
+        : event.eventType === 'SIGNED_COPY_UPLOADED' ? 'uploaded the copy signed on paper'
+        : event.eventType === 'SIGNED_COPY_ACCEPTED' ? 'checked and accepted the signed copy'
+        : event.eventType === 'SIGNED_COPY_REJECTED' ? 'rejected the signed copy'
         : event.eventType === 'STATUS_CHANGED' ? `moved it from ${event.fromStatus ?? '-'} to ${event.toStatus ?? '-'}`
         : event.eventType.toLowerCase().replace(/_/g, ' ');
       return { at: local(event.createdAt), who: nameOf(event.actorId), what: step, note: meta.comment ?? meta.note };
@@ -353,11 +426,12 @@ export class AgreementGenerationService {
     const where = isAgreementReviewer(actor.role)
       ? { OR: [{ countryNodeId: actor.countryNodeId, status: { not: 'DRAFT' } }, tenantScopeFilter(actor), asParty] }
       : { OR: [tenantScopeFilter(actor), asParty] };
-    const contracts = await this.prisma.contract.findMany({ where: { ...where, contractType: { in: [...AGREEMENT_TYPES] } }, orderBy: { updatedAt: 'desc' }, take: 100, select: { id: true, contractNumber: true, title: true, contractType: true, status: true, createdBy: true, organisationId: true, countryNodeId: true, createdAt: true, updatedAt: true, complianceReport: true, engagementId: true, leaseId: true, approvals: { select: { approverId: true, status: true, decidedAt: true } }, parties: { select: { role: true, organisationId: true, displayName: true, consentedVersion: true, signedAt: true } }, versions: { select: { version: true, createdAt: true }, orderBy: { version: 'desc' }, take: 1 } } });
+    const contracts = await this.prisma.contract.findMany({ where: { ...where, contractType: { in: [...AGREEMENT_TYPES] } }, orderBy: { updatedAt: 'desc' }, take: 100, select: { id: true, contractNumber: true, title: true, contractType: true, status: true, createdBy: true, organisationId: true, countryNodeId: true, createdAt: true, updatedAt: true, complianceReport: true, engagementId: true, leaseId: true, approvals: { select: { approverId: true, status: true, decidedAt: true } }, parties: { select: { role: true, organisationId: true, displayName: true, consentedVersion: true, signedAt: true } }, versions: { select: { version: true, createdAt: true }, orderBy: { version: 'desc' }, take: 1 }, signedCopies: { where: { status: 'PENDING' }, select: { uploadedBy: true }, take: 1 } } });
     const subjects = await this.agreementSubjects(contracts);
-    return contracts.map(({ approvals, complianceReport, versions, ...contract }) => {
-      const shape = { ...contract, approvals, latestVersion: versions[0]?.version ?? 1, latestVersionAt: versions[0]?.createdAt };
-      return { ...contract, subject: subjects.get(contract.id) ?? null, latestVersion: shape.latestVersion, complianceStatus: (complianceReport as { status?: string } | null)?.status ?? null, availableActions: availableActions(actor, shape), partyActions: partyActions(actor, shape) };
+    return contracts.map(({ approvals, complianceReport, versions, signedCopies, ...contract }) => {
+      const pending = signedCopies[0];
+      const shape = { ...contract, approvals, latestVersion: versions[0]?.version ?? 1, latestVersionAt: versions[0]?.createdAt, signedCopyPending: Boolean(pending) };
+      return { ...contract, subject: subjects.get(contract.id) ?? null, latestVersion: shape.latestVersion, complianceStatus: (complianceReport as { status?: string } | null)?.status ?? null, availableActions: availableActions(actor, shape), partyActions: partyActions(actor, shape), signedCopyPending: shape.signedCopyPending, signedCopyToCheck: Boolean(pending) && contract.status === 'APPROVED' && signedCopyCheckBlocker(actor, shape, pending.uploadedBy) === null };
     });
   }
 
@@ -438,7 +512,7 @@ export class AgreementGenerationService {
     }
     if (input.reviewStatus === 'APPROVED' || input.reviewStatus === 'CHANGES_REQUESTED') {
       for (const party of contract.parties.filter((item) => item.role && item.organisationId)) {
-        await this.notifyOrganisation(party.organisationId!, contract.countryNodeId, id, `review-${input.reviewStatus}-${updated.updatedAt.toISOString()}`, input.reviewStatus === 'APPROVED' ? 'Agreement approved: ready to sign' : 'Agreement: changes requested', input.reviewStatus === 'APPROVED' ? `${contract.contractNumber} passed legal and Shariah review. Each side now signs it.` : `${contract.contractNumber}: ${input.note ?? 'changes were requested'}. Either side drafts a revision, then both agree again.`);
+        await this.notifyOrganisation(party.organisationId!, contract.countryNodeId, id, `review-${input.reviewStatus}-${updated.updatedAt.toISOString()}`, input.reviewStatus === 'APPROVED' ? 'Agreement approved: ready to sign' : 'Agreement: changes requested', input.reviewStatus === 'APPROVED' ? `${contract.contractNumber} passed legal and Shariah review. Print it, have every side sign it on paper, and upload the signed copy.` : `${contract.contractNumber}: ${input.note ?? 'changes were requested'}. Either side drafts a revision, then both agree again.`);
       }
     }
     return updated;
@@ -462,16 +536,6 @@ export class AgreementGenerationService {
     const run = await this.ai.agreementGapScan(actor, { subjectId: id, contractType: contract.contractType, checks: checks.filter((check) => check.status !== 'PASS'), text });
     await this.auditRecord(actor, 'agreement.gap_scan', id, { version, aiRunId: run.id });
     return run;
-  }
-
-  /** Sends the signer a one-time code for the version they are about to sign. */
-  async issueSignCode(actor: AuthenticatedUser, id: string) {
-    if (!this.signing) throw new BadRequestException('Signing codes are not available.');
-    const contract = await this.get(actor, id);
-    if (contract.signingBlocked) throw new ForbiddenException(contract.signingBlocked);
-    if (!contract.partyActions.some((item) => item.action === 'SIGN')) throw new BadRequestException('This agreement is not waiting for your signature.');
-    const party = contract.parties.find((item) => item.role && item.organisationId === actor.organisationId);
-    return this.signing.issueCode(actor, { id, contractNumber: contract.contractNumber, version: contract.latestVersion, side: party?.role ?? null, organisationName: party?.displayName });
   }
 
   /** The sealed, time-stamped PDF of an executed agreement, for whoever can see the agreement. */
@@ -501,16 +565,18 @@ export class AgreementGenerationService {
     const body = version?.content as { sections?: Section[]; front?: AgreementFront } | undefined;
     const parties = contract.parties.filter((party) => party.role);
     // Older drafts end with a Signatures section; it shows who has signed.
-    const sections = (body?.sections || []).map((section) => (parties.length && section.title === 'Signatures' ? { ...section, paragraphs: parties.map((party) => `For the ${sideName(party.role)}, ${party.displayName}: ${party.signedAt ? `signed electronically by ${party.signatureName} on ${party.signedAt.toISOString().slice(0, 10)}` : 'not signed yet'}.`) } : section));
+    const sections = (body?.sections || []).map((section) => (parties.length && section.title === 'Signatures' ? { ...section, paragraphs: parties.map((party) => `For the ${sideName(party.role)}, ${party.displayName}: ${party.signedAt ? (party.signatureMethod === 'PAPER' ? `signed on paper; the signed copy was accepted by Legal on ${party.signedAt.toISOString().slice(0, 10)}` : `signed electronically by ${party.signatureName} on ${party.signedAt.toISOString().slice(0, 10)}`) : 'not signed yet'}.`) } : section));
     const executedAt = contract.events.find((event) => event.toStatus === 'EXECUTION')?.createdAt;
     const signatories = await this.signatories(contract);
     const execution: ExecutionBlock[] = (body?.front?.parties ?? []).map((party, index) => {
       const signer = parties.find((item) => (index === 0 ? item.role === 'OWNER' : item.role !== 'OWNER'));
-      return { defined: party.defined, name: party.name, registration: party.registration, signatory: signer ? signatories.get(signer.id) : undefined, signed: signer?.signedAt ? `Signed electronically on the Platform by ${signer.signatureName} on ${formatLocalDateTime(signer.signedAt, contract.countryNodeId)}, verified by a one-time code. See the Certificate of Completion in the signed copy.` : undefined };
+      return { defined: party.defined, name: party.name, registration: party.registration, signatory: signer ? signatories.get(signer.id) : undefined, signed: signer?.signedAt && signer.signatureMethod === 'PAPER' ? `Signed on paper. The signed copy, accepted by Legal on ${formatLocalDateTime(signer.signedAt, contract.countryNodeId)}, is the executed agreement.` : signer?.signedAt ? `Signed electronically on the Platform by ${signer.signatureName} on ${formatLocalDateTime(signer.signedAt, contract.countryNodeId)}, verified by a one-time code. See the Certificate of Completion in the signed copy.` : undefined };
     });
     const layout = { contractNumber: contract.contractNumber, title: contract.title || 'Islamic Finance Agreement', version: version?.version ?? 1, status: contract.status === 'EXECUTION' ? 'Executed' : contract.status.replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase()), dated: executedAt ? datedLine(executedAt) : undefined, front: body?.front ?? null, sections, execution };
     const filename = `${contract.contractNumber}-${contract.contractType.toLowerCase()}.${format}`;
-    const buffer = format === 'docx' ? await this.docx(layout) : await this.pdf(layout);
+    // The copy to print and sign carries its version and fingerprint on every page, so Legal can match the scan to it.
+    const reference = version ? `version ${version.version}  |  ref ${entryHash(version.content).slice(0, 10)}` : undefined;
+    const buffer = format === 'docx' ? await this.docx(layout) : await this.pdf(layout, reference);
     await this.auditRecord(actor, 'agreement.document_generated', id, { format, version: version?.version || 1 });
     return { filename, contentType: format === 'docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/pdf', buffer };
   }
@@ -643,7 +709,7 @@ export class AgreementGenerationService {
     return Packer.toBuffer(new Document({ sections: [{ children: [...cover, ...body, ...execution] }] }));
   }
 
-  private pdf(layout: Parameters<typeof drawAgreement>[1]) {
+  private pdf(layout: Parameters<typeof drawAgreement>[1], reference?: string) {
     return new Promise<Buffer>((resolve, reject) => {
       const document = new PDFDocument({ size: 'A4', margin: 64, bufferPages: true, info: { Title: `${layout.title} ${layout.contractNumber}`, Author: 'Wealth Pooling' } });
       const chunks: Buffer[] = [];
@@ -651,7 +717,8 @@ export class AgreementGenerationService {
       document.on('end', () => resolve(Buffer.concat(chunks)));
       document.on('error', reject);
       drawAgreement(document, layout);
-      drawFooters(document, layout.contractNumber, layout.status === 'Executed' ? undefined : 'DRAFT');
+      // Marked DRAFT until Legal and Shariah approve it; the approved text is the one printed and signed.
+      drawFooters(document, reference ? `${layout.contractNumber}  |  ${reference}` : layout.contractNumber, layout.status === 'Executed' || layout.status === 'Approved' ? undefined : 'DRAFT');
       document.end();
     });
   }
