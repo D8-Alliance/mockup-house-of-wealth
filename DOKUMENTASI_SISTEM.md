@@ -282,13 +282,13 @@ Super Admin boleh hidupkan atau matikan peranan untuk seluruh platform di **Admi
 **Alat analisis tanpa AI** (di AI Wealth Engine, di luar DEMO; tiada kredit; jawapan sama bagi data yang sama; `src/ai/features/live/LiveAnalysisTools.tsx`): Pool Matcher (pemberat tetap), Portfolio Health dan Stress Scenarios (untuk pelabur), Risk & Early Warning, Pool Sizing (untuk pihak projek dan staf).
 
 **Senarai fakta dalam chat** (`server/src/ai/ai-fact-lists.ts`; tiada model AI, tiada kredit)
-- Soalan yang meminta senarai dijawab terus daripada pangkalan data, jadi nama, angka dan tarikh tepat. Ia dikesan ikut kata kunci (BM atau Inggeris) dan peranan penanya:
+- Soalan yang meminta senarai dijawab terus daripada pangkalan data, jadi nama, angka dan tarikh tepat. Ia dikesan ikut kata kunci (BM atau Inggeris) dan peranan penanya: soalan yang menyebut rekod peranan itu (pool, projek atau aset) dan meminta senarai, atau frasa pendek (8 perkataan atau kurang) yang menyebut rekod itu. Soalan konsep (apa, apakah, bagaimana, what, how, explain) tetap pergi ke pangkalan pengetahuan.
 
 | Peranan | Contoh soalan | Jawapan |
 |---|---|---|
 | Pelabur (Retail, HNWI, Institutional, Corporate, Family Office) | "senaraikan projek yang available", "Which pools are open?" | Pool OPEN di negara pelabur (projek tidak diarkib atau digantung): nama, projek, akad, pulangan indikatif, terkumpul berbanding sasaran, tarikh tutup; disusun ikut pulangan indikatif |
 | Project Sponsor / Project Manager | "senaraikan status projek saya" | Projek yang ditaja (Sponsor) atau projek organisasi (Manager): status, pembiayaan diperlukan, pool dan jumlah terkumpul |
-| Asset Owner / Asset Manager | "senaraikan aset saya" | Aset milik sendiri (Owner) atau organisasi (Manager), kecuali WITHDRAWN: status, nilai anggaran, kegunaan, ditawarkan kepada PDP |
+| Asset Owner / Asset Manager | "senaraikan aset saya", "asset yang ada profit" | Aset milik sendiri (Owner) atau organisasi (Manager), kecuali WITHDRAWN: status, nilai anggaran, kegunaan, sewaan aktif dan sewa bulanan, sewa diterima (bayaran PAID, sebelum kos, bukan untung bersih), ditawarkan kepada PDP; aset yang menerima sewa didahulukan |
 
 - Jawapan tidak menilai pool sebagai "menguntungkan" dan tidak mengesyorkan pool. Senarai pool sentiasa disertakan nota bahawa pulangan indikatif tidak dijamin dan senarai itu bukan nasihat pelaburan.
 - Jawapan disimpan dalam perbualan (`metadata.kind = 'FACT_LIST'`, `metadata.facts`) dan direkod dalam audit (`ai.chat.fact_list`). Web chat dan Tanya di mini-app memaparkannya sebagai kad; di mini-app ada butang untuk membuka tab Pool, Projek atau Aset. Soalan cadangan pertama ikut peranan penanya.

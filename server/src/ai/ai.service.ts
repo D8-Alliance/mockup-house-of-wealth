@@ -209,7 +209,19 @@ export class AiService {
       take: 30,
       select: { id: true, name: true, assetType: true, status: true, estimatedValue: true, currency: true, intendedUse: true, offeredToPdp: true },
     });
-    return assetsAnswer(assets.map((asset) => ({ ...asset, estimatedValue: Number(asset.estimatedValue) })), language);
+    // Income per asset: approved leases (count and monthly rent) and rent paid and confirmed (PAID).
+    const leases = assets.length ? await this.prisma.assetLease.findMany({
+      where: { assetId: { in: assets.map((asset) => asset.id) }, status: { in: ['APPROVED', 'ENDED'] } },
+      select: { assetId: true, status: true, monthlyRent: true, payments: { where: { status: 'PAID' }, select: { amount: true } } },
+    }) : [];
+    const income = new Map<string, { activeLeases: number; monthlyRent: number; rentReceived: number }>();
+    for (const lease of leases) {
+      const entry = income.get(lease.assetId) ?? { activeLeases: 0, monthlyRent: 0, rentReceived: 0 };
+      if (lease.status === 'APPROVED') { entry.activeLeases += 1; entry.monthlyRent += Number(lease.monthlyRent); }
+      entry.rentReceived += lease.payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
+      income.set(lease.assetId, entry);
+    }
+    return assetsAnswer(assets.map((asset) => ({ ...asset, estimatedValue: Number(asset.estimatedValue), ...(income.get(asset.id) ?? { activeLeases: 0, monthlyRent: 0, rentReceived: 0 }) })), language);
   }
 
   private async raisedByPool(poolIds: string[]): Promise<Map<string, number>> {

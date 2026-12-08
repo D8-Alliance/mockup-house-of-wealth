@@ -25,16 +25,25 @@ const PROJECT_WORDS = /\b(projek|project|projects|pool|pools|pembiayaan|funding)
 const ASSET_WORDS = /\b(aset|asset|assets|harta)\b/i;
 const MALAY_WORDS = /\b(senarai\w*|projek|aset|saya|yang|apa|mana|tunjuk\w*|dibuka|terbuka|tersedia|pelaburan|untung|menguntungkan|boleh|ada)\b/i;
 
+// Asks what something means or how it works: left to the knowledge base unless it also asks for a list.
+const CONCEPT_WORDS = /\b(apa|apakah|bagaimana|macam\s+mana|kenapa|mengapa|terangkan|jelaskan|maksud|definisi|beza|perbezaan|what|how|why|explain|meaning|define|difference)\b/i;
+// A short phrase that names the records ("asset yang ada profit", "projek yang untung") is a request for them.
+const SHORT_PHRASE_WORDS = 8;
+
 /** Which fact list, if any, this question asks for, given the asker's role. Null leaves it to the knowledge base. */
 export function detectFactListIntent(message: string, role: string): FactListKind | null {
   const text = message.trim();
   if (!text || text.length > 300) return null;
-  const listing = LIST_WORDS.test(text);
-  if (INVESTOR_ROLES.has(role)) return listing && POOL_WORDS.test(text) ? 'OPEN_POOLS' : null;
-  if (!listing && !OWN_WORDS.test(text)) return null;
-  if (SPONSOR_ROLES.has(role) && PROJECT_WORDS.test(text)) return 'MY_PROJECTS';
-  if (ASSET_OWNER_ROLES.has(role) && ASSET_WORDS.test(text)) return 'MY_ASSETS';
-  return null;
+  const investor = INVESTOR_ROLES.has(role);
+  const [kind, records]: [FactListKind, RegExp] | [null, null] = investor ? ['OPEN_POOLS', POOL_WORDS]
+    : SPONSOR_ROLES.has(role) ? ['MY_PROJECTS', PROJECT_WORDS]
+    : ASSET_OWNER_ROLES.has(role) ? ['MY_ASSETS', ASSET_WORDS]
+    : [null, null];
+  if (!kind || !records.test(text)) return null;
+  if (LIST_WORDS.test(text)) return kind;
+  if (CONCEPT_WORDS.test(text)) return null;
+  if (!investor && OWN_WORDS.test(text)) return kind;
+  return text.split(/\s+/).length <= SHORT_PHRASE_WORDS ? kind : null;
 }
 
 export function detectLanguage(message: string): FactLanguage {
@@ -47,7 +56,7 @@ const percent = (part: number, whole: number) => (whole > 0 ? Math.min(100, Math
 
 export interface OpenPoolFact { poolId: string; poolName: string; projectName: string; investmentStructure: string; currency: string; indicativeExpectedReturn: number; targetAmount: number; raisedAmount: number; closesAt: Date | null }
 export interface ProjectFact { projectId: string; projectCode: string; projectName: string; status: string; fundingRequired: number; currency: string; suspended: boolean; pools: { poolId: string; poolName: string; status: string; raisedAmount: number }[] }
-export interface AssetFact { id: string; name: string; assetType: string; status: string; estimatedValue: number; currency: string; intendedUse: string; offeredToPdp: boolean }
+export interface AssetFact { id: string; name: string; assetType: string; status: string; estimatedValue: number; currency: string; intendedUse: string; offeredToPdp: boolean; activeLeases: number; monthlyRent: number; rentReceived: number }
 
 const TEXT = {
   ms: {
@@ -57,9 +66,10 @@ const TEXT = {
     projectsTitle: (n: number) => `Projek anda (${n}):`,
     noProjects: 'Anda belum ada projek dalam sistem.',
     projectsNote: 'Angka ini daripada sistem pada masa jawapan dibuat.',
-    assetsTitle: (n: number) => `Aset anda (${n}):`,
     noAssets: 'Anda belum mendaftar aset dalam sistem.',
-    assetsNote: 'Nilai anggaran ialah nilai yang didaftarkan, bukan penilaian semasa.',
+    assetsTitle: (n: number) => `Aset anda (${n}), yang menerima sewa didahulukan:`,
+    assetsNote: 'Sewa diterima ialah sewa yang sudah dibayar dan disahkan, sebelum kos; ia bukan untung bersih. Nilai anggaran ialah nilai yang didaftarkan, bukan penilaian semasa.',
+    leases: 'Sewaan aktif', monthly: 'sewa bulanan', received: 'Sewa diterima',
     akad: 'Akad', ret: 'Pulangan indikatif', raised: 'Terkumpul', of: 'daripada', closes: 'Tutup', status: 'Status', funding: 'Pembiayaan diperlukan', pools: 'Pool', type: 'Jenis', value: 'Nilai anggaran', use: 'Kegunaan', offered: 'Ditawarkan kepada PDP', yes: 'Ya', no: 'Tidak', suspended: 'DIGANTUNG', none: 'tiada',
   },
   en: {
@@ -69,9 +79,10 @@ const TEXT = {
     projectsTitle: (n: number) => `Your projects (${n}):`,
     noProjects: 'You have no projects in the system yet.',
     projectsNote: 'Figures are from the system at the time of this answer.',
-    assetsTitle: (n: number) => `Your assets (${n}):`,
     noAssets: 'You have not registered any assets yet.',
-    assetsNote: 'Estimated value is the value registered, not a current valuation.',
+    assetsTitle: (n: number) => `Your assets (${n}), those earning rent first:`,
+    assetsNote: 'Rent received is rent paid and confirmed, before costs; it is not net profit. Estimated value is the value registered, not a current valuation.',
+    leases: 'Active leases', monthly: 'monthly rent', received: 'Rent received',
     akad: 'Contract', ret: 'Indicative return', raised: 'Raised', of: 'of', closes: 'Closes', status: 'Status', funding: 'Funding required', pools: 'Pools', type: 'Type', value: 'Estimated value', use: 'Intended use', offered: 'Offered to PDPs', yes: 'Yes', no: 'No', suspended: 'SUSPENDED', none: 'none',
   },
 };
@@ -128,7 +139,9 @@ export function projectsAnswer(projects: ProjectFact[], language: FactLanguage, 
 
 export function assetsAnswer(assets: AssetFact[], language: FactLanguage, asOf = new Date()): FactAnswer {
   const t = TEXT[language];
-  const items: FactItem[] = assets.map((asset) => ({
+  // Assets that earn rent first, then the rest by name.
+  const sorted = [...assets].sort((a, b) => b.rentReceived - a.rentReceived || b.monthlyRent - a.monthlyRent || a.name.localeCompare(b.name));
+  const items: FactItem[] = sorted.map((asset) => ({
     id: asset.id,
     kind: 'ASSET',
     title: asset.name,
@@ -138,6 +151,8 @@ export function assetsAnswer(assets: AssetFact[], language: FactLanguage, asOf =
       { label: t.status, value: asset.status },
       { label: t.value, value: money(asset.currency, asset.estimatedValue) },
       { label: t.use, value: asset.intendedUse },
+      { label: t.leases, value: asset.activeLeases ? `${asset.activeLeases} (${t.monthly} ${money(asset.currency, asset.monthlyRent)})` : t.none },
+      { label: t.received, value: money(asset.currency, asset.rentReceived) },
       { label: t.offered, value: asset.offeredToPdp ? t.yes : t.no },
     ],
   }));
