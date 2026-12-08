@@ -23,6 +23,7 @@ import { MainTabViews } from './components/MainTabViews';
 import { AssistantLauncher } from './ai/components/AssistantLauncher';
 import { OPEN_PAGE_EVENT, PageId, WEB_PAGE_TAB } from './ai/pageCommands';
 import { requestProjectRegistration } from './components/sponsor/sponsorNavigation';
+import { requestProfileSection } from './components/profileNavigation';
 
 import { CodeReviewModal } from './components/CodeReviewModal';
 import { ContractWizardModal } from './components/ContractWizardModal';
@@ -83,6 +84,7 @@ function MainAppContent({ user, setUser }: { user: UserProfile; setUser: React.D
       if (!page || !tab || !canAccessTab(tab)) return;
       if (page === 'register-asset') setAssetRegisterOpen({});
       if (page === 'register-project') requestProjectRegistration();
+      if (page === 'kyc') requestProfileSection('kyc');
       setTab(tab);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };

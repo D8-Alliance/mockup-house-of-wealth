@@ -19,6 +19,7 @@ import { MobileProjectsAdmin } from './screens/MobileProjectsAdmin';
 import { MobileSponsor } from './screens/MobileSponsor';
 import { MobileAssistant } from './screens/MobileAssistant';
 import { requestAssetForm } from './screens/MobileAssets';
+import { roleNeedsKyc } from '../kyc/kycLabels';
 import type { PageId } from '../ai/pageCommands';
 import { MobileSettlement } from './screens/MobileSettlement';
 import { MobileKycReview } from './screens/MobileKycReview';
@@ -87,8 +88,8 @@ export const MobileShell: React.FC = () => {
   const openPage = (page: PageId): boolean => {
     const has = (id: MobileTab) => tabs.some(item => item.id === id);
     const investor = canInvest(currentRole);
-    const tabFor: Partial<Record<PageId, MobileTab>> = { 'register-asset': 'assets', assets: 'assets', 'register-project': 'projects', projects: 'projects', leasing: 'leasing', pools: 'pools', portfolio: 'portfolio', beneficiaries: 'beneficiaries', profile: 'account', kyc: 'account', dashboard: 'home' };
-    const overlayFor: Partial<Record<PageId, Overlay>> = { notifications: 'notifications', ...(investor ? { statements: 'statements', zakat: 'zakat', kyc: 'kyc' } as const : {}) };
+    const tabFor: Partial<Record<PageId, MobileTab>> = { 'register-asset': 'assets', assets: 'assets', 'register-project': 'projects', projects: 'projects', leasing: 'leasing', pools: 'pools', portfolio: 'portfolio', beneficiaries: 'beneficiaries', profile: 'account', dashboard: 'home' };
+    const overlayFor: Partial<Record<PageId, Overlay>> = { notifications: 'notifications', ...(investor ? { statements: 'statements', zakat: 'zakat' } as const : {}), ...(roleNeedsKyc(currentRole) ? { kyc: 'kyc' } as const : {}) };
     const next = overlayFor[page];
     if (next) { setOverlay(next); return true; }
     const target = tabFor[page];

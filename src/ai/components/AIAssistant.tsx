@@ -5,6 +5,8 @@ import { FactListCards, factListStarter } from './FactListCards';
 import { AiGroundingStatus, apiClient, BackendAiCitation, BackendAiConversationSummary, BackendAiMessage } from '../../services/apiClient';
 import { AI_NON_ADVICE_DISCLAIMER } from '../monetisation/aiCreditPricingConfig';
 import { useRBAC } from '../../rbac/RBACContext';
+import { roleNeedsKyc } from '../../kyc/kycLabels';
+import type { UserRole } from '../../rbac/types';
 import { commandLanguage, detectPageCommand, pageReply, requestOpenPage, WEB_PAGE_TAB } from '../pageCommands';
 
 interface AIAssistantProps {
@@ -146,7 +148,8 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
     const page = detectPageCommand(text);
     if (page) {
       const tab = WEB_PAGE_TAB[page];
-      const opened = !!tab && canAccessTab(tab);
+      // KYC is for investors, PDPs and asset owners; staff have no identity check to open.
+      const opened = !!tab && canAccessTab(tab) && (page !== 'kyc' || roleNeedsKyc(userRole as UserRole));
       const now = Date.now();
       setInputQuery('');
       setError('');
