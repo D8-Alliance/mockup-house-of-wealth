@@ -7,6 +7,7 @@ import { FactListCards, factListStarter } from '../../ai/components/FactListCard
 import type { MobileTab } from '../MobileShell';
 import { ASSET_OWNER_ROLES, SPONSOR_ROLES } from '../mobileRoles';
 import { commandLanguage, detectPageCommand, PageId, pageReply } from '../../ai/pageCommands';
+import { detectSmallTalk, smallTalkLanguage, smallTalkReply } from '../../ai/smallTalk';
 
 const errorText = (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message : fallback);
 
@@ -54,6 +55,18 @@ export const MobileAssistant: React.FC<{ onBack: () => void; onOpenTab?: (tab: M
   const ask = async (text: string) => {
     const message = text.trim();
     if (!message || busy) return;
+    // "Siapa anda?", "hai", "terima kasih": answered here at once, without the server, the model or credits.
+    const smallTalk = detectSmallTalk(message);
+    if (smallTalk) {
+      const now = Date.now();
+      setQuestion('');
+      setError('');
+      setMessages(current => [...current,
+        { id: `local-${now}`, conversationId: conversationId ?? '', role: 'user', content: message, createdAt: new Date(now).toISOString() },
+        { id: `local-${now}-reply`, conversationId: conversationId ?? '', role: 'assistant', content: smallTalkReply(smallTalk, smallTalkLanguage(message), message), createdAt: new Date(now + 1).toISOString() },
+      ]);
+      return;
+    }
     // "Buka page register asset": open the screen here, without the server, the model or credits.
     const page = detectPageCommand(message);
     if (page && onOpenPage) {

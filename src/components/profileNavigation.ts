@@ -12,6 +12,11 @@ export function requestProfileSection(section: ProfileSection): void {
   window.dispatchEvent(new CustomEvent<{ section: ProfileSection }>(PROFILE_SECTION_EVENT, { detail: { section } }));
 }
 
+/** Reads the request without clearing it: a render React may throw away and repeat must still see it. */
+export function peekProfileSectionRequest(): ProfileSection | null {
+  return requested;
+}
+
 export function takeProfileSectionRequest(): ProfileSection | null {
   const section = requested;
   requested = null;

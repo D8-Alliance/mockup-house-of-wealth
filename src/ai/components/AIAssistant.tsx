@@ -8,6 +8,7 @@ import { useRBAC } from '../../rbac/RBACContext';
 import { roleNeedsKyc } from '../../kyc/kycLabels';
 import type { UserRole } from '../../rbac/types';
 import { commandLanguage, detectPageCommand, pageReply, requestOpenPage, WEB_PAGE_TAB } from '../pageCommands';
+import { detectSmallTalk, smallTalkLanguage, smallTalkReply } from '../smallTalk';
 
 interface AIAssistantProps {
   userRole: string;
@@ -144,6 +145,18 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
   const handleSend = async (queryText?: string) => {
     const text = (queryText ?? inputQuery).trim();
     if (!text || isSending) return;
+    // "Siapa anda?", "hai", "terima kasih": answered here at once, without the server, the model or credits.
+    const smallTalk = detectSmallTalk(text);
+    if (smallTalk) {
+      const now = Date.now();
+      setInputQuery('');
+      setError('');
+      setMessages((current) => [...current,
+        { id: `local-${now}`, conversationId: conversationId || '', role: 'user', content: text, createdAt: new Date(now).toISOString() },
+        { id: `local-${now}-reply`, conversationId: conversationId || '', role: 'assistant', content: smallTalkReply(smallTalk, smallTalkLanguage(text), text), createdAt: new Date(now + 1).toISOString() },
+      ]);
+      return;
+    }
     // "Buka page register asset": open the page here, without the server, the model or credits.
     const page = detectPageCommand(text);
     if (page) {

@@ -36,7 +36,7 @@ import { authService } from '../auth/services/authService';
 import { displayPhone, phoneFormatFor } from '../countryNodes/countryPhone';
 import { KycApplicationPanel } from '../kyc/KycApplicationPanel';
 import { kycBadgeText, roleNeedsKyc } from '../kyc/kycLabels';
-import { PROFILE_SECTION_EVENT, takeProfileSectionRequest } from './profileNavigation';
+import { PROFILE_SECTION_EVENT, peekProfileSectionRequest, takeProfileSectionRequest } from './profileNavigation';
 
 interface UserProfileSettingsViewProps {
   user: UserProfile;
@@ -74,9 +74,11 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
 
   const userMembership = revenueService.getUserMembership(user.id);
   const [creditBalance, setCreditBalance] = useState<HoWCreditBalance>({ userId: user.id, totalCredits: 0, usedCredits: 0, availableCredits: 0, monthlyAllowance: 0, purchasedCredits: 0, resetDate: '' });
-  const [activeTab, setActiveTab] = useState<'personal' | 'kyc' | 'security' | 'shariah' | 'beneficiary' | 'notifications'>(() => (takeProfileSectionRequest() === 'kyc' && needsKyc ? 'kyc' : 'personal'));
-  // The AI chat's "buka kyc" while Profile is already open.
+  const [activeTab, setActiveTab] = useState<'personal' | 'kyc' | 'security' | 'shariah' | 'beneficiary' | 'notifications'>(() => (peekProfileSectionRequest() === 'kyc' && needsKyc ? 'kyc' : 'personal'));
+  // The AI chat's "buka kyc": the request is cleared only once Profile is on screen, and the event covers
+  // Profile already being open.
   useEffect(() => {
+    if (takeProfileSectionRequest() === 'kyc' && needsKyc) setActiveTab('kyc');
     const listener = () => { if (takeProfileSectionRequest() === 'kyc' && needsKyc) setActiveTab('kyc'); };
     window.addEventListener(PROFILE_SECTION_EVENT, listener);
     return () => window.removeEventListener(PROFILE_SECTION_EVENT, listener);
