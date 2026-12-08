@@ -292,6 +292,7 @@ Super Admin boleh hidupkan atau matikan peranan untuk seluruh platform di **Admi
 
 - Jawapan tidak menilai pool sebagai "menguntungkan" dan tidak mengesyorkan pool. Senarai pool sentiasa disertakan nota bahawa pulangan indikatif tidak dijamin dan senarai itu bukan nasihat pelaburan.
 - Jawapan disimpan dalam perbualan (`metadata.kind = 'FACT_LIST'`, `metadata.facts`) dan direkod dalam audit (`ai.chat.fact_list`). Web chat dan Tanya di mini-app memaparkannya sebagai kad; di mini-app ada butang untuk membuka tab Pool, Projek atau Aset. Soalan cadangan pertama ikut peranan penanya.
+- **Cara membuka chat:** butang bulat **Ask AI** (✨) di penjuru kanan bawah setiap halaman web selepas log masuk (`src/ai/components/AssistantLauncher.tsx`; disembunyikan di AI Wealth Engine yang ada butang chat sendiri, dan dalam mod DEMO atau demo statik). Kad **Ask AI** di Dashboard web (`AskAiCard.tsx`) dan kad **Tanya AI** di skrin Utama mini-app memaparkan soalan ikut peranan; tekan satu soalan untuk terus bertanya. Butang ✨ di header mini-app masih ada.
 
 **RAG**
 - Dokumen rujukan dipecah kepada bahagian kecil (`RagDocument`, `RagChunk`) dengan skop GLOBAL, COUNTRY atau PROJECT. Carian guna kata kunci, ditambah carian vektor (pgvector) jika model embedding ditetapkan.

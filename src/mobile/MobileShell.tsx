@@ -75,6 +75,9 @@ export const MobileShell: React.FC = () => {
   const overlayOpen = overlay !== null;
   const openKyc = () => setOverlay('kyc');
   const openTab = (next: MobileTab) => { setOverlay(null); setTab(next); };
+  // Tanya opens empty from the header, or asks a question picked on Home.
+  const [assistantQuestion, setAssistantQuestion] = useState<string | undefined>();
+  const openAssistant = (question?: string) => { setAssistantQuestion(question); setOverlay('assistant'); };
   const reviewer = [...KYC_REVIEW_ROLES, ...AGREEMENT_REVIEW_ROLES].includes(currentRole) && !USER_ADMIN_ROLES.includes(currentRole);
   const tabs = TABS.filter(item => (!item.reviewersOnly || reviewer) && (!item.investorsOnly || canInvest(currentRole)) && (!item.adminsOnly || USER_ADMIN_ROLES.includes(currentRole)) && (!item.estateOnly || ESTATE_ROLES.includes(currentRole)) && (!item.leasingOnly || LEASING_ROLES.includes(currentRole)) && (!item.settlementOnly || SETTLEMENT_ROLES.includes(currentRole)) && (!item.assetOwnersOnly || ASSET_OWNER_ROLES.includes(currentRole)) && (!item.sponsorsOnly || SPONSOR_ROLES.includes(currentRole)) && (!item.poolViewersOnly || POOL_VIEW_ROLES.includes(currentRole)));
 
@@ -87,7 +90,7 @@ export const MobileShell: React.FC = () => {
           <p className="text-[11px] text-emerald-100/80 truncate">{activeUser.name}</p>
         </div>
         <LanguageToggle saveToAccount />
-        <button type="button" onClick={() => setOverlay('assistant')} aria-label={t('Ask')} className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center hover:bg-white/10">
+        <button type="button" onClick={() => openAssistant()} aria-label={t('Ask')} className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center hover:bg-white/10">
           <Sparkles className="w-5 h-5 text-amber-300" />
         </button>
         <button type="button" onClick={() => setOverlay('notifications')} aria-label={unread ? t('Notifications, {count} unread', { count: unread }) : t('Notifications')} className="relative w-9 h-9 shrink-0 rounded-full flex items-center justify-center hover:bg-white/10">
@@ -105,9 +108,9 @@ export const MobileShell: React.FC = () => {
         {overlay === 'statements' && <MobileStatements onBack={() => openTab('portfolio')} />}
         {overlay === 'zakat' && <MobileZakat onBack={() => openTab('portfolio')} />}
         {overlay === 'projects' && <MobileProjectsAdmin onBack={() => openTab('home')} />}
-        {overlay === 'assistant' && <MobileAssistant onBack={() => setOverlay(null)} onOpenTab={openTab} />}
+        {overlay === 'assistant' && <MobileAssistant key={assistantQuestion ?? ''} initialQuestion={assistantQuestion} onBack={() => setOverlay(null)} onOpenTab={openTab} />}
         {overlay === 'reviews' && <MobileKycReview onBack={() => openTab('home')} />}
-        {!overlayOpen && tab === 'home' && <MobileHome onOpen={openTab} onOpenKyc={openKyc} onOpenProjects={() => setOverlay('projects')} onOpenKycReviews={() => setOverlay('reviews')} onOpenNotifications={() => setOverlay('notifications')} />}
+        {!overlayOpen && tab === 'home' && <MobileHome onOpen={openTab} onOpenKyc={openKyc} onOpenProjects={() => setOverlay('projects')} onOpenKycReviews={() => setOverlay('reviews')} onOpenNotifications={() => setOverlay('notifications')} onAsk={openAssistant} />}
         {!overlayOpen && tab === 'beneficiaries' && <MobileBeneficiaries />}
         {!overlayOpen && tab === 'pools' && <MobilePools onOpenPortfolio={() => openTab('portfolio')} onOpenKyc={openKyc} />}
         {!overlayOpen && tab === 'portfolio' && <MobilePortfolio onOpenStatements={() => setOverlay('statements')} onOpenZakat={() => setOverlay('zakat')} />}

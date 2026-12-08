@@ -20,6 +20,7 @@ import { PublicLandingPage } from './components/landing/PublicLandingPage';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { MainTabViews } from './components/MainTabViews';
+import { AssistantLauncher } from './ai/components/AssistantLauncher';
 
 import { CodeReviewModal } from './components/CodeReviewModal';
 import { ContractWizardModal } from './components/ContractWizardModal';
@@ -127,6 +128,9 @@ function MainAppContent({ user, setUser }: { user: UserProfile; setUser: React.D
       </main>
 
       <Footer setTab={setTab} />
+
+      {/* AI chat on every page; AI Wealth Engine has its own chat button in the same corner. */}
+      <AssistantLauncher hidden={currentTab === 'ai-engine'} />
 
       {codeReviewOpen && <CodeReviewModal onClose={() => setCodeReviewOpen(false)} />}
       {contractWizardOpen && (

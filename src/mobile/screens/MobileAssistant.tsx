@@ -31,7 +31,7 @@ const FACT_TAB: Record<string, { tab: MobileTab; label: string }> = {
   MY_ASSETS: { tab: 'assets', label: 'Open Assets' },
 };
 
-export const MobileAssistant: React.FC<{ onBack: () => void; onOpenTab?: (tab: MobileTab) => void }> = ({ onBack, onOpenTab }) => {
+export const MobileAssistant: React.FC<{ onBack: () => void; onOpenTab?: (tab: MobileTab) => void; initialQuestion?: string }> = ({ onBack, onOpenTab, initialQuestion }) => {
   const { t, serverText } = useT();
   const { currentRole } = useRBAC();
   // The asker's own list first: open pools for an investor, their projects or assets for a sponsor or owner.
@@ -65,6 +65,14 @@ export const MobileAssistant: React.FC<{ onBack: () => void; onOpenTab?: (tab: M
       setBusy(false);
     }
   };
+
+  // Ask the question picked on Home, once (React may run effects twice in development).
+  const askedInitial = useRef(false);
+  useEffect(() => {
+    if (!initialQuestion || askedInitial.current) return;
+    askedInitial.current = true;
+    void ask(initialQuestion);
+  }, [initialQuestion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="space-y-4">

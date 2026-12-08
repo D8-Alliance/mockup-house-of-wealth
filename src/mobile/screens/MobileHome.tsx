@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronRight, ShieldCheck, ShieldAlert, Monitor } from 'lucide-react';
+import { ChevronRight, ShieldCheck, ShieldAlert, Monitor, Sparkles } from 'lucide-react';
+import { assistantQuestions, useAssistantAvailable } from '../../ai/assistantLauncher';
+import { factListStarter } from '../../ai/components/FactListCards';
 import { useRBAC } from '../../rbac/RBACContext';
 import { canInvest } from '../../rbac/menuVisibility';
 import { apiClient, KycApplication } from '../../services/apiClient';
@@ -12,9 +14,11 @@ import { AGREEMENT_REVIEW_ROLES, ASSET_OWNER_ROLES, KYC_REVIEW_ROLES, LEASING_RO
 import { useT } from '../i18n';
 
 /** Home: who is signed in, whether they may invest yet (KYC), and the way to the pools. */
-export const MobileHome: React.FC<{ onOpen: (tab: MobileTab) => void; onOpenKyc: () => void; onOpenProjects: () => void; onOpenKycReviews: () => void; onOpenNotifications: () => void }> = ({ onOpen, onOpenKyc, onOpenProjects, onOpenKycReviews, onOpenNotifications }) => {
+export const MobileHome: React.FC<{ onOpen: (tab: MobileTab) => void; onOpenKyc: () => void; onOpenProjects: () => void; onOpenKycReviews: () => void; onOpenNotifications: () => void; onAsk: (question?: string) => void }> = ({ onOpen, onOpenKyc, onOpenProjects, onOpenKycReviews, onOpenNotifications, onAsk }) => {
   const { t } = useT();
   const { activeUser, currentRole } = useRBAC();
+  const askAvailable = useAssistantAvailable();
+  const ownQuestion = factListStarter(currentRole);
   const investor = canInvest(currentRole);
   const userAdmin = USER_ADMIN_ROLES.includes(currentRole);
   const assetOwner = ASSET_OWNER_ROLES.includes(currentRole);
@@ -39,6 +43,23 @@ export const MobileHome: React.FC<{ onOpen: (tab: MobileTab) => void; onOpenKyc:
         <h1 className="text-xl font-black">{activeUser.name}</h1>
         <p className="text-xs text-amber-200 font-semibold mt-1">{t(currentRole)}</p>
       </section>
+
+      {askAvailable && (
+        <section className="rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 p-4 space-y-2.5">
+          <button type="button" onClick={() => onAsk()} className="w-full flex items-center justify-between text-left">
+            <span>
+              <span className="flex items-center gap-1.5 text-sm font-black"><Sparkles className="w-4 h-4 text-amber-500" />{t('Ask AI')}</span>
+              <span className="block text-xs text-slate-500">{ownQuestion ? t('Your own records straight from the system (free), or Islamic finance from approved references.') : t('Islamic finance, answered from approved references with their sources.')}</span>
+            </span>
+            <ChevronRight className="w-5 h-5 text-slate-400 shrink-0" />
+          </button>
+          <div className="flex flex-wrap gap-2">
+            {assistantQuestions(currentRole).map(question => (
+              <button key={question} type="button" onClick={() => onAsk(t(question))} className="rounded-full border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-bold">{t(question)}</button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {userAdmin && (
         <button type="button" onClick={() => onOpen('users')} className="w-full flex items-center justify-between rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 text-left">

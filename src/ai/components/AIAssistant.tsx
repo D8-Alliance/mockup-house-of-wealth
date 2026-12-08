@@ -12,6 +12,8 @@ interface AIAssistantProps {
   currentContext?: string;
   /** Adds this project's approved documents to the knowledge the assistant can cite. */
   projectId?: string;
+  /** Asked as soon as the chat opens, e.g. from the dashboard's Ask AI card. */
+  initialQuestion?: string;
   onClose?: () => void;
 }
 
@@ -91,7 +93,7 @@ const SourceList: React.FC<{ message: BackendAiMessage; openMarker: number | nul
   );
 };
 
-export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, projectId, onClose }) => {
+export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, projectId, initialQuestion, onClose }) => {
   const [credits, setCredits] = useState<number | null>(null);
   const [conversationId, setConversationId] = useState<string | undefined>();
   const [messages, setMessages] = useState<BackendAiMessage[]>([]);
@@ -158,6 +160,14 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
       refreshCredits();
     }
   };
+
+  // Ask the question this chat was opened with, once (React may run effects twice in development).
+  const askedInitial = useRef(false);
+  useEffect(() => {
+    if (!initialQuestion || askedInitial.current) return;
+    askedInitial.current = true;
+    void handleSend(initialQuestion);
+  }, [initialQuestion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="flex h-150 w-full max-w-md flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white font-sans text-xs shadow-2xl dark:border-slate-800 dark:bg-slate-900">
