@@ -142,11 +142,12 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
     setError('');
   };
 
-  const handleSend = async (queryText?: string) => {
+  // skipPrepared: "not my question" under a prepared answer asks the model instead.
+  const handleSend = async (queryText?: string, skipPrepared = false) => {
     const text = (queryText ?? inputQuery).trim();
     if (!text || isSending) return;
     // "Siapa anda?", "hai", "terima kasih": answered here at once, without the server, the model or credits.
-    const smallTalk = detectSmallTalk(text);
+    const smallTalk = skipPrepared ? null : detectSmallTalk(text);
     if (smallTalk) {
       const now = Date.now();
       setInputQuery('');
@@ -158,7 +159,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
       return;
     }
     // "Buka page register asset": open the page here, without the server, the model or credits.
-    const page = detectPageCommand(text);
+    const page = skipPrepared ? null : detectPageCommand(text);
     if (page) {
       const tab = WEB_PAGE_TAB[page];
       // KYC is for investors, PDPs and asset owners; staff have no identity check to open.
@@ -181,7 +182,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
     setIsSending(true);
     try {
       // Credits are charged by the server, and only when a sourced answer is generated.
-      const response = await apiClient.aiChat({ message: text, conversationId, projectId });
+      const response = await apiClient.aiChat({ message: text, conversationId, projectId, ...(skipPrepared ? { skipPrepared: true } : {}) });
       setConversationId(response.conversationId);
       setMessages((current) => [...current, response.message]);
       refreshConversations();
@@ -258,6 +259,13 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
                   : meta.kind === 'FACT_LIST' && meta.facts
                   ? <FactListCards content={message.content} facts={meta.facts} compact />
                   : <AnswerText text={message.content} citations={message.citations || []} onCite={(marker) => setOpenSource(openMarker === marker ? null : { messageId: message.id, marker })} />}
+                {!isUser && meta.kind === 'PREPARED' && (
+                  <div className="mt-2 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1.5 text-[10px] text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
+                    <p className="font-bold">Prepared answer, approved by a knowledge-base manager — no credits used</p>
+                    {meta.preparedQuestion && <p>Prepared for: “{meta.preparedQuestion}”</p>}
+                    {meta.question && <button type="button" onClick={() => void handleSend(meta.question, true)} disabled={isSending} className="mt-1 font-bold underline disabled:opacity-50">Not your question? Ask the AI model (uses credits)</button>}
+                  </div>
+                )}
                 {!isUser && grounding && <p className={`mt-2 rounded-lg border px-2 py-1 text-[10px] font-bold ${grounding.className}`}>{grounding.label}</p>}
                 {!isUser && message.citations?.some((citation) => citation.reviewStatus === 'INCORRECT' || citation.reviewStatus === 'IRRELEVANT') && (
                   <p className="mt-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700">A reviewer has flagged a source in this answer — see Sources below.</p>

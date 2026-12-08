@@ -10,6 +10,7 @@ import { AiController } from './ai.controller';
 import { AiService } from './ai.service';
 import { RagEmbeddingService } from './rag-embedding.service';
 import { CitationAuditService } from './citation-audit.service';
+import { PreparedAnswersService } from './prepared-answers.service';
 import { OpenAiProvider, SandboxAiProvider } from './ai.provider';
 import { ContractClauseRetriever } from './contract-clause-retriever.service';
 
@@ -22,6 +23,7 @@ import { ContractClauseRetriever } from './contract-clause-retriever.service';
     ContractClauseRetriever,
     RagEmbeddingService,
     CitationAuditService,
+    PreparedAnswersService,
     SandboxAiProvider,
     OpenAiProvider,
     {

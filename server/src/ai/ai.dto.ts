@@ -1,5 +1,6 @@
-import { IsArray, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
 import { RAG_REVIEW_DECISIONS, RAG_SCOPES, RagReviewDecision, RagScope } from './rag-scope';
+import { PREPARED_DECISIONS, PREPARED_STATUSES, PreparedDecision, PreparedStatus } from './ai-prepared-answers';
 import { CITATION_REVIEW_STATUSES, CitationReviewStatus, GROUNDING_STATUSES } from './citation-audit';
 
 export class ChatDto {
@@ -15,6 +16,11 @@ export class ChatDto {
   @IsOptional()
   @IsString()
   projectId?: string;
+
+  // "Not my question": skip prepared answers and ask the model.
+  @IsOptional()
+  @IsBoolean()
+  skipPrepared?: boolean;
 }
 
 export class PartnershipReviewAssistDto {
@@ -197,6 +203,25 @@ export class CitationReviewDto {
 export class RagSupersedeDto {
   // Replacement document id, or null to restore the document as current.
   @ValidateIf((_object, value) => value !== null) @IsString() supersededById!: string | null;
+}
+
+export class PrepareAnswerDto {
+  @IsString() @MinLength(3) @MaxLength(300) question!: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) @MaxLength(300, { each: true }) alternatives?: string[];
+}
+
+export class PreparedAnswerUpdateDto {
+  @IsOptional() @IsString() @MinLength(3) @MaxLength(300) question?: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) @MaxLength(300, { each: true }) alternatives?: string[];
+}
+
+export class PreparedAnswerReviewDto {
+  @IsIn(PREPARED_DECISIONS) decision!: PreparedDecision;
+  @IsOptional() @IsString() @MaxLength(1000) comment?: string;
+}
+
+export class PreparedAnswerQueryDto {
+  @IsOptional() @IsIn(PREPARED_STATUSES) status?: PreparedStatus;
 }
 
 export class RagReviewDto {

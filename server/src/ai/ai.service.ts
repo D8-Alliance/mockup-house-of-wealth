@@ -14,7 +14,8 @@ import { inspectDocument, withStoredChecks } from '../projects/document-integrit
 import { readPdfPageItems } from '../documents/pdf-reader';
 import * as XLSX from 'xlsx';
 import { AiProvider } from './ai.provider';
-import { AiDecisionDto, ChatDto, ContractAdvisorDto, ContractDraftDto, ContractRetrievalDto, DueDiligenceDto, RagDocumentDto, RagReviewDto, RagSearchDto, RagSupersedeDto, RagUploadMetadataDto, ShariahAnalyzeDto, ShariahValidationDto } from './ai.dto';
+import { PreparedAnswersService } from './prepared-answers.service';
+import { AiDecisionDto, ChatDto, PrepareAnswerDto, ContractAdvisorDto, ContractDraftDto, ContractRetrievalDto, DueDiligenceDto, RagDocumentDto, RagReviewDto, RagSearchDto, RagSupersedeDto, RagUploadMetadataDto, ShariahAnalyzeDto, ShariahValidationDto } from './ai.dto';
 import { scopeOf } from './ai.types';
 import { DECIDING_REVIEW_STAGE, FEASIBILITY_REVIEWER_ROLES, FeasibilityReviewStage } from './project-feasibility.dto';
 import { ASSET_OWNER_ROLES, assetsAnswer, detectFactListIntent, detectLanguage, FactAnswer, FactLanguage, FactListKind, openPoolsAnswer, projectsAnswer } from './ai-fact-lists';
@@ -59,6 +60,7 @@ export class AiService {
     // Optional so the AI service still builds where assets are not wired in (tests, worker).
     @Optional() private readonly assets?: AssetsService,
     @Optional() private readonly partnerships?: AssetPartnershipsService,
+    @Optional() private readonly preparedAnswers?: PreparedAnswersService,
   ) {}
 
   /**
@@ -86,7 +88,19 @@ export class AiService {
     const factKind = input.projectId ? null : detectFactListIntent(input.message, actor.role);
     if (factKind) return this.factListAnswer(actor, input, existing?.id ?? null, conversationId, factKind);
 
-    const sources = labelSources(await this.searchDocuments(actor, { query: input.message, projectId: input.projectId, limit: Number(process.env.AI_CHAT_MAX_SOURCES) || 4 }).catch(() => [] as RagSearchResult[]));
+    // "Apa itu zakat?": an approved prepared answer is served at once, without the model or credits.
+    let queryVector: number[] | null = null;
+    if (this.preparedAnswers && !input.projectId && !input.skipPrepared) {
+      const preparedAnswers = this.preparedAnswers;
+      const prepared = await preparedAnswers.findMatch(actor, input.message).catch((error: unknown) => {
+        this.logger.warn(`Prepared answer lookup failed: ${error instanceof Error ? error.message : String(error)}`);
+        return { answer: null, vector: null } as const;
+      });
+      if (prepared.answer) return preparedAnswers.serve(actor, input, existing?.id ?? null, conversationId, prepared.answer, prepared.match);
+      queryVector = prepared.vector;
+    }
+
+    const sources = labelSources(await this.searchDocuments(actor, { query: input.message, projectId: input.projectId, limit: Number(process.env.AI_CHAT_MAX_SOURCES) || 4, ...(queryVector ? { embedding: queryVector } : {}) }).catch(() => [] as RagSearchResult[]));
     const history = existing
       ? (await this.prisma.aiMessage.findMany({ where: { conversationId }, orderBy: { createdAt: 'desc' }, take: 6, select: { role: true, content: true } }))
         .reverse()
@@ -162,6 +176,36 @@ export class AiService {
     if (charge) await this.membership.recordCreditAudit(actor, 'SIMPLE_QUERY', charge, conversationId);
     await this.audit.recordActor(actor, { action: 'ai.chat.answer', resourceType: 'AiMessage', resourceId: message.id, organisationId: actor.organisationId, countryNodeId: actor.countryNodeId, metadata: { conversationId, runId, groundingStatus: grounded.groundingStatus, citationCount: grounded.citations.length, citedDocuments: [...new Set(grounded.citations.map((citation) => citation.source.documentId))] } });
     return { conversationId, runId, message };
+  }
+
+  /**
+   * Prepares a knowledge-base answer for staff to approve: the same retrieval, model and grounding checks as the
+   * chat, run once now so the chat can serve the answer later without waiting. No credits are charged.
+   */
+  async prepareAnswer(actor: AuthenticatedUser, input: PrepareAnswerDto, replaceId?: string) {
+    const preparedAnswers = this.preparedAnswers;
+    if (!preparedAnswers) throw new ServiceUnavailableException('Prepared answers are not available here.');
+    preparedAnswers.assertManager(actor);
+    const question = input.question.trim();
+    const sources = labelSources(await this.searchDocuments(actor, { query: question, limit: Number(process.env.AI_CHAT_MAX_SOURCES) || 4 }));
+    if (!sources.length) throw new BadRequestException('No approved knowledge-base document matches this question. Add and approve the document that answers it, then prepare the answer again.');
+    const run = await this.prisma.aiRun.create({ data: { requestId: randomUUID(), featureKey: 'prepared_answer', action: 'GROUNDED_ANSWER', userId: actor.userId, organisationId: actor.organisationId, countryNodeId: actor.countryNodeId, input: { question, sources: sources.map(({ label, result }) => ({ label, chunkId: result.id, documentId: result.documentId, title: result.title, scope: result.scope, retrieval: result.retrieval ?? null, score: result.score ?? null })) }, status: 'RUNNING', provider: this.provider.providerName, model: this.provider.modelName } });
+    let grounded: GroundedAnswer;
+    try {
+      const raw = await this.provider.chat({
+        question,
+        history: [],
+        sources: sources.map(({ label, result }) => ({ label, title: result.title, scope: result.scope, sourceType: result.sourceType, pages: this.pageRange(result), paragraphRefs: result.paragraphRefs ?? [], effectiveFrom: result.effectiveFrom ?? null, text: result.content })),
+      });
+      grounded = groundAnswer(raw, sources);
+      await this.prisma.aiRun.update({ where: { id: run.id }, data: { status: 'COMPLETED', completedAt: new Date(), output: { raw, groundingStatus: grounded.groundingStatus, citedLabels: grounded.citations.map((citation) => citation.label) } as unknown as Prisma.InputJsonValue } });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message.slice(0, 300) : 'unknown error';
+      this.logger.warn(`Prepared answer run ${run.id} failed: ${reason}`);
+      await this.prisma.aiRun.update({ where: { id: run.id }, data: { status: 'FAILED', output: { error: 'AI provider failed', reason } } });
+      throw new ServiceUnavailableException('AI provider is unavailable. Check that the configured Ollama or OpenAI endpoint is running.');
+    }
+    return preparedAnswers.saveDraft(actor, { question, alternatives: input.alternatives ?? [], grounded, runId: run.id, replaceId });
   }
 
   /** Answers a fact-list question from the database and saves it in the conversation; nothing is charged. */

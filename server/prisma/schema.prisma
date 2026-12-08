@@ -817,6 +817,39 @@ model AiRun {
   @@index([featureKey, reviewStage])
 }
 
+
+/// A knowledge-base answer prepared once by the model and approved by a second person; the chat serves it at once,
+/// without the model or credits, to a question that matches it. Citations are copies taken when it was prepared, and
+/// it is served only while every cited document is still approved, current and visible to the person asking.
+model AiPreparedAnswer {
+  id                 String    @id @default(cuid())
+  question           String
+  /// string[]: other ways people ask the same question.
+  alternatives       Json?
+  answer             String    @db.Text
+  /// PreparedCitation[] (ai-prepared-answers.ts).
+  citations          Json
+  groundingStatus    String
+  confidence         Json?
+  limitations        Json?
+  /// number[][]: one vector per phrasing, set on approval when embeddings are available.
+  questionEmbeddings Json?
+  status             String    @default("DRAFT") // DRAFT | APPROVED | REJECTED | RETIRED
+  organisationId     String
+  countryNodeId      String
+  createdBy          String
+  sourceRunId        String?
+  reviewedBy         String?
+  reviewedAt         DateTime?
+  reviewComment      String?
+  timesServed        Int       @default(0)
+  lastServedAt       DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([status, updatedAt])
+  @@index([countryNodeId, status])
+}
 model AiDecision {
   id            String   @id @default(cuid())
   runId         String   @unique

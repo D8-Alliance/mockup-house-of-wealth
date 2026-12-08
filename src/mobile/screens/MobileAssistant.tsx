@@ -52,11 +52,12 @@ export const MobileAssistant: React.FC<{ onBack: () => void; onOpenTab?: (tab: M
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [messages, busy]);
 
-  const ask = async (text: string) => {
+  // skipPrepared: "not my question" under a prepared answer asks the model instead.
+  const ask = async (text: string, skipPrepared = false) => {
     const message = text.trim();
     if (!message || busy) return;
     // "Siapa anda?", "hai", "terima kasih": answered here at once, without the server, the model or credits.
-    const smallTalk = detectSmallTalk(message);
+    const smallTalk = skipPrepared ? null : detectSmallTalk(message);
     if (smallTalk) {
       const now = Date.now();
       setQuestion('');
@@ -68,7 +69,7 @@ export const MobileAssistant: React.FC<{ onBack: () => void; onOpenTab?: (tab: M
       return;
     }
     // "Buka page register asset": open the screen here, without the server, the model or credits.
-    const page = detectPageCommand(message);
+    const page = skipPrepared ? null : detectPageCommand(message);
     if (page && onOpenPage) {
       setQuestion('');
       if (onOpenPage(page)) return;
@@ -85,7 +86,7 @@ export const MobileAssistant: React.FC<{ onBack: () => void; onOpenTab?: (tab: M
     const pending: BackendAiMessage = { id: `local-${Date.now()}`, conversationId: conversationId ?? '', role: 'user', content: message, createdAt: new Date().toISOString() };
     setMessages(current => [...current, pending]);
     try {
-      const reply = await apiClient.aiChat({ message, conversationId });
+      const reply = await apiClient.aiChat({ message, conversationId, ...(skipPrepared ? { skipPrepared: true } : {}) });
       setConversationId(reply.conversationId);
       setMessages(current => [...current, reply.message]);
     } catch (cause) {
@@ -125,7 +126,7 @@ export const MobileAssistant: React.FC<{ onBack: () => void; onOpenTab?: (tab: M
       <div className="space-y-3">
         {messages.map(item => item.role === 'user'
           ? <p key={item.id} className="ml-10 rounded-2xl rounded-br-sm bg-emerald-600 px-3 py-2 text-sm text-white whitespace-pre-wrap">{item.content}</p>
-          : <Answer key={item.id} message={item} onOpenTab={onOpenTab} />)}
+          : <Answer key={item.id} message={item} onOpenTab={onOpenTab} onAskModel={busy ? undefined : question => void ask(question, true)} />)}
         {busy && <p className="mr-10 rounded-2xl rounded-bl-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs text-slate-500">{t('Looking through the references... this can take up to a minute.')}</p>}
         <div ref={end} />
       </div>
@@ -141,7 +142,7 @@ export const MobileAssistant: React.FC<{ onBack: () => void; onOpenTab?: (tab: M
 };
 
 /** One answer: the text, how well the sources support it, and the sources themselves. */
-const Answer: React.FC<{ message: BackendAiMessage; onOpenTab?: (tab: MobileTab) => void }> = ({ message, onOpenTab }) => {
+const Answer: React.FC<{ message: BackendAiMessage; onOpenTab?: (tab: MobileTab) => void; onAskModel?: (question: string) => void }> = ({ message, onOpenTab, onAskModel }) => {
   const { t, serverText } = useT();
   const { currentRole } = useRBAC();
   const [open, setOpen] = useState(false);
@@ -160,6 +161,13 @@ const Answer: React.FC<{ message: BackendAiMessage; onOpenTab?: (tab: MobileTab)
   return (
     <div className="mr-6 rounded-2xl rounded-bl-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2.5 space-y-2">
       <p className="text-sm whitespace-pre-wrap">{serverText(message.content)}</p>
+      {message.metadata?.kind === 'PREPARED' && (
+        <div className="rounded-xl bg-sky-50 dark:bg-sky-500/10 px-2.5 py-2 text-[11px] text-sky-800 dark:text-sky-200 space-y-0.5">
+          <p className="font-bold">{t('Prepared answer, approved by the knowledge base team. No credits used.')}</p>
+          {message.metadata.preparedQuestion && <p>{t('Prepared for: “{question}”', { question: message.metadata.preparedQuestion })}</p>}
+          {message.metadata.question && onAskModel && <button type="button" onClick={() => onAskModel(message.metadata?.question ?? '')} className="font-black underline">{t('Not your question? Ask the AI model (uses credits)')}</button>}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-1.5">
         {confidence && message.metadata?.groundingStatus !== 'NO_SOURCES' && <span className={`text-[10px] font-black rounded-full px-2 py-0.5 ${CONFIDENCE_STYLE[confidence.level] ?? CONFIDENCE_STYLE.LOW}`}>{t(`Support: ${confidence.level.toLowerCase()}`)}</span>}
         {citations.length > 0 && <button type="button" onClick={() => setOpen(value => !value)} className="flex items-center gap-1 text-[11px] font-black text-emerald-700 dark:text-emerald-400"><BookOpen className="w-3.5 h-3.5" />{open ? t('Hide sources') : t('{count} source(s)', { count: citations.length })}</button>}

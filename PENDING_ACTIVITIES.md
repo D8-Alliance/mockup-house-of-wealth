@@ -281,3 +281,15 @@ Bila sistem luar perlu membaca data platform, bina kunci API (disimpan selamat, 
 4. **Fasa 3, perbandingan dan pautan terus:** bandingkan dua pool sebelah-menyebelah. Butang di kad membuka terus butiran pool, projek atau aset itu, bukan hanya tab. Web chat belum ada butang buka.
 5. **Demo statik (how.alhidayahgroup.com.my):** chat AI tidak berfungsi dalam demo statik kerana permintaan POST disekat. Jika perlu untuk demo, rakam jawapan contoh atau jawab senarai fakta di pelayar daripada data yang dirakam.
 6. **Peranan lain:** Organization Admin, Country Admin dan pegawai (contohnya senarai projek menunggu semakan) belum ada senarai fakta.
+
+## 27. Jawapan siap (FAQ) dalam chat AI
+
+- **Fasa 1 siap (8 Disember 2026):** pengurus pangkalan pengetahuan menyediakan jawapan untuk soalan biasa (AI Engine › Prepared Answers). Model menjawab sekali daripada dokumen RAG yang diluluskan, dengan petikan. Pengurus lain meluluskannya, kemudian chat memberi jawapan itu serta-merta tanpa kredit kepada sesiapa yang bertanya soalan sama atau hampir sama. Lihat DOKUMENTASI_SISTEM.md 5.10.
+- **Fail:** `server/src/ai/ai-prepared-answers.ts`, `server/src/ai/prepared-answers.service.ts`, `server/src/ai/ai.service.ts` (`prepareAnswer`, `chat`), `src/ai/components/AIPreparedAnswers.tsx`
+
+**Belum siap:**
+1. **Uji di staging:** sediakan 11 soalan biasa, luluskan dengan akaun lain, kemudian tanya dalam chat dengan ayat berbeza ("explain about zakat", "terangkan zakat"). Laraskan `AI_PREPARED_MATCH_THRESHOLD` (lalai 0.86) jika soalan yang sepatutnya padan tidak padan, atau soalan lain tersalah padan.
+2. **Semakan Shariah:** jawapan siap tentang hukum (zakat, riba) mungkin perlu disemak oleh Shariah Reviewer sebelum diluluskan, bukan hanya pengurus pangkalan pengetahuan.
+3. **Dua bahasa:** satu jawapan dalam satu bahasa sahaja (ikut bahasa model). Pertimbangkan versi Melayu dan Inggeris untuk soalan yang sama.
+4. **Notifikasi:** pengurus tidak dimaklumkan apabila dokumen yang dipetik digantikan; mereka perlu melihat amaran di Prepared Answers.
+5. **Laporan:** soalan yang paling kerap ditanya tetapi belum ada jawapan siap, sebagai cadangan soalan baharu.
