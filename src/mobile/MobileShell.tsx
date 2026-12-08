@@ -105,7 +105,7 @@ export const MobileShell: React.FC = () => {
         {overlay === 'statements' && <MobileStatements onBack={() => openTab('portfolio')} />}
         {overlay === 'zakat' && <MobileZakat onBack={() => openTab('portfolio')} />}
         {overlay === 'projects' && <MobileProjectsAdmin onBack={() => openTab('home')} />}
-        {overlay === 'assistant' && <MobileAssistant onBack={() => setOverlay(null)} />}
+        {overlay === 'assistant' && <MobileAssistant onBack={() => setOverlay(null)} onOpenTab={openTab} />}
         {overlay === 'reviews' && <MobileKycReview onBack={() => openTab('home')} />}
         {!overlayOpen && tab === 'home' && <MobileHome onOpen={openTab} onOpenKyc={openKyc} onOpenProjects={() => setOverlay('projects')} onOpenKycReviews={() => setOverlay('reviews')} onOpenNotifications={() => setOverlay('notifications')} />}
         {!overlayOpen && tab === 'beneficiaries' && <MobileBeneficiaries />}

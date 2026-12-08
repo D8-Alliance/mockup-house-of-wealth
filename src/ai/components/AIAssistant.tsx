@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, BookOpen, Bot, CheckCircle2, Coins, History, HelpCircle, Plus, Send, Sparkles, X } from 'lucide-react';
 import { AIConfidenceBadge } from './AIConfidenceBadge';
+import { FactListCards, factListStarter } from './FactListCards';
 import { AiGroundingStatus, apiClient, BackendAiCitation, BackendAiConversationSummary, BackendAiMessage } from '../../services/apiClient';
 import { AI_NON_ADVICE_DISCLAIMER } from '../monetisation/aiCreditPricingConfig';
 
@@ -210,6 +211,8 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
               <div className={`max-w-[90%] rounded-2xl p-3 leading-relaxed ${isUser ? 'rounded-tr-none bg-emerald-600 text-white' : 'rounded-tl-none border border-slate-200 bg-slate-100 text-slate-800 dark:border-slate-700/80 dark:bg-slate-800 dark:text-slate-100'}`}>
                 {isUser
                   ? <p className="whitespace-pre-wrap text-xs">{message.content}</p>
+                  : meta.kind === 'FACT_LIST' && meta.facts
+                  ? <FactListCards content={message.content} facts={meta.facts} compact />
                   : <AnswerText text={message.content} citations={message.citations || []} onCite={(marker) => setOpenSource(openMarker === marker ? null : { messageId: message.id, marker })} />}
                 {!isUser && grounding && <p className={`mt-2 rounded-lg border px-2 py-1 text-[10px] font-bold ${grounding.className}`}>{grounding.label}</p>}
                 {!isUser && message.citations?.some((citation) => citation.reviewStatus === 'INCORRECT' || citation.reviewStatus === 'IRRELEVANT') && (
@@ -236,7 +239,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
       {/* Sample questions */}
       <div className="scrollbar-none flex shrink-0 items-center gap-1.5 overflow-x-auto border-t border-slate-200/80 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-800/60">
         <span className="flex shrink-0 items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-slate-400"><HelpCircle className="h-3 w-3" /> Try:</span>
-        {SAMPLE_QUESTIONS.map((question) => (
+        {[factListStarter(userRole), ...SAMPLE_QUESTIONS].filter((question): question is string => !!question).map((question) => (
           <button key={question} type="button" onClick={() => void handleSend(question)} disabled={isSending} className="shrink-0 whitespace-nowrap rounded-xl border border-slate-200/80 bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-600 hover:bg-emerald-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600">
             {question}
           </button>

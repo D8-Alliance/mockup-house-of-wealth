@@ -1587,6 +1587,9 @@ export interface BackendAiCitation {
   createdAt: string;
 }
 
+export interface AiFactItem { id: string; kind: 'POOL' | 'PROJECT' | 'ASSET'; title: string; subtitle?: string; status: string; fields: { label: string; value: string }[] }
+export interface AiFactList { kind: 'OPEN_POOLS' | 'MY_PROJECTS' | 'MY_ASSETS'; items: AiFactItem[]; asOf: string }
+
 export interface BackendAiMessage {
   id: string;
   conversationId: string;
@@ -1599,6 +1602,9 @@ export interface BackendAiMessage {
     limitations?: string[];
     unsupportedSentences?: string[];
     sourceCount?: number;
+    /** FACT_LIST: answered from the database (open pools, my projects, my assets), not by the model; no credits. */
+    kind?: 'FACT_LIST';
+    facts?: AiFactList;
   } | null;
   citations?: BackendAiCitation[];
   createdAt: string;

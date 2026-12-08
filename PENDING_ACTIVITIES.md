@@ -31,6 +31,7 @@ Senarai ini hanya mengandungi kerja yang **belum siap**. Kerja yang sudah siap d
 | 23 | Projek bermasalah | Pulangan modal kepada pelabur | Kewangan dan penasihat Shariah |
 | 24 | Pangkalan pengetahuan dan Tanya | Tanda standard lama, model embedding di staging, Rebuild & embed, ujian jawapan | Shariah/Kewangan semak versi; tetapan staging |
 | 25 | Kutipan sewa | Uji di SIT, tugasan OTG, tempoh ikut pemilik | Ujian SIT; skop OTG; Shariah untuk caj lewat |
+| 26 | Senarai fakta dalam chat AI | Semakan Compliance, ringkasan AI (1 kredit), pengesanan soalan lebih pintar, demo statik, perbandingan pool | Compliance/peguam; keputusan pemilik projek |
 
 ---
 
@@ -267,3 +268,16 @@ Bila sistem luar perlu membaca data platform, bina kunci API (disimpan selamat, 
 1. **Uji di SIT:** pangkalan data tempatan tiada sewaan yang diluluskan. Beri tugas Akaun dan SOA, rekod bayaran, sahkan/tolak, muat turun penyata, hantar penyata dan semak PDF dalam e-mel penyewa, biarkan satu bil utiliti tidak dibayar lebih 7 hari dan semak kes kutipannya, dan muat turun pakej Legal bagi kes yang sudah ada surat peringatan.
 2. **Fasa 3, OTG + Tech:** tugasan lawatan lapangan di mini-app selepas peringatan 1 dan 2 (gambar, lokasi, nota). Perlu sahkan skop kerja OTG dengan Al Hidayah (lawatan, utiliti, pemeriksaan teknikal).
 3. **Keputusan Shariah:** caj lewat bayar (ta'widh/gharamah) dalam Ijarah. Tiada caj dikenakan sehingga diputuskan.
+
+## 26. Senarai fakta dalam chat AI
+
+- **Fasa 1 siap (8 Disember 2026):** soalan seperti "senaraikan projek yang available" dijawab terus daripada pangkalan data tanpa model AI dan tanpa kredit. Pelabur mendapat senarai pool OPEN di negaranya, Project Sponsor/Manager mendapat senarai projeknya, dan Asset Owner/Manager mendapat senarai asetnya. Paparan sebagai kad di web chat dan Tanya. Lihat DOKUMENTASI_SISTEM.md 5.10.
+- **Fail:** `server/src/ai/ai-fact-lists.ts`, `server/src/ai/ai.service.ts` (`factListAnswer`), `src/ai/components/FactListCards.tsx`, `src/mobile/screens/MobileAssistant.tsx`, `src/ai/components/AIAssistant.tsx`
+
+**Belum siap:**
+1. **Semakan Compliance atau peguam** sebelum dibuka kepada pelabur sebenar: senarai pool dalam chat boleh dianggap promosi pelaburan. Semak sama ada nota "tidak dijamin, bukan nasihat pelaburan" mencukupi di bawah garis panduan SC/BNM.
+2. **Fasa 2, ringkasan AI (1 kredit):** pilihan "Ringkaskan" yang meminta model menerangkan perbezaan akad dan risiko antara pool dalam senarai, menggunakan fakta yang sama sahaja (tanpa angka baharu, tanpa cadangan). Perlu keputusan sama ada pelabur dicaj kredit.
+3. **Fasa 2, pengesanan soalan lebih pintar:** sekarang ikut kata kunci. Soalan yang luar biasa susunannya mungkin pergi ke pangkalan pengetahuan. Boleh tambah penapis (akad, tempoh, pulangan minimum), contohnya "pool musharakah yang tutup bulan ini".
+4. **Fasa 3, perbandingan dan pautan terus:** bandingkan dua pool sebelah-menyebelah. Butang di kad membuka terus butiran pool, projek atau aset itu, bukan hanya tab. Web chat belum ada butang buka.
+5. **Demo statik (how.alhidayahgroup.com.my):** chat AI tidak berfungsi dalam demo statik kerana permintaan POST disekat. Jika perlu untuk demo, rakam jawapan contoh atau jawab senarai fakta di pelayar daripada data yang dirakam.
+6. **Peranan lain:** Organization Admin, Country Admin dan pegawai (contohnya senarai projek menunggu semakan) belum ada senarai fakta.

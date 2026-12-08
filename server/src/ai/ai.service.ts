@@ -17,6 +17,7 @@ import { AiProvider } from './ai.provider';
 import { AiDecisionDto, ChatDto, ContractAdvisorDto, ContractDraftDto, ContractRetrievalDto, DueDiligenceDto, RagDocumentDto, RagReviewDto, RagSearchDto, RagSupersedeDto, RagUploadMetadataDto, ShariahAnalyzeDto, ShariahValidationDto } from './ai.dto';
 import { scopeOf } from './ai.types';
 import { DECIDING_REVIEW_STAGE, FEASIBILITY_REVIEWER_ROLES, FeasibilityReviewStage } from './project-feasibility.dto';
+import { assetsAnswer, detectFactListIntent, detectLanguage, FactAnswer, FactLanguage, FactListKind, openPoolsAnswer, projectsAnswer } from './ai-fact-lists';
 import { GroundedAnswer, groundAnswer, labelSources, noSourcesAnswer } from './ai-citations';
 import { chunkPages, chunkText, cleanPages, expandQuery, extractPdfPages, MIN_KEYWORD_SCORE, queryVariants, RagChunkInput, scoreChunk } from './rag-text';
 import { RAG_EMBEDDING_DIMENSIONS, RagEmbeddingService } from './rag-embedding.service';
@@ -78,6 +79,10 @@ export class AiService {
       assertTenantScope(actor, project, 'Project');
       this.assertProjectSponsorScope(actor, project.projectSponsorId);
     }
+    // "List the open pools" / "senaraikan projek saya": answered from the database, no model and no credits.
+    const factKind = input.projectId ? null : detectFactListIntent(input.message, actor.role);
+    if (factKind) return this.factListAnswer(actor, input, existing?.id ?? null, conversationId, factKind);
+
     const sources = labelSources(await this.searchDocuments(actor, { query: input.message, projectId: input.projectId, limit: Number(process.env.AI_CHAT_MAX_SOURCES) || 4 }).catch(() => [] as RagSearchResult[]));
     const history = existing
       ? (await this.prisma.aiMessage.findMany({ where: { conversationId }, orderBy: { createdAt: 'desc' }, take: 6, select: { role: true, content: true } }))
@@ -154,6 +159,63 @@ export class AiService {
     if (charge) await this.membership.recordCreditAudit(actor, 'SIMPLE_QUERY', charge, conversationId);
     await this.audit.recordActor(actor, { action: 'ai.chat.answer', resourceType: 'AiMessage', resourceId: message.id, organisationId: actor.organisationId, countryNodeId: actor.countryNodeId, metadata: { conversationId, runId, groundingStatus: grounded.groundingStatus, citationCount: grounded.citations.length, citedDocuments: [...new Set(grounded.citations.map((citation) => citation.source.documentId))] } });
     return { conversationId, runId, message };
+  }
+
+  /** Answers a fact-list question from the database and saves it in the conversation; nothing is charged. */
+  private async factListAnswer(actor: AuthenticatedUser, input: ChatDto, existingId: string | null, conversationId: string, kind: FactListKind) {
+    const result = await this.loadFactList(actor, kind, detectLanguage(input.message));
+    const askedAt = new Date();
+    const message = await this.prisma.$transaction(async (tx) => {
+      if (existingId) await tx.aiConversation.update({ where: { id: conversationId }, data: { updatedAt: askedAt } });
+      else await tx.aiConversation.create({ data: { id: conversationId, ...scopeOf(actor), title: input.message.slice(0, 80) } });
+      await tx.aiMessage.create({ data: { conversationId, role: 'user', content: input.message, createdAt: askedAt } });
+      return tx.aiMessage.create({
+        data: { conversationId, createdAt: new Date(askedAt.getTime() + 1), role: 'assistant', content: result.answer, metadata: { question: input.message, runId: null, kind: 'FACT_LIST', facts: result.facts } as unknown as Prisma.InputJsonValue },
+        include: { citations: { orderBy: { marker: 'asc' } } },
+      });
+    });
+    await this.audit.recordActor(actor, { action: 'ai.chat.fact_list', resourceType: 'AiMessage', resourceId: message.id, organisationId: actor.organisationId, countryNodeId: actor.countryNodeId, metadata: { conversationId, kind, itemIds: result.facts.items.map((item) => item.id) } });
+    return { conversationId, runId: null, message };
+  }
+
+  private async loadFactList(actor: AuthenticatedUser, kind: FactListKind, language: FactLanguage): Promise<FactAnswer> {
+    if (kind === 'OPEN_POOLS') {
+      // The pools an investor can invest in: OPEN, in their country, project neither archived nor suspended.
+      const pools = await this.prisma.wealthPool.findMany({
+        where: { status: 'OPEN', countryNodeId: actor.countryNodeId, project: { archivedAt: null, suspendedAt: null } },
+        take: 50,
+        select: { poolId: true, poolName: true, investmentStructure: true, currency: true, indicativeExpectedReturn: true, closesAt: true, project: { select: { projectName: true, fundingRequired: true } } },
+      });
+      const raised = await this.raisedByPool(pools.map((pool) => pool.poolId));
+      return openPoolsAnswer(pools.map((pool) => ({ poolId: pool.poolId, poolName: pool.poolName, projectName: pool.project.projectName, investmentStructure: pool.investmentStructure, currency: pool.currency, indicativeExpectedReturn: Number(pool.indicativeExpectedReturn), targetAmount: Number(pool.project.fundingRequired), raisedAmount: raised.get(pool.poolId) ?? 0, closesAt: pool.closesAt })), language);
+    }
+    if (kind === 'MY_PROJECTS') {
+      // A sponsor sees the projects they sponsor; a project manager those of their organisation.
+      const owner = actor.role === 'Project Sponsor' ? { projectSponsorId: actor.userId } : { organisationId: actor.organisationId };
+      const projects = await this.prisma.project.findMany({
+        where: { ...owner, countryNodeId: actor.countryNodeId, archivedAt: null },
+        orderBy: { updatedAt: 'desc' },
+        take: 30,
+        select: { projectId: true, projectCode: true, projectName: true, status: true, fundingRequired: true, suspendedAt: true, countryNode: { select: { currency: true } }, pools: { select: { poolId: true, poolName: true, status: true }, orderBy: { createdAt: 'asc' } } },
+      });
+      const raised = await this.raisedByPool(projects.flatMap((project) => project.pools.map((pool) => pool.poolId)));
+      return projectsAnswer(projects.map((project) => ({ projectId: project.projectId, projectCode: project.projectCode, projectName: project.projectName, status: project.status, fundingRequired: Number(project.fundingRequired), currency: project.countryNode?.currency ?? 'MYR', suspended: !!project.suspendedAt, pools: project.pools.map((pool) => ({ ...pool, raisedAmount: raised.get(pool.poolId) ?? 0 })) })), language);
+    }
+    // An asset owner sees the assets they own; an asset manager those of their organisation.
+    const owner = actor.role === 'Asset Owner' ? { ownerUserId: actor.userId } : { organisationId: actor.organisationId };
+    const assets = await this.prisma.asset.findMany({
+      where: { ...owner, countryNodeId: actor.countryNodeId, status: { not: 'WITHDRAWN' } },
+      orderBy: { updatedAt: 'desc' },
+      take: 30,
+      select: { id: true, name: true, assetType: true, status: true, estimatedValue: true, currency: true, intendedUse: true, offeredToPdp: true },
+    });
+    return assetsAnswer(assets.map((asset) => ({ ...asset, estimatedValue: Number(asset.estimatedValue) })), language);
+  }
+
+  private async raisedByPool(poolIds: string[]): Promise<Map<string, number>> {
+    if (!poolIds.length) return new Map();
+    const rows = await this.prisma.investmentContribution.groupBy({ by: ['poolId'], where: { poolId: { in: poolIds }, status: 'POSTED' }, _sum: { amount: true } });
+    return new Map(rows.flatMap((row) => (row.poolId ? [[row.poolId, Number(row._sum.amount ?? 0)] as [string, number]] : [])));
   }
 
   listConversations(actor: AuthenticatedUser) {

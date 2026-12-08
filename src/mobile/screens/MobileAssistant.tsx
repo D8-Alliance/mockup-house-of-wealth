@@ -2,6 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, BookOpen, Send, Sparkles } from 'lucide-react';
 import { apiClient, BackendAiMessage } from '../../services/apiClient';
 import { useT } from '../i18n';
+import { useRBAC } from '../../rbac/RBACContext';
+import { FactListCards, factListStarter } from '../../ai/components/FactListCards';
+import type { MobileTab } from '../MobileShell';
 
 const errorText = (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message : fallback);
 
@@ -21,8 +24,19 @@ const pages = (start: number | null, end: number | null) => (!start ? '' : end &
  * with its sources. When nothing in the knowledge base fits, it says so instead of guessing. It is not investment
  * advice or a Shariah ruling. Uses the same /ai/chat as the web portal, so AI credits and the citation audit apply.
  */
-export const MobileAssistant: React.FC<{ onBack: () => void }> = ({ onBack }) => {
+/** The tab that lists the records of a fact-list answer. */
+const FACT_TAB: Record<string, { tab: MobileTab; label: string }> = {
+  OPEN_POOLS: { tab: 'pools', label: 'Open Pools' },
+  MY_PROJECTS: { tab: 'projects', label: 'Open Projects' },
+  MY_ASSETS: { tab: 'assets', label: 'Open Assets' },
+};
+
+export const MobileAssistant: React.FC<{ onBack: () => void; onOpenTab?: (tab: MobileTab) => void }> = ({ onBack, onOpenTab }) => {
   const { t, serverText } = useT();
+  const { currentRole } = useRBAC();
+  // The asker's own list first: open pools for an investor, their projects or assets for a sponsor or owner.
+  const factStarter = factListStarter(currentRole);
+  const starters = factStarter ? [factStarter, ...STARTERS] : STARTERS;
   const [messages, setMessages] = useState<BackendAiMessage[]>([]);
   const [conversationId, setConversationId] = useState<string | undefined>();
   const [question, setQuestion] = useState('');
@@ -64,7 +78,7 @@ export const MobileAssistant: React.FC<{ onBack: () => void }> = ({ onBack }) =>
         <div className="space-y-2">
           <p className="text-xs font-bold text-slate-500">{t('Try asking')}</p>
           <div className="flex flex-wrap gap-2">
-            {STARTERS.map(starter => <button key={starter} type="button" disabled={busy} onClick={() => ask(t(starter))} className="rounded-full border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold disabled:opacity-50">{t(starter)}</button>)}
+            {starters.map(starter => <button key={starter} type="button" disabled={busy} onClick={() => ask(t(starter))} className="rounded-full border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold disabled:opacity-50">{t(starter)}</button>)}
           </div>
         </div>
       )}
@@ -72,7 +86,7 @@ export const MobileAssistant: React.FC<{ onBack: () => void }> = ({ onBack }) =>
       <div className="space-y-3">
         {messages.map(item => item.role === 'user'
           ? <p key={item.id} className="ml-10 rounded-2xl rounded-br-sm bg-emerald-600 px-3 py-2 text-sm text-white whitespace-pre-wrap">{item.content}</p>
-          : <Answer key={item.id} message={item} />)}
+          : <Answer key={item.id} message={item} onOpenTab={onOpenTab} />)}
         {busy && <p className="mr-10 rounded-2xl rounded-bl-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs text-slate-500">{t('Looking through the references... this can take up to a minute.')}</p>}
         <div ref={end} />
       </div>
@@ -88,9 +102,19 @@ export const MobileAssistant: React.FC<{ onBack: () => void }> = ({ onBack }) =>
 };
 
 /** One answer: the text, how well the sources support it, and the sources themselves. */
-const Answer: React.FC<{ message: BackendAiMessage }> = ({ message }) => {
+const Answer: React.FC<{ message: BackendAiMessage; onOpenTab?: (tab: MobileTab) => void }> = ({ message, onOpenTab }) => {
   const { t, serverText } = useT();
   const [open, setOpen] = useState(false);
+  const facts = message.metadata?.kind === 'FACT_LIST' ? message.metadata.facts : undefined;
+  if (facts) {
+    const target = FACT_TAB[facts.kind];
+    return (
+      <div className="mr-6 rounded-2xl rounded-bl-sm bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 px-3 py-2.5 space-y-2">
+        <FactListCards content={message.content} facts={facts} openLabel={target ? t(target.label) : undefined} onOpen={target && onOpenTab ? () => onOpenTab(target.tab) : undefined} />
+        <p className="text-[10px] text-slate-400">{t('Not investment advice or a Shariah ruling. Ask a qualified adviser before deciding.')}</p>
+      </div>
+    );
+  }
   const confidence = message.metadata?.confidence;
   const citations = message.citations ?? [];
   return (
