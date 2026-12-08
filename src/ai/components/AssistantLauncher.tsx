@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Sparkles } from 'lucide-react';
 import { useRBAC } from '../../rbac/RBACContext';
 import { OPEN_ASSISTANT_EVENT, useAssistantAvailable } from '../assistantLauncher';
 import { AIAssistant } from './AIAssistant';
+import { AiMark } from './AiMark';
 
 /**
  * The AI chat on every page of the website: a round button in the bottom-right corner that opens the
@@ -35,10 +35,17 @@ export const AssistantLauncher: React.FC<{ hidden?: boolean }> = ({ hidden }) =>
         onClick={() => setOpen(true)}
         aria-label="Ask AI"
         title="Ask AI"
-        className="fixed bottom-6 right-6 z-40 flex items-center gap-2 rounded-full bg-linear-to-r from-emerald-600 to-emerald-700 px-4 py-3 text-sm font-extrabold text-white shadow-xl ring-4 ring-emerald-500/20 hover:from-emerald-700 hover:to-emerald-800"
+        className="group fixed bottom-6 right-6 z-40 flex items-center gap-2.5 rounded-full bg-linear-to-br from-slate-900 via-emerald-950 to-emerald-900 py-1.5 pl-1.5 pr-1.5 text-sm font-extrabold text-white shadow-2xl shadow-emerald-900/40 ring-1 ring-amber-300/40 transition-transform hover:-translate-y-0.5 hover:ring-amber-300/80 sm:pr-5"
       >
-        <Sparkles className="h-5 w-5 text-amber-300" />
-        <span className="hidden sm:inline">Ask AI</span>
+        <span className="relative flex">
+          {/* A soft gold pulse so the button is noticed, without moving the page. */}
+          <span className="absolute inset-0 rounded-full bg-amber-300/40 animate-ping [animation-duration:2.5s] motion-reduce:hidden" />
+          <AiMark size={40} glow className="relative transition-transform group-hover:rotate-12" />
+        </span>
+        <span className="hidden sm:flex sm:flex-col sm:items-start sm:leading-tight">
+          <span>Ask AI</span>
+          <span className="text-[10px] font-semibold text-amber-200/90">Tanya apa sahaja</span>
+        </span>
       </button>
     );
   }

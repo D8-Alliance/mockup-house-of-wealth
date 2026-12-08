@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, BookOpen, Bot, CheckCircle2, Coins, History, HelpCircle, Plus, Send, Sparkles, X } from 'lucide-react';
+import { AlertCircle, BookOpen, CheckCircle2, Coins, History, HelpCircle, Plus, Send, Sparkles, X } from 'lucide-react';
 import { AIConfidenceBadge } from './AIConfidenceBadge';
 import { FactListCards, factListStarter } from './FactListCards';
+import { AiMark } from './AiMark';
 import { AiGroundingStatus, apiClient, BackendAiCitation, BackendAiConversationSummary, BackendAiMessage } from '../../services/apiClient';
 import { AI_NON_ADVICE_DISCLAIMER } from '../monetisation/aiCreditPricingConfig';
 import { useRBAC } from '../../rbac/RBACContext';
@@ -209,7 +210,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
       {/* Header */}
       <div className="flex shrink-0 items-center justify-between bg-linear-to-r from-slate-900 to-purple-950 p-4 text-white">
         <div className="flex items-center gap-2.5">
-          <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/20 p-2"><Bot className="h-5 w-5 text-emerald-400" /></div>
+          <AiMark size={38} glow />
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-sm font-black text-white">AI Assistant</h3>

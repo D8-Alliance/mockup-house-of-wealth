@@ -1,5 +1,6 @@
 import React from 'react';
-import { Database, MessageCircleQuestion, Sparkles } from 'lucide-react';
+import { Database, MessageCircleQuestion } from 'lucide-react';
+import { AiMark } from '../../ai/components/AiMark';
 import { useRBAC } from '../../rbac/RBACContext';
 import { assistantQuestions, openAssistant, useAssistantAvailable } from '../../ai/assistantLauncher';
 import { earningsStarter, factListStarter } from '../../ai/components/FactListCards';
@@ -21,7 +22,7 @@ export const AskAiCard: React.FC = () => {
     <section className="rounded-3xl border border-emerald-200 bg-linear-to-br from-emerald-50 to-white p-5 shadow-sm dark:border-emerald-900/60 dark:from-emerald-950/40 dark:to-slate-900">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="space-y-1.5">
-          <h3 className="flex items-center gap-2 text-sm font-black text-slate-900 dark:text-white"><Sparkles className="h-4 w-4 text-amber-500" /> Ask AI</h3>
+          <h3 className="flex items-center gap-2 text-sm font-black text-slate-900 dark:text-white"><AiMark size={26} /> Ask AI</h3>
           <p className="max-w-2xl text-xs text-slate-600 dark:text-slate-300">
             {own
               ? 'Ask about your own records, answered straight from the system with no credits used, or about Islamic finance, answered from approved references such as AAOIFI standards with their sources (1 credit per sourced answer).'

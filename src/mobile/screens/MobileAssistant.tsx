@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, Send, Sparkles } from 'lucide-react';
+import { ArrowLeft, BookOpen, Send } from 'lucide-react';
+import { AiMark } from '../../ai/components/AiMark';
 import { apiClient, BackendAiMessage } from '../../services/apiClient';
 import { useT } from '../i18n';
 import { useRBAC } from '../../rbac/RBACContext';
@@ -110,7 +111,7 @@ export const MobileAssistant: React.FC<{ onBack: () => void; onOpenTab?: (tab: M
     <div className="space-y-4">
       <button type="button" onClick={onBack} className="flex items-center gap-1 text-sm font-bold text-emerald-700 dark:text-emerald-400"><ArrowLeft className="w-4 h-4" />{t('Back')}</button>
       <div>
-        <h1 className="text-lg font-black flex items-center gap-1.5"><Sparkles className="w-5 h-5 text-amber-500" />{t('Ask')}</h1>
+        <h1 className="text-lg font-black flex items-center gap-2"><AiMark size={30} glow />{t('Ask')}</h1>
         <p className="text-xs text-slate-500">{t('Answers come only from approved references such as AAOIFI standards, with their sources. Not investment advice or a Shariah ruling.')}</p>
       </div>
 

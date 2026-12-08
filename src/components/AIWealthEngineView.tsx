@@ -47,6 +47,7 @@ import { AIUsageDashboard } from '../ai/monetisation/AIUsageDashboard';
 import { AdminAIAnalyticsPanel } from '../ai/monetisation/AdminAIAnalyticsPanel';
 import { AIRagKnowledgeBase } from '../ai/components/AIRagKnowledgeBase';
 import { AIPreparedAnswers } from '../ai/components/AIPreparedAnswers';
+import { AiMark } from '../ai/components/AiMark';
 import { AICitationAudit } from '../ai/components/AICitationAudit';
 import { ShariahReviewInbox } from '../ai/components/ShariahReviewInbox';
 import { BuyAICreditsModal } from '../ai/monetisation/BuyAICreditsModal';
@@ -263,7 +264,7 @@ export const AIWealthEngineView: React.FC<AIWealthEngineViewProps> = ({ onNaviga
               onClick={() => setChatOpen(!chatOpen)}
               className="px-4 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold flex items-center gap-2 shadow-lg cursor-pointer"
             >
-              <Bot className="w-4 h-4" />
+              <AiMark size={24} />
               {chatOpen ? 'Close AI Chat' : 'Ask AI Assistant'}
             </button>
           </div>

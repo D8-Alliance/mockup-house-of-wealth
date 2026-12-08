@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronRight, ShieldCheck, ShieldAlert, Monitor, Sparkles } from 'lucide-react';
+import { ChevronRight, ShieldCheck, ShieldAlert, Monitor } from 'lucide-react';
+import { AiMark } from '../../ai/components/AiMark';
 import { assistantQuestions, useAssistantAvailable } from '../../ai/assistantLauncher';
 import { factListStarter } from '../../ai/components/FactListCards';
 import { useRBAC } from '../../rbac/RBACContext';
@@ -48,7 +49,7 @@ export const MobileHome: React.FC<{ onOpen: (tab: MobileTab) => void; onOpenKyc:
         <section className="rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 p-4 space-y-2.5">
           <button type="button" onClick={() => onAsk()} className="w-full flex items-center justify-between text-left">
             <span>
-              <span className="flex items-center gap-1.5 text-sm font-black"><Sparkles className="w-4 h-4 text-amber-500" />{t('Ask AI')}</span>
+              <span className="flex items-center gap-1.5 text-sm font-black"><AiMark size={26} />{t('Ask AI')}</span>
               <span className="block text-xs text-slate-500">{ownQuestion ? t('Your own records straight from the system (free), or Islamic finance from approved references.') : t('Islamic finance, answered from approved references with their sources.')}</span>
             </span>
             <ChevronRight className="w-5 h-5 text-slate-400 shrink-0" />
