@@ -1,3 +1,4 @@
+import { withModelSlot } from './model-gate';
 import { Injectable } from '@nestjs/common';
 import { AiChatRequest, AiChatResponse, AiProviderRequest, AiProviderResponse } from './ai.types';
 
@@ -192,7 +193,16 @@ export class OpenAiProvider implements AiProvider {
   readonly providerName = 'openai';
   readonly modelName = process.env.OPENAI_MODEL || 'gpt-4o-mini';
 
-  async generate(request: AiProviderRequest): Promise<AiProviderResponse> {
+  // Each request holds a model slot while it runs (model-gate.ts), so the chat can tell when the model is busy.
+  generate(request: AiProviderRequest): Promise<AiProviderResponse> {
+    return withModelSlot(() => this.generateNow(request));
+  }
+
+  chat(request: AiChatRequest): Promise<AiChatResponse> {
+    return withModelSlot(() => this.chatNow(request));
+  }
+
+  private async generateNow(request: AiProviderRequest): Promise<AiProviderResponse> {
     const apiKey = process.env.OPENAI_API_KEY;
     if (!apiKey) throw new Error('OPENAI_API_KEY is not configured');
 
@@ -220,7 +230,7 @@ export class OpenAiProvider implements AiProvider {
     return normaliseProviderResponse(parsed, request);
   }
 
-  async chat(request: AiChatRequest): Promise<AiChatResponse> {
+  private async chatNow(request: AiChatRequest): Promise<AiChatResponse> {
     const apiKey = process.env.OPENAI_API_KEY;
     if (!apiKey) throw new Error('OPENAI_API_KEY is not configured');
     const response = await fetch(process.env.OPENAI_API_URL || 'https://api.openai.com/v1/chat/completions', {

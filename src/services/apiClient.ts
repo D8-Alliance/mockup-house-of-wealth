@@ -6,6 +6,8 @@ import { AdminAIAnalyticsSummary } from '../ai/monetisation/aiMonetisationTypes'
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || `http://${window.location.hostname}:3001`;
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  // Keycloak tokens last 5 minutes; a phone app back from the background may hold an expired one.
+  await authService.ensureFreshSession().catch(() => false);
   const token = authService.getAuthState().session?.token;
   const isFormData = options.body instanceof FormData;
   let response: Response;

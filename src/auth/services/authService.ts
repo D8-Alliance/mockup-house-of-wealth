@@ -15,6 +15,8 @@ export interface IAuthProvider {
   setMode(mode: AuthMode): void;
   enterAsGuest(): void;
   initialize?(): Promise<void>;
+  /** Renews an expired or expiring access token before a request; providers without tokens to renew omit it. */
+  ensureFreshSession?(): Promise<boolean>;
 }
 
 class AuthService {
@@ -61,6 +63,10 @@ class AuthService {
       this.provider = mockAuthProvider;
     }
     this.provider.setMode(mode);
+  }
+
+  public async ensureFreshSession(): Promise<boolean> {
+    return this.provider.ensureFreshSession ? this.provider.ensureFreshSession() : true;
   }
 
   public async initialize(): Promise<void> {

@@ -1185,6 +1185,8 @@ export const MS: Record<string, string> = {
   "Support: medium": "Sokongan sumber: sederhana",
   "Support: low": "Sokongan sumber: rendah",
   "Hide sources": "Sembunyikan sumber",
+  "Your sign-in has ended. Please sign in again.": "Sesi log masuk anda telah tamat. Sila log masuk semula.",
+  "The AI is answering another question. Please try again in a minute.": "AI sedang menjawab soalan lain. Sila cuba lagi sebentar.",
   "Prepared answer, approved by the knowledge base team. No credits used.": "Jawapan siap, diluluskan oleh pasukan pangkalan pengetahuan. Tiada kredit digunakan.",
   "Prepared for: “{question}”": "Disediakan untuk: “{question}”",
   "Not your question? Ask the AI model (uses credits)": "Bukan soalan anda? Tanya model AI (guna kredit)",

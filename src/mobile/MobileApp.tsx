@@ -68,7 +68,7 @@ function MobileGate() {
 
 function MobileSignIn({ error }: { error: string | null }) {
   const { authMode, loginUser } = useRBAC();
-  const { t } = useT();
+  const { t, serverText } = useT();
   const [starting, setStarting] = useState(false);
   const [demoError, setDemoError] = useState('');
   const signIn = () => {
@@ -96,7 +96,7 @@ function MobileSignIn({ error }: { error: string | null }) {
         <p className="text-sm text-amber-200 font-semibold">{t('Islamic Circular Economy Platform')}</p>
       </div>
       <p className="text-sm text-emerald-50/80 max-w-xs">{t('Invest in Shariah-compliant wealth pools and follow your investments from your phone.')}</p>
-      {shownError && <p role="alert" className="max-w-xs rounded-xl bg-rose-500/15 border border-rose-400/40 p-3 text-xs font-semibold text-rose-100">{shownError}</p>}
+      {shownError && <p role="alert" className="max-w-xs rounded-xl bg-rose-500/15 border border-rose-400/40 p-3 text-xs font-semibold text-rose-100">{serverText(shownError)}</p>}
       <button
         type="button"
         onClick={signIn}

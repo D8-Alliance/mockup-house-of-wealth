@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, ServiceUnavailableException, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Inject, Injectable, Logger, NotFoundException, ServiceUnavailableException, Optional } from '@nestjs/common';
 import { extractFinancialFacts, missingFeasibilityEvidence } from './financial-facts';
 import { AiProviderResponse } from './ai.types';
 import { feasibilityFallback, feasibilityModelContext } from './feasibility-model';
@@ -15,6 +15,7 @@ import { readPdfPageItems } from '../documents/pdf-reader';
 import * as XLSX from 'xlsx';
 import { AiProvider } from './ai.provider';
 import { PreparedAnswersService } from './prepared-answers.service';
+import { MODEL_BUSY_MESSAGE, modelBusy } from './model-gate';
 import { AiDecisionDto, ChatDto, PrepareAnswerDto, ContractAdvisorDto, ContractDraftDto, ContractRetrievalDto, DueDiligenceDto, RagDocumentDto, RagReviewDto, RagSearchDto, RagSupersedeDto, RagUploadMetadataDto, ShariahAnalyzeDto, ShariahValidationDto } from './ai.dto';
 import { scopeOf } from './ai.types';
 import { DECIDING_REVIEW_STAGE, FEASIBILITY_REVIEWER_ROLES, FeasibilityReviewStage } from './project-feasibility.dto';
@@ -44,6 +45,19 @@ export function otherStageDecidedBy(history: unknown[], userId: string, stage: s
     if (reviewerId === userId && typeof decided === 'string' && decided !== stage && decided !== 'DRAFT') return decided;
   }
   return null;
+}
+
+/** Earlier messages sent to the model with a chat question; AI_CHAT_HISTORY_MESSAGES overrides the default of 4 (two turns). */
+export function chatHistoryMessages(): number {
+  const value = Number(process.env.AI_CHAT_HISTORY_MESSAGES);
+  return Number.isInteger(value) && value >= 0 ? value : 4;
+}
+
+/** A history message cut to about this many characters, at a word boundary. */
+export function shortenForHistory(text: string, limit: number): string {
+  if (text.length <= limit) return text;
+  const cut = text.slice(0, limit);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), limit * 0.8)).trimEnd()}…`;
 }
 
 @Injectable()
@@ -101,10 +115,12 @@ export class AiService {
     }
 
     const sources = labelSources(await this.searchDocuments(actor, { query: input.message, projectId: input.projectId, limit: Number(process.env.AI_CHAT_MAX_SOURCES) || 4, ...(queryVector ? { embedding: queryVector } : {}) }).catch(() => [] as RagSearchResult[]));
+    // Only the last turns, shortened: on a CPU model every token of history costs reading time (about 10 tokens a
+    // second), and a long conversation made questions run past the timeout.
     const history = existing
-      ? (await this.prisma.aiMessage.findMany({ where: { conversationId }, orderBy: { createdAt: 'desc' }, take: 6, select: { role: true, content: true } }))
+      ? (await this.prisma.aiMessage.findMany({ where: { conversationId }, orderBy: { createdAt: 'desc' }, take: chatHistoryMessages(), select: { role: true, content: true } }))
         .reverse()
-        .map((message) => ({ role: message.role === 'assistant' ? 'assistant' as const : 'user' as const, content: message.content.slice(0, 2000) }))
+        .map((message) => ({ role: message.role === 'assistant' ? 'assistant' as const : 'user' as const, content: shortenForHistory(message.content, message.role === 'assistant' ? 600 : 400) }))
       : [];
 
     let grounded: GroundedAnswer;
@@ -112,6 +128,8 @@ export class AiService {
     if (!sources.length) {
       grounded = noSourcesAnswer();
     } else {
+      // The model answers one question at a time: say so now rather than wait minutes in its queue and time out.
+      if (modelBusy()) throw new HttpException(MODEL_BUSY_MESSAGE, HttpStatus.TOO_MANY_REQUESTS);
       // Reject unentitled or empty wallets up front; the charge itself happens only after a successful answer.
       await this.membership.assertCanConsume(actor, 'SIMPLE_QUERY');
       // A new conversation does not exist yet; the run is linked when the answer is saved.
@@ -189,6 +207,7 @@ export class AiService {
     const question = input.question.trim();
     const sources = labelSources(await this.searchDocuments(actor, { query: question, limit: Number(process.env.AI_CHAT_MAX_SOURCES) || 4 }));
     if (!sources.length) throw new BadRequestException('No approved knowledge-base document matches this question. Add and approve the document that answers it, then prepare the answer again.');
+    if (modelBusy()) throw new HttpException(MODEL_BUSY_MESSAGE, HttpStatus.TOO_MANY_REQUESTS);
     const run = await this.prisma.aiRun.create({ data: { requestId: randomUUID(), featureKey: 'prepared_answer', action: 'GROUNDED_ANSWER', userId: actor.userId, organisationId: actor.organisationId, countryNodeId: actor.countryNodeId, input: { question, sources: sources.map(({ label, result }) => ({ label, chunkId: result.id, documentId: result.documentId, title: result.title, scope: result.scope, retrieval: result.retrieval ?? null, score: result.score ?? null })) }, status: 'RUNNING', provider: this.provider.providerName, model: this.provider.modelName } });
     let grounded: GroundedAnswer;
     try {

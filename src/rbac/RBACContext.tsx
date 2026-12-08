@@ -5,6 +5,7 @@ import { ROLE_DEFINITIONS } from './roleDefinitions';
 import { hasPermission, getAccessibleTabs, isTabAccessible } from './rbacEngine';
 import { UserProfile, NavTab } from '../types';
 import { authService } from '../auth/services/authService';
+import { SESSION_ENDED_EVENT } from '../auth/services/oidcAuthProvider';
 import { AuthMode, AuthState } from '../auth/types/authTypes';
 import { apiClient, BackendAccess, BackendUser } from '../services/apiClient';
 import { shariahContentService } from '../shariah/shariahContentService';
@@ -125,6 +126,19 @@ export const RBACProvider: React.FC<RBACProviderProps> = ({
       setBackendAccess(null);
       setBackendUser(null);
     });
+  }, []);
+
+  // The Keycloak session ended while the app was open (or paused in the background): show sign-in, not errors.
+  useEffect(() => {
+    const listener = () => {
+      setSignInError('Your sign-in has ended. Please sign in again.');
+      setAuthState(authService.getAuthState());
+      setCurrentRoleState('Guest');
+      setBackendAccess(null);
+      setBackendUser(null);
+    };
+    window.addEventListener(SESSION_ENDED_EVENT, listener);
+    return () => window.removeEventListener(SESSION_ENDED_EVENT, listener);
   }, []);
 
   const roleDef = ROLE_DEFINITIONS[currentRole] || ROLE_DEFINITIONS['Guest'];
