@@ -21,6 +21,8 @@ import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { MainTabViews } from './components/MainTabViews';
 import { AssistantLauncher } from './ai/components/AssistantLauncher';
+import { OPEN_PAGE_EVENT, PageId, WEB_PAGE_TAB } from './ai/pageCommands';
+import { requestProjectRegistration } from './components/sponsor/sponsorNavigation';
 
 import { CodeReviewModal } from './components/CodeReviewModal';
 import { ContractWizardModal } from './components/ContractWizardModal';
@@ -72,6 +74,21 @@ function MainAppContent({ user, setUser }: { user: UserProfile; setUser: React.D
   // Set when a page asks for the asset form; the type comes from a project need the owner wants to answer.
   const [assetRegisterOpen, setAssetRegisterOpen] = useState<{ type?: AssetTypeCode } | null>(null);
   const [pdpRegisterOpen, setPdpRegisterOpen] = useState(false);
+
+  // The AI chat opens pages ("buka page register asset"); it has already checked the role may open them.
+  useEffect(() => {
+    const listener = (event: Event) => {
+      const page = (event as CustomEvent<{ page: PageId }>).detail?.page;
+      const tab = page ? WEB_PAGE_TAB[page] : null;
+      if (!page || !tab || !canAccessTab(tab)) return;
+      if (page === 'register-asset') setAssetRegisterOpen({});
+      if (page === 'register-project') requestProjectRegistration();
+      setTab(tab);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    window.addEventListener(OPEN_PAGE_EVENT, listener);
+    return () => window.removeEventListener(OPEN_PAGE_EVENT, listener);
+  }, [canAccessTab]);
   const [selectedContractPerf, setSelectedContractPerf] = useState<ContractItem | null>(null);
 
   const currentLangObj = LANGUAGES.find(l => l.code === lang) || LANGUAGES[0];

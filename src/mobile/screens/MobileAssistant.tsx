@@ -6,6 +6,7 @@ import { useRBAC } from '../../rbac/RBACContext';
 import { FactListCards, factListStarter } from '../../ai/components/FactListCards';
 import type { MobileTab } from '../MobileShell';
 import { ASSET_OWNER_ROLES, SPONSOR_ROLES } from '../mobileRoles';
+import { commandLanguage, detectPageCommand, PageId, pageReply } from '../../ai/pageCommands';
 
 const errorText = (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message : fallback);
 
@@ -36,7 +37,7 @@ function factTab(kind: string, role: string): { tab: MobileTab; label: string } 
   return { tab: 'portfolio', label: 'Open Portfolio' };
 }
 
-export const MobileAssistant: React.FC<{ onBack: () => void; onOpenTab?: (tab: MobileTab) => void; initialQuestion?: string }> = ({ onBack, onOpenTab, initialQuestion }) => {
+export const MobileAssistant: React.FC<{ onBack: () => void; onOpenTab?: (tab: MobileTab) => void; onOpenPage?: (page: PageId) => boolean; initialQuestion?: string }> = ({ onBack, onOpenTab, onOpenPage, initialQuestion }) => {
   const { t, serverText } = useT();
   const { currentRole } = useRBAC();
   // The asker's own list first: open pools for an investor, their projects or assets for a sponsor or owner.
@@ -53,6 +54,18 @@ export const MobileAssistant: React.FC<{ onBack: () => void; onOpenTab?: (tab: M
   const ask = async (text: string) => {
     const message = text.trim();
     if (!message || busy) return;
+    // "Buka page register asset": open the screen here, without the server, the model or credits.
+    const page = detectPageCommand(message);
+    if (page && onOpenPage) {
+      setQuestion('');
+      if (onOpenPage(page)) return;
+      const now = Date.now();
+      setMessages(current => [...current,
+        { id: `local-${now}`, conversationId: conversationId ?? '', role: 'user', content: message, createdAt: new Date(now).toISOString() },
+        { id: `local-${now}-reply`, conversationId: conversationId ?? '', role: 'assistant', content: pageReply(page, false, commandLanguage(message), 'app'), createdAt: new Date(now + 1).toISOString() },
+      ]);
+      return;
+    }
     setBusy(true);
     setError('');
     setQuestion('');

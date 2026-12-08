@@ -18,6 +18,8 @@ import { MobileAssets } from './screens/MobileAssets';
 import { MobileProjectsAdmin } from './screens/MobileProjectsAdmin';
 import { MobileSponsor } from './screens/MobileSponsor';
 import { MobileAssistant } from './screens/MobileAssistant';
+import { requestAssetForm } from './screens/MobileAssets';
+import type { PageId } from '../ai/pageCommands';
 import { MobileSettlement } from './screens/MobileSettlement';
 import { MobileKycReview } from './screens/MobileKycReview';
 import { MobileAgreementReview } from './screens/MobileAgreementReview';
@@ -81,6 +83,21 @@ export const MobileShell: React.FC = () => {
   const reviewer = [...KYC_REVIEW_ROLES, ...AGREEMENT_REVIEW_ROLES].includes(currentRole) && !USER_ADMIN_ROLES.includes(currentRole);
   const tabs = TABS.filter(item => (!item.reviewersOnly || reviewer) && (!item.investorsOnly || canInvest(currentRole)) && (!item.adminsOnly || USER_ADMIN_ROLES.includes(currentRole)) && (!item.estateOnly || ESTATE_ROLES.includes(currentRole)) && (!item.leasingOnly || LEASING_ROLES.includes(currentRole)) && (!item.settlementOnly || SETTLEMENT_ROLES.includes(currentRole)) && (!item.assetOwnersOnly || ASSET_OWNER_ROLES.includes(currentRole)) && (!item.sponsorsOnly || SPONSOR_ROLES.includes(currentRole)) && (!item.poolViewersOnly || POOL_VIEW_ROLES.includes(currentRole)));
 
+  // The Tanya chat opens screens ("buka page register asset"); false when this role has no such screen in the app.
+  const openPage = (page: PageId): boolean => {
+    const has = (id: MobileTab) => tabs.some(item => item.id === id);
+    const investor = canInvest(currentRole);
+    const tabFor: Partial<Record<PageId, MobileTab>> = { 'register-asset': 'assets', assets: 'assets', 'register-project': 'projects', projects: 'projects', leasing: 'leasing', pools: 'pools', portfolio: 'portfolio', beneficiaries: 'beneficiaries', profile: 'account', kyc: 'account', dashboard: 'home' };
+    const overlayFor: Partial<Record<PageId, Overlay>> = { notifications: 'notifications', ...(investor ? { statements: 'statements', zakat: 'zakat', kyc: 'kyc' } as const : {}) };
+    const next = overlayFor[page];
+    if (next) { setOverlay(next); return true; }
+    const target = tabFor[page];
+    if (!target || !has(target)) return false;
+    if (page === 'register-asset') requestAssetForm();
+    openTab(target);
+    return true;
+  };
+
   return (
     <div className="min-h-dvh flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white">
       <header className="sticky top-0 z-20 flex items-center gap-2.5 px-4 py-3 bg-emerald-950 text-white shadow">
@@ -108,7 +125,7 @@ export const MobileShell: React.FC = () => {
         {overlay === 'statements' && <MobileStatements onBack={() => openTab('portfolio')} />}
         {overlay === 'zakat' && <MobileZakat onBack={() => openTab('portfolio')} />}
         {overlay === 'projects' && <MobileProjectsAdmin onBack={() => openTab('home')} />}
-        {overlay === 'assistant' && <MobileAssistant key={assistantQuestion ?? ''} initialQuestion={assistantQuestion} onBack={() => setOverlay(null)} onOpenTab={openTab} />}
+        {overlay === 'assistant' && <MobileAssistant key={assistantQuestion ?? ''} initialQuestion={assistantQuestion} onBack={() => setOverlay(null)} onOpenTab={openTab} onOpenPage={openPage} />}
         {overlay === 'reviews' && <MobileKycReview onBack={() => openTab('home')} />}
         {!overlayOpen && tab === 'home' && <MobileHome onOpen={openTab} onOpenKyc={openKyc} onOpenProjects={() => setOverlay('projects')} onOpenKycReviews={() => setOverlay('reviews')} onOpenNotifications={() => setOverlay('notifications')} onAsk={openAssistant} />}
         {!overlayOpen && tab === 'beneficiaries' && <MobileBeneficiaries />}

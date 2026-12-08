@@ -102,12 +102,17 @@ export function expiries(asset: RegisteredAsset) {
  * and site photo with the camera, submit it for verification, keep its expiry dates in view, and answer
  * delivery partners' offers. A verified asset can then be leased out under Leasing.
  */
+/** Lets another screen (the Tanya chat) open Assets with the register form already open; read once. */
+let assetFormRequested = false;
+export function requestAssetForm(): void { assetFormRequested = true; }
+function takeAssetFormRequest(): boolean { const requested = assetFormRequested; assetFormRequested = false; return requested; }
+
 export const MobileAssets: React.FC = () => {
   const { t, serverText } = useT();
   const [assets, setAssets] = useState<RegisteredAsset[] | null>(null);
   const [engagements, setEngagements] = useState<AssetEngagement[]>([]);
   const [error, setError] = useState('');
-  const [view, setView] = useState<{ kind: 'list' } | { kind: 'form'; asset?: RegisteredAsset } | { kind: 'detail'; id: string }>({ kind: 'list' });
+  const [view, setView] = useState<{ kind: 'list' } | { kind: 'form'; asset?: RegisteredAsset } | { kind: 'detail'; id: string }>(() => (takeAssetFormRequest() ? { kind: 'form' } : { kind: 'list' }));
   const load = useCallback(() => {
     setError('');
     apiClient.getAssets().then(setAssets).catch((cause) => setError(errorText(cause, t('Your assets could not be loaded.'))));

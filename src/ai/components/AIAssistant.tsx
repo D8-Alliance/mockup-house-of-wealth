@@ -4,6 +4,8 @@ import { AIConfidenceBadge } from './AIConfidenceBadge';
 import { FactListCards, factListStarter } from './FactListCards';
 import { AiGroundingStatus, apiClient, BackendAiCitation, BackendAiConversationSummary, BackendAiMessage } from '../../services/apiClient';
 import { AI_NON_ADVICE_DISCLAIMER } from '../monetisation/aiCreditPricingConfig';
+import { useRBAC } from '../../rbac/RBACContext';
+import { commandLanguage, detectPageCommand, pageReply, requestOpenPage, WEB_PAGE_TAB } from '../pageCommands';
 
 interface AIAssistantProps {
   userRole: string;
@@ -97,6 +99,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
   const [credits, setCredits] = useState<number | null>(null);
   const [conversationId, setConversationId] = useState<string | undefined>();
   const [messages, setMessages] = useState<BackendAiMessage[]>([]);
+  const { canAccessTab } = useRBAC();
   const [conversations, setConversations] = useState<BackendAiConversationSummary[]>([]);
   const [showHistory, setShowHistory] = useState(false);
   const [openSource, setOpenSource] = useState<{ messageId: string; marker: number } | null>(null);
@@ -139,6 +142,21 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
   const handleSend = async (queryText?: string) => {
     const text = (queryText ?? inputQuery).trim();
     if (!text || isSending) return;
+    // "Buka page register asset": open the page here, without the server, the model or credits.
+    const page = detectPageCommand(text);
+    if (page) {
+      const tab = WEB_PAGE_TAB[page];
+      const opened = !!tab && canAccessTab(tab);
+      const now = Date.now();
+      setInputQuery('');
+      setError('');
+      setMessages((current) => [...current,
+        { id: `local-${now}`, conversationId: conversationId || '', role: 'user', content: text, createdAt: new Date(now).toISOString() },
+        { id: `local-${now}-reply`, conversationId: conversationId || '', role: 'assistant', content: pageReply(page, opened, commandLanguage(text), 'web'), createdAt: new Date(now + 1).toISOString() },
+      ]);
+      if (opened) requestOpenPage(page);
+      return;
+    }
     setError('');
     setInputQuery('');
     // Optimistic user message; the server's copy replaces it when the conversation is reloaded.
