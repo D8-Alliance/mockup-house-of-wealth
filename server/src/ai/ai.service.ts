@@ -17,7 +17,10 @@ import { AiProvider } from './ai.provider';
 import { AiDecisionDto, ChatDto, ContractAdvisorDto, ContractDraftDto, ContractRetrievalDto, DueDiligenceDto, RagDocumentDto, RagReviewDto, RagSearchDto, RagSupersedeDto, RagUploadMetadataDto, ShariahAnalyzeDto, ShariahValidationDto } from './ai.dto';
 import { scopeOf } from './ai.types';
 import { DECIDING_REVIEW_STAGE, FEASIBILITY_REVIEWER_ROLES, FeasibilityReviewStage } from './project-feasibility.dto';
-import { assetsAnswer, detectFactListIntent, detectLanguage, FactAnswer, FactLanguage, FactListKind, openPoolsAnswer, projectsAnswer } from './ai-fact-lists';
+import { ASSET_OWNER_ROLES, assetsAnswer, detectFactListIntent, detectLanguage, FactAnswer, FactLanguage, FactListKind, openPoolsAnswer, projectsAnswer } from './ai-fact-lists';
+import { AssetRent, EarningsFacts, earningsAnswer, PoolEarning, ProjectEarning } from './ai-earnings';
+import { INVESTOR_ROLES } from '../pools/pool-access';
+import { EARNED_DISTRIBUTION_STATUSES } from '../investments/positions';
 import { GroundedAnswer, groundAnswer, labelSources, noSourcesAnswer } from './ai-citations';
 import { chunkPages, chunkText, cleanPages, expandQuery, extractPdfPages, MIN_KEYWORD_SCORE, queryVariants, RagChunkInput, scoreChunk } from './rag-text';
 import { RAG_EMBEDDING_DIMENSIONS, RagEmbeddingService } from './rag-embedding.service';
@@ -179,6 +182,7 @@ export class AiService {
   }
 
   private async loadFactList(actor: AuthenticatedUser, kind: FactListKind, language: FactLanguage): Promise<FactAnswer> {
+    if (kind === 'MY_EARNINGS') return earningsAnswer(await this.loadEarnings(actor), language);
     if (kind === 'OPEN_POOLS') {
       // The pools an investor can invest in: OPEN, in their country, project neither archived nor suspended.
       const pools = await this.prisma.wealthPool.findMany({
@@ -222,6 +226,100 @@ export class AiService {
       income.set(lease.assetId, entry);
     }
     return assetsAnswer(assets.map((asset) => ({ ...asset, estimatedValue: Number(asset.estimatedValue), ...(income.get(asset.id) ?? { activeLeases: 0, monthlyRent: 0, rentReceived: 0 }) })), language);
+  }
+
+  /** The asker's own income: profit distributed to them, rent from their assets, or their projects' results. */
+  private async loadEarnings(actor: AuthenticatedUser): Promise<EarningsFacts> {
+    const now = new Date();
+    const year = now.getUTCFullYear();
+    const yearStart = new Date(Date.UTC(year, 0, 1));
+    const role = INVESTOR_ROLES.has(actor.role) ? 'INVESTOR' as const : ASSET_OWNER_ROLES.has(actor.role) ? 'ASSET_OWNER' as const : 'SPONSOR' as const;
+
+    // Profit distributed to this user from approved distributions, by pool. Owners and sponsors may hold a pool share too.
+    const allocations = await this.prisma.distributionAllocation.findMany({
+      where: { beneficiaryUserId: actor.userId, distribution: { status: { in: EARNED_DISTRIBUTION_STATUSES } } },
+      select: { amount: true, currency: true, createdAt: true, distribution: { select: { poolId: true, projectId: true } }, payoutInstruction: { select: { status: true } } },
+    });
+    const contributions = role === 'INVESTOR'
+      ? await this.prisma.investmentContribution.findMany({ where: { investorUserId: actor.userId, status: 'POSTED' }, select: { poolId: true, projectId: true, amount: true, currency: true } })
+      : [];
+    const pools = new Map<string, PoolEarning>();
+    const poolEntry = (key: string, currency: string) => {
+      const entry = pools.get(key) ?? { poolId: key, poolName: key, currency, invested: 0, earned: 0, earnedThisYear: 0, paid: 0 };
+      pools.set(key, entry);
+      return entry;
+    };
+    for (const contribution of contributions) poolEntry(contribution.poolId ?? contribution.projectId, contribution.currency).invested += Number(contribution.amount);
+    for (const allocation of allocations) {
+      const entry = poolEntry(allocation.distribution.poolId ?? allocation.distribution.projectId, allocation.currency);
+      const amount = Number(allocation.amount);
+      entry.earned += amount;
+      if (allocation.createdAt >= yearStart) entry.earnedThisYear += amount;
+      if (allocation.payoutInstruction?.status === 'SETTLED') entry.paid += amount;
+    }
+    if (pools.size) {
+      const keys = [...pools.keys()];
+      const [poolNames, projectNames] = await Promise.all([
+        this.prisma.wealthPool.findMany({ where: { poolId: { in: keys } }, select: { poolId: true, poolName: true } }),
+        this.prisma.project.findMany({ where: { projectId: { in: keys } }, select: { projectId: true, projectName: true } }),
+      ]);
+      for (const pool of poolNames) pools.get(pool.poolId)!.poolName = pool.poolName;
+      for (const project of projectNames) pools.get(project.projectId)!.poolName = project.projectName;
+    }
+    const facts: EarningsFacts = { role, year, distributions: [...pools.values()], rent: [], projects: [] };
+
+    if (role === 'ASSET_OWNER') {
+      // Rent from the assets the owner holds (an asset manager: their organisation's), on approved or ended leases.
+      const owner = actor.role === 'Asset Owner' ? { ownerUserId: actor.userId } : { organisationId: actor.organisationId };
+      const assets = await this.prisma.asset.findMany({ where: { ...owner, countryNodeId: actor.countryNodeId }, take: 100, select: { id: true, name: true, currency: true } });
+      const leases = assets.length ? await this.prisma.assetLease.findMany({
+        where: { assetId: { in: assets.map((asset) => asset.id) }, status: { in: ['APPROVED', 'ENDED'] } },
+        select: { assetId: true, status: true, monthlyRent: true, payments: { select: { amount: true, status: true, dueDate: true, paidAt: true, confirmedAt: true } } },
+      }) : [];
+      const rent = new Map<string, AssetRent>(assets.map((asset) => [asset.id, { assetId: asset.id, assetName: asset.name, currency: asset.currency, received: 0, receivedThisYear: 0, awaitingConfirmation: 0, overdue: 0, overdueCount: 0, activeLeases: 0, monthlyRent: 0 }]));
+      for (const lease of leases) {
+        const entry = rent.get(lease.assetId)!;
+        if (lease.status === 'APPROVED') { entry.activeLeases += 1; entry.monthlyRent += Number(lease.monthlyRent); }
+        for (const payment of lease.payments) {
+          const amount = Number(payment.amount);
+          if (payment.status === 'PAID') {
+            entry.received += amount;
+            if ((payment.paidAt ?? payment.confirmedAt ?? payment.dueDate) >= yearStart) entry.receivedThisYear += amount;
+          } else if (payment.status === 'RECORDED') entry.awaitingConfirmation += amount;
+          else if (payment.status === 'DUE' && payment.dueDate < now) { entry.overdue += amount; entry.overdueCount += 1; }
+        }
+      }
+      facts.rent = [...rent.values()];
+    }
+
+    if (role === 'SPONSOR') {
+      const owner = actor.role === 'Project Sponsor' ? { projectSponsorId: actor.userId } : { organisationId: actor.organisationId };
+      const projects = await this.prisma.project.findMany({
+        where: { ...owner, countryNodeId: actor.countryNodeId, archivedAt: null },
+        take: 30,
+        select: { projectId: true, projectName: true, countryNode: { select: { currency: true } } },
+      });
+      const ids = projects.map((project) => project.projectId);
+      const [raised, distributions] = ids.length ? await Promise.all([
+        this.prisma.investmentContribution.groupBy({ by: ['projectId'], where: { projectId: { in: ids }, status: 'POSTED' }, _sum: { amount: true } }),
+        this.prisma.distribution.findMany({ where: { projectId: { in: ids }, status: { in: EARNED_DISTRIBUTION_STATUSES } }, select: { projectId: true, kind: true, netProfit: true, totalAmount: true } }),
+      ]) : [[], []];
+      const raisedBy = new Map(raised.map((row) => [row.projectId, Number(row._sum.amount ?? 0)]));
+      facts.projects = projects.map((project): ProjectEarning => {
+        const periods = distributions.filter((distribution) => distribution.projectId === project.projectId);
+        return {
+          projectId: project.projectId,
+          projectName: project.projectName,
+          currency: project.countryNode?.currency ?? 'MYR',
+          raised: raisedBy.get(project.projectId) ?? 0,
+          periods: periods.length,
+          lossPeriods: periods.filter((period) => period.kind !== 'PROFIT').length,
+          netProfit: periods.reduce((sum, period) => sum + Number(period.netProfit ?? 0), 0),
+          distributedToInvestors: periods.filter((period) => period.kind === 'PROFIT').reduce((sum, period) => sum + Number(period.totalAmount), 0),
+        };
+      });
+    }
+    return facts;
   }
 
   private async raisedByPool(poolIds: string[]): Promise<Map<string, number>> {

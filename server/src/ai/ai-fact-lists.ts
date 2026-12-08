@@ -6,11 +6,11 @@ import { INVESTOR_ROLES } from '../pools/pool-access';
  * states facts only: it never ranks pools as "profitable" or recommends one, and says an indicative return
  * is not guaranteed.
  */
-export type FactListKind = 'OPEN_POOLS' | 'MY_PROJECTS' | 'MY_ASSETS';
+export type FactListKind = 'OPEN_POOLS' | 'MY_PROJECTS' | 'MY_ASSETS' | 'MY_EARNINGS';
 export type FactLanguage = 'ms' | 'en';
 
 export interface FactField { label: string; value: string }
-export interface FactItem { id: string; kind: 'POOL' | 'PROJECT' | 'ASSET'; title: string; subtitle?: string; status: string; fields: FactField[] }
+export interface FactItem { id: string; kind: 'POOL' | 'PROJECT' | 'ASSET' | 'SUMMARY'; title: string; subtitle?: string; status: string; fields: FactField[] }
 export interface FactList { kind: FactListKind; items: FactItem[]; asOf: string }
 
 export const SPONSOR_ROLES: ReadonlySet<string> = new Set(['Project Sponsor', 'Project Manager']);
@@ -24,6 +24,10 @@ const POOL_WORDS = /\b(pool|pools|projek|project|projects|pelaburan|invest\w*|pe
 const PROJECT_WORDS = /\b(projek|project|projects|pool|pools|pembiayaan|funding)\b/i;
 const ASSET_WORDS = /\b(aset|asset|assets|harta)\b/i;
 const MALAY_WORDS = /\b(senarai\w*|projek|aset|saya|yang|apa|mana|tunjuk\w*|dibuka|terbuka|tersedia|pelaburan|untung|menguntungkan|boleh|ada)\b/i;
+
+// "Berapa jumlah profit saya?", "how much have I earned": the asker's own income, not a list of records.
+const EARNING_WORDS = /\b(profit|profits|untung|keuntungan|pendapatan|income|earn\w*|dividen|agihan|sewa|rent)\b/i;
+const AMOUNT_WORDS = /\b(berapa|jumlah|total|how\s+much|amount)\b/i;
 
 // Asks what something means or how it works: left to the knowledge base unless it also asks for a list.
 const CONCEPT_WORDS = /\b(apa|apakah|bagaimana|macam\s+mana|kenapa|mengapa|terangkan|jelaskan|maksud|definisi|beza|perbezaan|what|how|why|explain|meaning|define|difference)\b/i;
@@ -39,7 +43,9 @@ export function detectFactListIntent(message: string, role: string): FactListKin
     : SPONSOR_ROLES.has(role) ? ['MY_PROJECTS', PROJECT_WORDS]
     : ASSET_OWNER_ROLES.has(role) ? ['MY_ASSETS', ASSET_WORDS]
     : [null, null];
-  if (!kind || !records.test(text)) return null;
+  if (!kind) return null;
+  if (EARNING_WORDS.test(text) && (AMOUNT_WORDS.test(text) || /\b(my|saya|aku|kami|i)\b/i.test(text))) return 'MY_EARNINGS';
+  if (!records.test(text)) return null;
   if (LIST_WORDS.test(text)) return kind;
   if (CONCEPT_WORDS.test(text)) return null;
   if (!investor && OWN_WORDS.test(text)) return kind;
@@ -50,7 +56,7 @@ export function detectLanguage(message: string): FactLanguage {
   return MALAY_WORDS.test(message) ? 'ms' : 'en';
 }
 
-const money = (currency: string, amount: number) => `${currency} ${amount.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+export const money = (currency: string, amount: number) => `${currency} ${amount.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 const day = (value: Date | null | undefined) => (value ? value.toISOString().slice(0, 10) : null);
 const percent = (part: number, whole: number) => (whole > 0 ? Math.min(100, Math.round((part / whole) * 100)) : 0);
 
@@ -89,7 +95,7 @@ const TEXT = {
 
 export interface FactAnswer { answer: string; facts: FactList }
 
-function render(title: string, items: FactItem[], note: string): string {
+export function render(title: string, items: FactItem[], note: string): string {
   const lines = [title, ''];
   items.forEach((item, index) => {
     lines.push(`${index + 1}. ${item.title}${item.subtitle ? ` — ${item.subtitle}` : ''}`);

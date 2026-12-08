@@ -10,6 +10,11 @@ const STATUS_STYLE: Record<string, string> = {
   REJECTED: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
 };
 
+/** The question about the asker's own income (profit distributed, rent received, or project results), for the roles that have one. */
+export function earningsStarter(role: string): string | null {
+  return factListStarter(role) ? 'How much have I earned?' : null;
+}
+
 /** The question that brings up the asker's fact list (answered from the database, no credits), or null for other roles. */
 export function factListStarter(role: string): string | null {
   if (canInvest(role as UserRole)) return 'Which pools are open for investment?';
@@ -32,13 +37,13 @@ export const FactListCards: React.FC<{ content: string; facts: AiFactList; openL
       {heading && <p className={`${compact ? 'text-xs' : 'text-sm'} font-bold`}>{heading}</p>}
       {!facts.items.length && <p className={compact ? 'text-xs' : 'text-sm'}>{paragraphs[0]}</p>}
       {facts.items.map((item) => (
-        <div key={item.id} className="rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900">
+        <div key={item.id} className={`rounded-xl border p-2.5 ${item.kind === 'SUMMARY' ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/40' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900'}`}>
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <p className={`${size} truncate font-black text-slate-900 dark:text-white`}>{item.title}</p>
               {item.subtitle && <p className="truncate text-[10px] text-slate-500">{item.subtitle}</p>}
             </div>
-            <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-black ${STATUS_STYLE[item.status] ?? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>{item.status}</span>
+            {item.status && <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-black ${STATUS_STYLE[item.status] ?? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>{item.status}</span>}
           </div>
           <dl className={`mt-1.5 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 ${compact ? 'text-[10px]' : 'text-[11px]'}`}>
             {item.fields.filter((field) => field.label && field.value).map((field) => (

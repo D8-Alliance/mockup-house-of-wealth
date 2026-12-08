@@ -2,7 +2,7 @@ import React from 'react';
 import { Database, MessageCircleQuestion, Sparkles } from 'lucide-react';
 import { useRBAC } from '../../rbac/RBACContext';
 import { assistantQuestions, openAssistant, useAssistantAvailable } from '../../ai/assistantLauncher';
-import { factListStarter } from '../../ai/components/FactListCards';
+import { earningsStarter, factListStarter } from '../../ai/components/FactListCards';
 
 /**
  * Dashboard card that says what the AI chat can answer for this role and asks a question with one click.
@@ -14,6 +14,8 @@ export const AskAiCard: React.FC = () => {
   const available = useAssistantAvailable();
   if (!available) return null;
   const own = factListStarter(currentRole);
+  const earnings = earningsStarter(currentRole);
+  const fromSystem = (question: string) => question === own || question === earnings;
   const questions = assistantQuestions(currentRole);
   return (
     <section className="rounded-3xl border border-emerald-200 bg-linear-to-br from-emerald-50 to-white p-5 shadow-sm dark:border-emerald-900/60 dark:from-emerald-950/40 dark:to-slate-900">
@@ -32,9 +34,9 @@ export const AskAiCard: React.FC = () => {
       <div className="mt-3 flex flex-wrap gap-2">
         {questions.map((question) => (
           <button key={question} type="button" onClick={() => openAssistant(question)} className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:border-emerald-400 hover:bg-emerald-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
-            {question === own ? <Database className="h-3.5 w-3.5 text-emerald-600" /> : <MessageCircleQuestion className="h-3.5 w-3.5 text-purple-500" />}
+            {fromSystem(question) ? <Database className="h-3.5 w-3.5 text-emerald-600" /> : <MessageCircleQuestion className="h-3.5 w-3.5 text-purple-500" />}
             {question}
-            {question === own && <span className="rounded-full bg-emerald-100 px-1.5 text-[9px] font-black text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">free</span>}
+            {fromSystem(question) && <span className="rounded-full bg-emerald-100 px-1.5 text-[9px] font-black text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">free</span>}
           </button>
         ))}
       </div>

@@ -5,6 +5,7 @@ import { useT } from '../i18n';
 import { useRBAC } from '../../rbac/RBACContext';
 import { FactListCards, factListStarter } from '../../ai/components/FactListCards';
 import type { MobileTab } from '../MobileShell';
+import { ASSET_OWNER_ROLES, SPONSOR_ROLES } from '../mobileRoles';
 
 const errorText = (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message : fallback);
 
@@ -24,12 +25,16 @@ const pages = (start: number | null, end: number | null) => (!start ? '' : end &
  * with its sources. When nothing in the knowledge base fits, it says so instead of guessing. It is not investment
  * advice or a Shariah ruling. Uses the same /ai/chat as the web portal, so AI credits and the citation audit apply.
  */
-/** The tab that lists the records of a fact-list answer. */
-const FACT_TAB: Record<string, { tab: MobileTab; label: string }> = {
-  OPEN_POOLS: { tab: 'pools', label: 'Open Pools' },
-  MY_PROJECTS: { tab: 'projects', label: 'Open Projects' },
-  MY_ASSETS: { tab: 'assets', label: 'Open Assets' },
-};
+/** The tab that lists the records of a fact-list answer; income opens where this role follows its money. */
+function factTab(kind: string, role: string): { tab: MobileTab; label: string } | undefined {
+  if (kind === 'OPEN_POOLS') return { tab: 'pools', label: 'Open Pools' };
+  if (kind === 'MY_PROJECTS') return { tab: 'projects', label: 'Open Projects' };
+  if (kind === 'MY_ASSETS') return { tab: 'assets', label: 'Open Assets' };
+  if (kind !== 'MY_EARNINGS') return undefined;
+  if (ASSET_OWNER_ROLES.includes(role)) return { tab: 'leasing', label: 'Open Leasing' };
+  if (SPONSOR_ROLES.includes(role)) return { tab: 'projects', label: 'Open Projects' };
+  return { tab: 'portfolio', label: 'Open Portfolio' };
+}
 
 export const MobileAssistant: React.FC<{ onBack: () => void; onOpenTab?: (tab: MobileTab) => void; initialQuestion?: string }> = ({ onBack, onOpenTab, initialQuestion }) => {
   const { t, serverText } = useT();
@@ -112,10 +117,11 @@ export const MobileAssistant: React.FC<{ onBack: () => void; onOpenTab?: (tab: M
 /** One answer: the text, how well the sources support it, and the sources themselves. */
 const Answer: React.FC<{ message: BackendAiMessage; onOpenTab?: (tab: MobileTab) => void }> = ({ message, onOpenTab }) => {
   const { t, serverText } = useT();
+  const { currentRole } = useRBAC();
   const [open, setOpen] = useState(false);
   const facts = message.metadata?.kind === 'FACT_LIST' ? message.metadata.facts : undefined;
   if (facts) {
-    const target = FACT_TAB[facts.kind];
+    const target = factTab(facts.kind, currentRole);
     return (
       <div className="mr-6 rounded-2xl rounded-bl-sm bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 px-3 py-2.5 space-y-2">
         <FactListCards content={message.content} facts={facts} openLabel={target ? t(target.label) : undefined} onOpen={target && onOpenTab ? () => onOpenTab(target.tab) : undefined} />

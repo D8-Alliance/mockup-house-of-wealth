@@ -1,6 +1,6 @@
 import { useRBAC } from '../rbac/RBACContext';
 import { IS_STATIC_DEMO } from '../services/apiFetch';
-import { factListStarter } from './components/FactListCards';
+import { earningsStarter, factListStarter } from './components/FactListCards';
 
 /** Fired by openAssistant(); the floating AssistantLauncher listens for it. */
 export const OPEN_ASSISTANT_EVENT = 'how:open-assistant';
@@ -21,7 +21,8 @@ export function assistantQuestions(role: string): string[] {
     : own === 'List my assets'
       ? ['What is Ijarah?', 'What makes an investment Shariah-compliant?']
       : ['What makes an investment Shariah-compliant?', 'What is Ijarah?'];
-  return own ? [own, ...knowledge] : knowledge;
+  const earnings = earningsStarter(role);
+  return own && earnings ? [own, earnings, knowledge[0]] : knowledge;
 }
 
 /**
