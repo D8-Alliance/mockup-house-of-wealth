@@ -63,13 +63,13 @@ describe('notifications when a feasibility stage is decided', () => {
     };
     const prisma = {
       project: { findUnique: jest.fn(async () => ({ projectId: 'P1', projectName: 'Ladang Durian', projectSponsorId: 'USR-SP', organisationId: 'ORG-A', countryNodeId: 'CN-MYS', status: 'DUE_DILIGENCE' })) },
-      aiRun: { findFirst: jest.fn(async () => ({ ...run, reviewStage: state.stage })) },
+      aiRun: { findFirst: jest.fn(async ({ where }: { where: { status?: string } }) => (where.status === 'RUNNING' ? null : { ...run, reviewStage: state.stage })) },
       projectEvidenceRequirement: { count: jest.fn(async () => 4) },
       $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
     };
     const notifications = { notifyRoles: jest.fn(async () => undefined), notifyUsers: jest.fn(async () => undefined) };
     const service = new AiService(prisma as never, { recordActor: jest.fn() } as never, {} as never, {} as never, {} as never, {} as never, undefined, undefined, undefined, notifications as never);
-    return { service, notifications };
+    return { service, notifications, prisma };
   }
 
   it('tells the next stage\'s reviewers, and on sending to review the evidence verifiers', async () => {
@@ -77,6 +77,14 @@ describe('notifications when a feasibility stage is decided', () => {
     await service.reviewProjectFeasibility(sponsor, 'P1', 'RUN-1', { reviewStage: 'FINANCE_REVIEW', decision: 'ACCEPTED', comment: 'Ready for review' });
     expect(notifications.notifyRoles).toHaveBeenCalledWith(['Finance_Officer', 'Country_Admin'], { countryNodeId: 'CN-MYS' }, expect.objectContaining({ title: 'Project review to decide', resourceType: 'ProjectFeasibility', resourceId: 'P1', message: expect.stringContaining('finance review') }), 'USR-SP');
     expect(notifications.notifyRoles).toHaveBeenCalledWith(['Finance_Officer', 'Risk_Officer', 'Compliance_Officer', 'Country_Admin'], { countryNodeId: 'CN-MYS' }, expect.objectContaining({ title: 'Project evidence to verify', resourceType: 'ProjectEvidence', message: expect.stringContaining('4 evidence file(s)') }), 'USR-SP');
+  });
+
+  it('refuses a decision while an AI analysis of the project is still running', async () => {
+    const { service, notifications, prisma } = reviewSetup('INVESTMENT_COMMITTEE_REVIEW');
+    prisma.aiRun.findFirst.mockImplementation(async ({ where }: { where: { status?: string } }) => (where.status === 'RUNNING' ? { featureKey: 'project_evidence_verification', createdAt: new Date('2026-12-09T03:00:00Z') } : { id: 'RUN-1', input: { projectId: 'P1' }, reviewStage: 'INVESTMENT_COMMITTEE_REVIEW', reviewHistory: [] }) as never);
+    const committee: AuthenticatedUser = { ...risk, userId: 'USR-SC', role: 'Shariah Committee', assignedRoles: ['Shariah Committee'] };
+    await expect(service.reviewProjectFeasibility(committee, 'P1', 'RUN-1', { reviewStage: 'INVESTMENT_COMMITTEE_REVIEW', decision: 'ACCEPTED', comment: 'Approve' })).rejects.toThrow('still running');
+    expect(notifications.notifyUsers).not.toHaveBeenCalled();
   });
 
   it('returns a request for changes to the sponsor', async () => {

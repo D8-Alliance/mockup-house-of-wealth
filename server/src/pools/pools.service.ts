@@ -183,7 +183,8 @@ export class PoolsService {
     if (project.organisationId !== dto.organisationId || project.countryNodeId !== dto.countryNodeId) {
       throw new ForbiddenException('Project is outside the requested tenant scope');
     }
-    if (!FUNDABLE_PROJECT_STATUSES.includes(project.status) || !(await hasCurrentFinalApproval(this.prisma, project))) throw new BadRequestException('Pooling requires an approved current feasibility revision and project status.');
+    if (!FUNDABLE_PROJECT_STATUSES.includes(project.status)) throw new BadRequestException(`A pool opens only for an approved project; this one is ${project.status.replaceAll('_', ' ')}.`);
+    if (!(await hasCurrentFinalApproval(this.prisma, project))) throw new BadRequestException('The latest feasibility analysis of this project has no Investment Committee approval (a newer analysis replaced the approved one). A Country Admin reopens the project; it is then reviewed again up to the Investment Committee.');
     // The project's organisation delivers it: it must be an approved delivery partner (PDP) before investors are invited.
     const pdp = await this.prisma.pdpApplication.findFirst({ where: { status: { in: ['APPROVED', 'ACTIVE'] }, OR: [{ organisationId: project.organisationId }, { organisationId: null, organisationName: { equals: organisation.name ?? '', mode: 'insensitive' } }] }, select: { id: true } });
     if (!pdp) throw new BadRequestException(`${organisation.name ?? 'The organisation'} must be an approved delivery partner (PDP) before it launches a pool.`);

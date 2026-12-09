@@ -1,6 +1,7 @@
 import { PrismaService } from '../prisma.service';
 import { EngagementTerms, offerMetrics } from '../asset-partnerships/asset-partnership-rules';
 import { coverStatus, fundingBlockers, minSponsorPct, sponsorCapital, takafulRequirements } from './safeguard-rules';
+import { FUNDABLE_PROJECT_STATUSES, hasCurrentFinalApproval } from '../projects/project-lock';
 
 /** Partnerships whose terms both sides accepted: their assets need cover and count in the capital structure. */
 const AGREED = ['ACCEPTED', 'APPROVED'];
@@ -12,7 +13,7 @@ const AGREED = ['ACCEPTED', 'APPROVED'];
 export async function safeguardFacts(prisma: PrismaService, projectId: string, now = new Date()) {
   const project = await prisma.project.findUnique({
     where: { projectId },
-    select: { projectId: true, organisationId: true, countryNodeId: true, totalProjectCost: true, fundingRequired: true, hasSiteWork: true, hasWorkers: true, countryNode: { select: { currency: true } } },
+    select: { projectId: true, organisationId: true, countryNodeId: true, status: true, totalProjectCost: true, fundingRequired: true, hasSiteWork: true, hasWorkers: true, countryNode: { select: { currency: true } } },
   });
   if (!project) return null;
   const [commitments, engagements, policies, tranches] = await Promise.all([
@@ -44,8 +45,17 @@ export async function safeguardFacts(prisma: PrismaService, projectId: string, n
     projectId, currency, totalProjectCost, fundingRequired: Number(project.fundingRequired), hasSiteWork: project.hasSiteWork, hasWorkers: project.hasWorkers,
     capital, inKind, pdpCash, rent, allocatedToTranches: Number(tranches._sum.disbursementAmount ?? 0),
     cover,
-    blockers: { pool: fundingBlockers('POOL', facts), disburse: fundingBlockers('DISBURSE', facts) },
+    blockers: { pool: [...(await feasibilityBlocker(prisma, project)), ...fundingBlockers('POOL', facts)], disburse: fundingBlockers('DISBURSE', facts) },
   };
+}
+
+/**
+ * An approved project whose latest feasibility analysis has no approval of the Investment Committee (e.g. one that
+ * finished after the approval and replaced it): opening a pool is refused, so say why and how to fix it.
+ */
+async function feasibilityBlocker(prisma: PrismaService, project: { projectId: string; organisationId: string; countryNodeId: string; status: string }): Promise<string[]> {
+  if (!FUNDABLE_PROJECT_STATUSES.includes(project.status) || await hasCurrentFinalApproval(prisma, project)) return [];
+  return ['The latest feasibility analysis of this project has no Investment Committee approval (a newer analysis replaced the approved one). A Country Admin reopens the project; it is then reviewed again up to the Investment Committee.'];
 }
 
 export type SafeguardFacts = NonNullable<Awaited<ReturnType<typeof safeguardFacts>>>;

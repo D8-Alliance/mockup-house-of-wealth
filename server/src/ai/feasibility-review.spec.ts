@@ -43,7 +43,7 @@ function setup(stage: string, options: { activeFinal?: boolean; latestRevisionId
   };
   const prisma = {
     project: { findUnique: jest.fn(async () => ({ projectId: 'P1', organisationId: 'ORG-A', countryNodeId: 'CN-MYS', status: options.projectStatus ?? 'DUE_DILIGENCE' })) },
-    aiRun: { findFirst: jest.fn(async () => ({ ...run, reviewStage: state.stage })) },
+    aiRun: { findFirst: jest.fn(async ({ where }: { where: { status?: string } }) => (where.status === 'RUNNING' ? null : { ...run, reviewStage: state.stage })) },
     $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
   };
   const service = new AiService(prisma as never, { recordActor: jest.fn() } as never, {} as never, {} as never, {} as never, {} as never);
@@ -128,7 +128,7 @@ describe('AiService.latestProjectFeasibility', () => {
     const prisma = {
       project: { findUnique: jest.fn(async () => project) },
       projectFeasibilityRevision: { findFirst: jest.fn(async () => revision) },
-      aiRun: { findMany: jest.fn(async () => runs) },
+      aiRun: { findMany: jest.fn(async () => runs), findFirst: jest.fn(async () => null) },
     };
     return { prisma, ai: new AiService(prisma as never, { recordActor: jest.fn() } as never, {} as never, {} as never, {} as never, {} as never) };
   }

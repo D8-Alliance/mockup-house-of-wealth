@@ -2010,6 +2010,8 @@ export interface BackendProject {
 
 export interface BackendFeasibilityAssessment {
   id: string;
+  /** An AI analysis of the project still being made: review decisions wait for it. */
+  analysisRunning?: { startedAt: string; kind: 'FEASIBILITY' | 'EVIDENCE' } | null;
   requestId: string;
   project?: { projectId: string; projectCode: string; projectName: string; sector: string; fundingRequired: number | string; status: string };
   /** aiNarrative UNAVAILABLE: the model did not answer, so the run stands on the platform's calculated figures alone. */
