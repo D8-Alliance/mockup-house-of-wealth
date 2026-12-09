@@ -1,8 +1,10 @@
 import type PDFKit from 'pdfkit';
 import { AgreementFront, Section } from './agreement-document';
 
-/** How each party's execution block reads: signed on the Platform, or blank lines to sign by hand. */
-/** `signatory`: who signs on the Platform for a partnership party; `signed`: their signature once made. Neither: lines to sign by hand. */
+/**
+ * How each party's execution block reads. `signed`: how it was signed, once it is. Otherwise space to sign on paper
+ * (signature, company stamp, witness), with the name and designation filled in from `signatory` when known.
+ */
 export interface ExecutionBlock { defined: string; name: string; registration: string; signatory?: { name: string; designation: string }; signed?: string }
 
 export interface AgreementLayout {
@@ -138,22 +140,61 @@ export function drawAgreement(doc: PDFKit.PDFDocument, layout: AgreementLayout):
   doc.addPage();
   doc.font(SERIF_BOLD).fontSize(11).fillColor(INK).text('IN WITNESS WHEREOF', left, doc.y, { continued: true }).font(SERIF).text(' the Parties have signed this Agreement on the date stated on the first page.', { align: 'justify' });
   for (const block of layout.execution) {
+    // A party's block (signature, stamp and witness) stays on one page.
+    if (!block.signed && doc.y > doc.page.height - doc.page.margins.bottom - 300) doc.addPage();
     doc.moveDown(1.5);
-    doc.font(SERIF_BOLD).fontSize(11).text(`SIGNED for and on behalf of ${block.name.toUpperCase()}`, left, doc.y, { width });
+    doc.font(SERIF_BOLD).fontSize(11).fillColor(INK).text(`SIGNED for and on behalf of ${block.name.toUpperCase()}`, left, doc.y, { width });
     doc.font(SERIF).text(`(${/^\d|^\[/.test(block.registration) ? `Company No.: ${block.registration}` : block.registration}), as ${block.defined}`, { width });
     doc.moveDown(0.5);
     if (block.signed) {
       doc.font(SERIF_ITALIC).text(block.signed, { width, align: 'justify' });
-    } else if (block.signatory) {
-      doc.font(SERIF).text(`Name: ${block.signatory.name}`, { width });
-      doc.font(SERIF).text(`Designation: ${block.signatory.designation}`, { width });
-      doc.font(SERIF).text('Signature and date: signed electronically on the Platform, verified by a one-time code (pending)', { width });
     } else {
-      for (const label of ['Signature', 'Name', 'Designation', 'Date']) doc.font(SERIF).text(`${label}: ________________________________________`, { width });
-      doc.moveDown(0.4).font(SERIF).text('In the presence of:', { width });
-      for (const label of ['Signature', 'Name', 'NRIC No.']) doc.font(SERIF).text(`${label}: ________________________________________`, { width });
+      drawSignatureSpace(doc, left, width, block.signatory);
     }
   }
+}
+
+/**
+ * Space to sign on paper: a box for the signature and one for the company stamp, the signatory's details
+ * (filled in when the Platform knows who signs for the party) and the witness's.
+ */
+function drawSignatureSpace(doc: PDFKit.PDFDocument, left: number, width: number, signatory?: { name: string; designation: string }): void {
+  const top = doc.y + 4;
+  const signWidth = width * 0.55;
+  const stampLeft = left + width * 0.62;
+  const stampWidth = width * 0.38;
+  const label = (text: string, x: number, y: number, w: number) => doc.font('Helvetica').fontSize(7.5).fillColor(GREY).text(text, x + 4, y + 3, { width: w - 8, lineBreak: false });
+  doc.save().lineWidth(0.7).strokeColor(GREY);
+  doc.rect(left, top, signWidth, 62).stroke();
+  doc.rect(stampLeft, top, stampWidth, 120).stroke();
+  doc.restore();
+  label('Signature', left, top, signWidth);
+  label('Company stamp', stampLeft, top, stampWidth);
+
+  // "Label: value", or the label and a ruled line to the end of the column to write on.
+  const line = (name: string, value: string | undefined, y: number) => {
+    doc.font(SERIF).fontSize(11).fillColor(INK);
+    if (value) { doc.text(`${name}: ${value}`, left, y, { width: signWidth, lineBreak: false }); return; }
+    doc.text(`${name}:`, left, y, { lineBreak: false });
+    const start = left + doc.widthOfString(`${name}: `);
+    doc.save().lineWidth(0.6).strokeColor(INK).moveTo(start, y + 11).lineTo(left + signWidth, y + 11).stroke().restore();
+  };
+  let y = top + 72;
+  line('Name', signatory?.name, y); y += 16;
+  line('Designation', signatory?.designation, y); y += 16;
+  line('NRIC / Passport No.', undefined, y); y += 16;
+  line('Date', undefined, y);
+
+  y = Math.max(y + 16, top + 120) + 12;
+  doc.font(SERIF_BOLD).fontSize(11).fillColor(INK).text('In the presence of (witness):', left, y, { width });
+  y += 18;
+  doc.save().lineWidth(0.7).strokeColor(GREY).rect(left, y, signWidth, 44).stroke().restore();
+  label('Witness signature', left, y, signWidth);
+  y += 52;
+  line('Name', undefined, y); y += 16;
+  line('NRIC / Passport No.', undefined, y);
+  doc.x = left;
+  doc.y = y + 16;
 }
 
 /** "Document No. … | p. X of Y" at the foot of every page, and a DRAFT watermark across it until the agreement is executed. */

@@ -306,11 +306,12 @@ export const AgreementReviewPanel: React.FC = () => {
 
           }
 
-          {/* The same agreement laid out as the document to be signed; marked DRAFT until Legal and Shariah approve it. */}
-          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+          {/* The same agreement laid out as the document to be signed; marked DRAFT until Legal and Shariah approve it.
+              Once approved, "Signing on paper" has the one button that opens and downloads it to print. */}
+          {selected.status !== 'APPROVED' && <div className="flex flex-wrap items-center gap-2 text-[11px]">
             <button type="button" onClick={() => void apiClient.viewAgreementPdf(selected.id).catch((cause) => setError(apiErrorMessage(cause, 'The PDF could not be opened.')))} className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 px-3 py-1.5 font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer"><ExternalLink className="w-3.5 h-3.5" />Open as PDF</button>
-            <span className="text-slate-500">Opens in a new tab to read{selected.status === 'APPROVED' ? '. This is the version to print and sign.' : selected.status === 'EXECUTION' ? '. The signed copy is below.' : ', marked DRAFT on every page until Legal and Shariah approve it.'}</span>
-          </div>
+            <span className="text-slate-500">Opens in a new tab to read{selected.status === 'EXECUTION' ? '. The signed copy is below.' : ', marked DRAFT on every page until Legal and Shariah approve it.'}</span>
+          </div>}
 
           <details className="rounded-xl border border-slate-200 dark:border-slate-700">
             <summary className="px-4 py-2.5 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer">Read the agreement text ({version?.content.sections?.length ?? 0} sections)</summary>

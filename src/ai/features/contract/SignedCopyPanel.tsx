@@ -53,14 +53,14 @@ export const SignedCopyPanel: React.FC<{ agreement: AgreementDetail; onChanged: 
 
       {agreement.status === 'APPROVED' && (
         <ol className="list-decimal pl-5 space-y-1 text-slate-600 dark:text-slate-300">
-          <li>Download the approved agreement (version {version}) and print it. Every page shows the agreement number, version and a reference, so Legal can match the scan to it.</li>
+          <li>Open the approved agreement (version {version}): it is saved to your computer and opens in a new tab. Print it. Every page shows the agreement number, version and a reference, so Legal can match the scan to it.</li>
           <li>Every side signs it on paper, with witnesses and company stamp where the agreement asks for them.</li>
           <li>One side scans all pages into one PDF and uploads it here. Both sides see it.</li>
           <li>A Legal Officer checks the scan against the approved version. Once accepted, the agreement is executed.</li>
         </ol>
       )}
       {agreement.status === 'APPROVED' && (
-        <button type="button" onClick={() => void apiClient.downloadAgreement(agreement.id, 'pdf').catch((cause) => setError(apiErrorMessage(cause, 'The PDF could not be downloaded.')))} className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/50 px-3 py-1.5 font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer"><Download className="w-3.5 h-3.5" />Download the agreement to print (version {version})</button>
+        <button type="button" onClick={() => void apiClient.openAndDownloadAgreementPdf(agreement.id).catch((cause) => setError(apiErrorMessage(cause, 'The PDF could not be opened.')))} className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/50 px-3 py-1.5 font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer"><Download className="w-3.5 h-3.5" />Open and download the agreement to print (version {version})</button>
       )}
 
       {agreement.signingBlocked && agreement.status === 'APPROVED' && <p className="font-semibold text-amber-700 dark:text-amber-300">{agreement.signingBlocked}</p>}
@@ -83,7 +83,7 @@ export const SignedCopyPanel: React.FC<{ agreement: AgreementDetail; onChanged: 
           {agreement.canCheckSignedCopy && (
             <div className="space-y-2 pt-2 border-t border-amber-200 dark:border-amber-800">
               <p className="font-bold text-slate-700 dark:text-slate-200">Your check (Legal Officer)</p>
-              <p className="text-slate-500">Open the signed copy and compare it with the approved version (Open as PDF, below). Tick each point to accept.</p>
+              <p className="text-slate-500">Open the signed copy and compare it with the approved version (Open and download the agreement, above). Tick each point to accept.</p>
               {CHECKS.map((label, index) => (
                 <label key={label} className="flex items-start gap-2 text-slate-700 dark:text-slate-200 cursor-pointer">
                   <input type="checkbox" checked={ticked[index]} onChange={(event) => setTicked((current) => current.map((value, at) => (at === index ? event.target.checked : value)))} className="mt-0.5" />

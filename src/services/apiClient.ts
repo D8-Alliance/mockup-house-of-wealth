@@ -680,6 +680,26 @@ export const apiClient = {
   reviewAgreement: (id: string, input: { reviewStatus: AgreementAction; note?: string; aiRunId?: string; overrideReason?: string }) => request(`/contract-intelligence/agreements/${encodeURIComponent(id)}/review`, { method: 'POST', body: JSON.stringify(input) }),
   /** Opens the agreement's PDF in a new tab to read (marked DRAFT until it is executed). */
   viewAgreementPdf: (id: string) => openAuthenticatedFile(`/contract-intelligence/agreements/${encodeURIComponent(id)}/download/pdf`),
+  /** One click for the approved agreement: saves the PDF to print and opens it in a new tab to read. */
+  openAndDownloadAgreementPdf: async (id: string) => {
+    // The tab is opened before the download finishes, so the browser does not treat it as a pop-up.
+    const tab = window.open('', '_blank');
+    try {
+      const token = authService.getAuthState().session?.token;
+      const response = await apiFetch(`${API_BASE_URL}/contract-intelligence/agreements/${encodeURIComponent(id)}/download/pdf`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      if (!response.ok) throw new Error(await response.text() || 'Agreement download failed.');
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = response.headers.get('content-disposition')?.match(/filename="?([^";]+)"?/i)?.[1] || 'agreement.pdf';
+      link.click();
+      if (tab) tab.location.href = url; else window.open(url, '_blank');
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (error) {
+      tab?.close();
+      throw error;
+    }
+  },
   downloadAgreement: async (id: string, format: 'docx' | 'pdf') => { const token = authService.getAuthState().session?.token; const response = await apiFetch(`${API_BASE_URL}/contract-intelligence/agreements/${encodeURIComponent(id)}/download/${format}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} }); if (!response.ok) throw new Error(await response.text() || 'Agreement download failed.'); const url = URL.createObjectURL(await response.blob()); const link = document.createElement('a'); link.href = url; link.download = response.headers.get('content-disposition')?.match(/filename="?([^";]+)"?/i)?.[1] || `agreement.${format}`; link.click(); URL.revokeObjectURL(url); },
   analyzeShariah: (input: { proposedContract: string; terms: string; projectId: string }) => request<BackendAiRun>('/ai/shariah/analyze', {
     method: 'POST',

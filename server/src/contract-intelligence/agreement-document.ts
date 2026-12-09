@@ -371,7 +371,7 @@ function boilerplate(start: number, stampBearer: string): Section[] {
       'Assignment: neither Party may assign or transfer its rights or obligations without the prior written consent of the other Party.',
       'Waiver: a failure or delay in exercising a right is not a waiver of it.',
       'Force majeure: a Party is not liable for a failure caused by an event beyond its reasonable control. If the event continues for more than 90 days, either Party may end this Agreement by written notice.',
-      'Electronic signature: this Agreement may be signed electronically on the Platform. Each Party agrees that its electronic signature, verified by a one-time code and preserved with the seal and time-stamp of the Platform, is its signature for the purposes of the Electronic Commerce Act 2006.',
+      'Signing: this Agreement is signed on paper by an authorised signatory of each Party, with its company stamp, in the presence of a witness. A scan of the signed Agreement, checked on the Platform against the approved version and kept with its seal and time-stamp, is the record of execution; each Party keeps its original signed copy.',
       'Time is of the essence of this Agreement.',
     ]) },
   ];

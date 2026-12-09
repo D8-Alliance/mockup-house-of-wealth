@@ -703,7 +703,8 @@ export class AgreementGenerationService {
       plain('IN WITNESS WHEREOF the Parties have signed this Agreement on the date stated on the first page.'),
       ...layout.execution.flatMap((block) => [
         plain(`SIGNED for and on behalf of ${block.name.toUpperCase()} (Company No.: ${block.registration}), as ${block.defined}`, true),
-        ...(block.signed ? [plain(block.signed)] : ['Signature', 'Name', 'Designation', 'Date'].map((label) => plain(`${label}: ________________________________`)).concat([plain('In the presence of:'), ...['Signature', 'Name', 'NRIC No.'].map((label) => plain(`${label}: ________________________________`))])),
+        // Signed on paper: signature, name, NRIC, date and company stamp for the party, then the witness.
+        ...(block.signed ? [plain(block.signed)] : [['Signature', ''], ['Name', block.signatory?.name], ['Designation', block.signatory?.designation], ['NRIC / Passport No.', ''], ['Date', ''], ['Company stamp', '']].map(([label, value]) => plain(`${label}: ${value || '________________________________'}`)).concat([plain('In the presence of (witness):', true), ...['Witness signature', 'Name', 'NRIC / Passport No.'].map((label) => plain(`${label}: ________________________________`))])),
       ]),
     ] : [];
     return Packer.toBuffer(new Document({ sections: [{ children: [...cover, ...body, ...execution] }] }));
