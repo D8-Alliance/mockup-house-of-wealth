@@ -65,6 +65,7 @@ import { AdminShariahContentManager } from './info/AdminShariahContentManager';
 import { AdminPageContentManager } from './info/AdminPageContentManager';
 import { useRBAC } from '../rbac/RBACContext';
 import { FeatureModuleControlPanel } from './admin/FeatureModuleControlPanel';
+import { AiServerPanel } from './admin/AiServerPanel';
 import { RoleAvailabilityPanel } from './admin/RoleAvailabilityPanel';
 
 /**
@@ -156,6 +157,7 @@ export const AdminCenterView: React.FC<AdminCenterViewProps> = ({ onNavigate }) 
         { id: 'sys_workflow', label: 'Workflow Engine', icon: <GitPullRequest className="w-4 h-4" /> },
         { id: 'sys_approvalmatrix', label: 'Approval Matrix', icon: <CheckSquare className="w-4 h-4" /> },
         { id: 'sys_modules', label: 'Module Availability', icon: <Power className="w-4 h-4" /> },
+        { id: 'sys_ai_server', label: 'AI Server', icon: <Cpu className="w-4 h-4" /> },
         { id: 'sys_role_availability', label: 'Role Availability', icon: <UserCheck className="w-4 h-4" /> }
       ]
     },
@@ -322,6 +324,8 @@ export const AdminCenterView: React.FC<AdminCenterViewProps> = ({ onNavigate }) 
 
           {activeSection === 'sys_modules' && <FeatureModuleControlPanel />}
 
+          {activeSection === 'sys_ai_server' && <AiServerPanel />}
+
           {activeSection === 'sys_role_availability' && <RoleAvailabilityPanel />}
 
           {activeSection === 'risk_projects' && <ProblemProjectsSection />}
@@ -345,7 +349,7 @@ export const AdminCenterView: React.FC<AdminCenterViewProps> = ({ onNavigate }) 
             />
           )}
 
-          {activeSection !== 'scoped_dashboard' && !(activeSection in ORGANISATION_VERIFICATION) && activeSection !== 'fin_payout_verification' && activeSection !== 'pdp_country_config' && activeSection !== 'fin_marketplace_monetisation' && activeSection !== 'fin_ai_monetisation' && activeSection !== 'shariah_governance' && activeSection !== 'sys_modules' && activeSection !== 'sys_role_availability' && activeSection !== 'risk_projects' && activeSection !== 'content_about' && activeSection !== 'content_members' && activeSection !== 'content_news' && activeSection !== 'content_contact' && !dashboardSections.includes(activeSection) && !complianceRiskSections.includes(activeSection) && !systemSecuritySections.includes(activeSection) && !LiveSection && !(live && activeSection === 'fin_settlement') && (
+          {activeSection !== 'scoped_dashboard' && !(activeSection in ORGANISATION_VERIFICATION) && activeSection !== 'fin_payout_verification' && activeSection !== 'pdp_country_config' && activeSection !== 'fin_marketplace_monetisation' && activeSection !== 'fin_ai_monetisation' && activeSection !== 'shariah_governance' && activeSection !== 'sys_modules' && activeSection !== 'sys_ai_server' && activeSection !== 'sys_role_availability' && activeSection !== 'risk_projects' && activeSection !== 'content_about' && activeSection !== 'content_members' && activeSection !== 'content_news' && activeSection !== 'content_contact' && !dashboardSections.includes(activeSection) && !complianceRiskSections.includes(activeSection) && !systemSecuritySections.includes(activeSection) && !LiveSection && !(live && activeSection === 'fin_settlement') && (
             <AdminFinanceTemplates section={activeSection as any} />
           )}
         </div>

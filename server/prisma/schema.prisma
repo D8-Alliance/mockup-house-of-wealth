@@ -723,6 +723,14 @@ model FeatureModule {
   updatedAt   DateTime @updatedAt
 }
 
+/// Platform-wide settings an administrator changes at run time, e.g. "ai.activeServer" (ai-server.service.ts).
+model PlatformSetting {
+  key       String   @id
+  value     String
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+}
+
 model AiConversation {
   id             String      @id @default(cuid())
   userId         String

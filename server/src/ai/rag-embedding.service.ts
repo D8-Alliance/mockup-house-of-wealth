@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { activeAiServer, embeddingsUrl } from './ai-servers';
 
 /** Must match the RagChunk.embedding column type (vector(768)). */
 export const RAG_EMBEDDING_DIMENSIONS = 768;
@@ -7,16 +8,16 @@ export const RAG_EMBEDDING_DIMENSIONS = 768;
  * Embeddings through an OpenAI-compatible /embeddings endpoint (OpenAI or
  * Ollama). Enabled when RAG_EMBEDDING_MODEL is set, e.g. "nomic-embed-text"
  * for Ollama or "text-embedding-3-small" for OpenAI (which supports the
- * `dimensions` parameter). RAG_EMBEDDING_API_URL defaults to OPENAI_API_URL
- * with /chat/completions replaced by /embeddings. Failures never block
+ * `dimensions` parameter). RAG_EMBEDDING_API_URL defaults to the AI server
+ * in use (ai-servers.ts), with /chat/completions replaced by /embeddings, so
+ * every listed server needs the same embedding model. Failures never block
  * ingestion or search: callers fall back to keyword retrieval.
  */
 @Injectable()
 export class RagEmbeddingService {
   private readonly logger = new Logger(RagEmbeddingService.name);
   readonly model = process.env.RAG_EMBEDDING_MODEL?.trim() || '';
-  private readonly url = process.env.RAG_EMBEDDING_API_URL?.trim()
-    || (process.env.OPENAI_API_URL || 'https://api.openai.com/v1/chat/completions').replace(/\/chat\/completions\/?$/, '/embeddings');
+  private readonly fixedUrl = process.env.RAG_EMBEDDING_API_URL?.trim() || '';
 
   get enabled(): boolean {
     return Boolean(this.model);
@@ -29,9 +30,10 @@ export class RagEmbeddingService {
     try {
       for (let start = 0; start < texts.length; start += 32) {
         const batch = texts.slice(start, start + 32);
-        const response = await fetch(this.url, {
+        const server = activeAiServer();
+        const response = await fetch(this.fixedUrl || embeddingsUrl(server), {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...(process.env.OPENAI_API_KEY ? { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` } : {}) },
+          headers: { 'Content-Type': 'application/json', ...(server.apiKey ? { Authorization: `Bearer ${server.apiKey}` } : {}) },
           body: JSON.stringify({ model: this.model, input: batch, dimensions: RAG_EMBEDDING_DIMENSIONS }),
         });
         if (!response.ok) throw new Error(`embedding request failed with status ${response.status}`);

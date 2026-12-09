@@ -6,6 +6,7 @@ import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { assertAuthConfig } from './auth/identity.service';
+import { aiModelConfigured, aiServers } from './ai/ai-servers';
 
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
@@ -41,8 +42,8 @@ async function bootstrap(): Promise<void> {
   logger.log(`Wealth Pooling API listening on http://localhost:${port}`);
   logger.log(`AUTH_MODE=${process.env.AUTH_MODE ?? 'mock'}`);
   logger.log(`CORS origins: ${corsOrigins().join(', ')}`);
-  logger.log(`AI_PROVIDER=${process.env.OPENAI_API_KEY ? 'openai-compatible' : 'sandbox'}`);
-  logger.log(`AI_MODEL=${process.env.OPENAI_MODEL ?? 'sandbox-contract-v1'}`);
+  logger.log(`AI_PROVIDER=${aiModelConfigured() ? 'openai-compatible' : 'sandbox'}`);
+  logger.log(`AI_SERVERS=${aiModelConfigured() ? aiServers().map((server) => `${server.key} (${server.model})`).join(', ') : 'sandbox-contract-v1'}`);
 }
 
 if (require.main === module) void bootstrap();

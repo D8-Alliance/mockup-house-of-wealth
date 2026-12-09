@@ -381,7 +381,17 @@ AI_REASONING_EFFORT=none
 
 **Kelajuan:** `qwen3` "berfikir" dahulu secara lalai. `AI_REASONING_EFFORT=none` mematikannya. Dalam ujian chat dengan satu sumber, jawapan mengambil 7 saat tanpa berfikir dan 12 saat dengan berfikir; soalan bebas tanpa format JSON, 4 saat berbanding 28 saat. Tanpa berfikir, model kadang-kadang tidak menulis rujukan `[S1]`; padam baris itu jika mutu jawapan lebih penting daripada kelajuan.
 
-**Memantau masa model:** setiap panggilan model dicatat dalam log backend, contohnya `[AiModel] chat qwen3:14b 7.0 s`, atau `... failed after 240.0 s: ...` jika gagal. Masa ini dikira dari permintaan dihantar hingga jawapan diterima, tidak termasuk menunggu giliran model. Untuk memantau:
+### 12.3 Bertukar pelayan AI dari Admin
+
+Jika ada lebih daripada satu pelayan AI, senaraikan semuanya dalam `AI_SERVERS` di `/opt/how/server/.env`. Contohnya Mac mini dan droplet AI lama (`10.104.0.3`, dalam rangkaian peribadi DigitalOcean):
+```
+AI_SERVERS=[{"key":"mac-mini","label":"Mac mini pejabat","url":"http://100.80.155.3:11434/v1/chat/completions","model":"qwen3:14b","reasoningEffort":"none"},{"key":"droplet","label":"Droplet AI DigitalOcean","url":"http://10.104.0.3:11434/v1/chat/completions","model":"qwen2.5:7b"}]
+```
+Tulis semuanya pada satu baris. Jika `AI_SERVERS` ditetapkan, `OPENAI_API_URL`, `OPENAI_MODEL` dan `AI_REASONING_EFFORT` tidak digunakan lagi. Pelayan pertama digunakan sehingga admin memilih yang lain. Selepas `pm2 restart how-api`, Super Admin atau AI Administrator boleh bertukar di **Admin Center → System & Organization → AI Server**. Panel itu menunjukkan sama ada setiap pelayan menjawab, sama ada modelnya ada, dan masa responsnya. Pertukaran berkuat kuasa serta-merta untuk semua pengguna, kekal selepas restart, dan dicatat dalam audit log (`ai.server.switch`).
+
+Setiap pelayan mesti ada model embedding yang sama (`nomic-embed-text`). Vektor dokumen yang disimpan dibandingkan dengan vektor soalan, jadi model embedding yang berbeza akan merosakkan carian RAG.
+
+**Memantau masa model:** setiap panggilan model dicatat dalam log backend, contohnya `[AiModel] chat qwen3:14b @mac-mini 7.0 s`, atau `... failed after 240.0 s: ...` jika gagal. Masa ini dikira dari permintaan dihantar hingga jawapan diterima, tidak termasuk menunggu giliran model. Untuk memantau:
 ```bash
 pm2 logs how-api | grep AiModel
 ```
