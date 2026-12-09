@@ -100,7 +100,7 @@ export class ProjectsService {
   async roadmap(projectId: string, user: AuthenticatedUser) {
     const project = await this.get(projectId, user);
     const scope = { projectId, organisationId: project.organisationId, countryNodeId: project.countryNodeId };
-    const [organisation, allocated, evidence, revision, termSheet, needs, engagements, pools, currency] = await Promise.all([
+    const [organisation, allocated, evidence, revision, termSheet, needs, engagements, pools, currency, poolsAwaiting] = await Promise.all([
       this.prisma.organisation.findUnique({ where: { id: project.organisationId }, select: { name: true, kybStatus: true } }),
       this.prisma.projectMilestone.aggregate({ where: { projectId }, _sum: { disbursementAmount: true } }),
       this.prisma.projectEvidenceRequirement.findMany({ where: scope, select: { evidenceType: true, status: true } }),
@@ -111,6 +111,8 @@ export class ProjectsService {
       // A draft or approved pool is not launched yet: investors only see it once it opens.
       this.prisma.wealthPool.count({ where: { projectId, status: { notIn: ['DRAFT', 'APPROVED'] } } }),
       this.prisma.countryNode.findUnique({ where: { code: project.countryNodeId }, select: { currency: true } }),
+      // Launched but not open yet: waiting for the four sign-offs (DRAFT) or to be opened (APPROVED).
+      this.prisma.wealthPool.groupBy({ by: ['status'], where: { projectId, status: { in: ['DRAFT', 'APPROVED'] } }, _count: { _all: true } }),
     ]);
     const pdp = await this.prisma.pdpApplication.findFirst({
       where: { status: { not: 'DRAFT' }, OR: [{ organisationId: project.organisationId }, ...(organisation ? [{ organisationId: null, organisationName: { equals: organisation.name, mode: 'insensitive' as const } }] : [])] },
@@ -128,6 +130,7 @@ export class ProjectsService {
       feasibility: revision ? { reviewStage: revision.aiRun.reviewStage } : null, termSheetReview: termSheet?.status ?? null,
       needs: { open: needs.filter((item) => item.status === 'OPEN').length, total: needs.length },
       engagements, agreements, pools,
+      poolsAwaiting: { draft: poolsAwaiting.find((row) => row.status === 'DRAFT')?._count._all ?? 0, approved: poolsAwaiting.find((row) => row.status === 'APPROVED')?._count._all ?? 0 },
     });
   }
 

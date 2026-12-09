@@ -29,6 +29,11 @@ describe('project roadmap', () => {
     const proved = { pct: 10, required: 120000, pledged: 120000, evidenced: 120000, deposited: 0 };
     expect(statusOf({ ...partnership, status: 'APPROVED', pdpStatus: 'APPROVED', capital: proved })).toMatchObject({ pool: 'TODO', capital: 'WAITING' });
     expect(statusOf({ ...partnership, status: 'POOLING', pdpStatus: 'APPROVED', agreements: [{ status: 'EXECUTION' }], pools: 1 })).toMatchObject({ sign: 'DONE', pool: 'DONE', funded: 'WAITING' });
+    // A launched pool waits for its sign-offs, then to be opened; it is not a step still to do.
+    const launched = projectRoadmap({ ...partnership, status: 'APPROVED', pdpStatus: 'APPROVED', capital: proved, poolsAwaiting: { draft: 1, approved: 0 } }).find((step) => step.key === 'pool');
+    expect(launched).toMatchObject({ status: 'WAITING' });
+    expect(launched?.detail).toContain('sign-offs');
+    expect(projectRoadmap({ ...partnership, status: 'APPROVED', pdpStatus: 'APPROVED', capital: proved, poolsAwaiting: { draft: 0, approved: 1 } }).find((step) => step.key === 'pool')?.detail).toContain('open it to investors');
   });
 
   it('asks for the sponsor capital step by step, and lists cover that is not in force', () => {

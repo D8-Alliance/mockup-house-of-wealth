@@ -296,7 +296,7 @@ export class ProjectsController {
     const document = await this.projectsService.downloadDocument(id, documentId, user);
     response.setHeader('Content-Type', document.mimeType);
     response.setHeader('Content-Disposition', `attachment; filename="${document.fileName.replace(/"/g, '')}"`);
-    response.send(document.fileContent);
+    response.send(Buffer.from(document.fileContent));
   }
 
   @Get(':id')

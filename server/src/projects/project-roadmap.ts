@@ -31,6 +31,8 @@ export interface RoadmapFacts {
   engagements: Array<{ status: string }>;
   agreements: Array<{ status: string }>;
   pools: number;
+  /** Pools launched but not open yet: DRAFT waits for its four sign-offs, APPROVED waits to be opened. */
+  poolsAwaiting?: { draft: number; approved: number };
   /** The sponsor's own capital at each stage, against the minimum share of the project cost. */
   capital: { pct: number; required: number; pledged: number; submitted?: number; evidenced: number; deposited: number };
   /** Each required takaful cover and whether it is in force. */
@@ -135,10 +137,14 @@ export function projectRoadmap(facts: RoadmapFacts): RoadmapStep[] {
       detail: !approved ? 'Signing opens once the project is approved.' : `${executed} of ${facts.agreements.length} signed (signed on paper, checked by Legal).`,
     });
   }
+  const awaiting = facts.poolsAwaiting ?? { draft: 0, approved: 0 };
   steps.push({
     key: 'pool', phase: 'FUND', title: 'Wealth pool launched', who: 'Project Sponsor', action: approved && pdpApproved ? 'launch-pool' : undefined,
-    status: facts.pools > 0 ? 'DONE' : approved && pdpApproved && capital.evidenced >= capital.required ? 'TODO' : 'LOCKED',
-    detail: facts.pools > 0 ? `${facts.pools} pool(s) open to investors.` : !approved ? 'Needs the project approved.' : !pdpApproved ? 'Needs your PDP registration approved.' : capital.evidenced < capital.required ? 'Needs the sponsor capital proved.' : 'Open the project to investors through a wealth pool.',
+    status: facts.pools > 0 ? 'DONE' : awaiting.draft + awaiting.approved > 0 ? 'WAITING' : approved && pdpApproved && capital.evidenced >= capital.required ? 'TODO' : 'LOCKED',
+    detail: facts.pools > 0 ? `${facts.pools} pool(s) open to investors.`
+      : awaiting.approved > 0 ? 'Launched and signed off: waiting for the Country Admin or Pool Manager to open it to investors.'
+      : awaiting.draft > 0 ? 'Launched: waiting for the Shariah, compliance, risk and authorised-executive sign-offs, then it opens to investors.'
+      : !approved ? 'Needs the project approved.' : !pdpApproved ? 'Needs your PDP registration approved.' : capital.evidenced < capital.required ? 'Needs the sponsor capital proved.' : 'Open the project to investors through a wealth pool.',
   });
   const coverUnmet = facts.cover.filter((item) => !['COVERED', 'EXPIRING'].includes(item.state));
   steps.push({
@@ -149,7 +155,7 @@ export function projectRoadmap(facts: RoadmapFacts): RoadmapStep[] {
   steps.push({
     key: 'funded', phase: 'FUND', title: 'Funding raised', who: 'Investors',
     status: FUNDED.includes(facts.status) ? 'DONE' : facts.pools > 0 ? 'WAITING' : 'LOCKED',
-    detail: FUNDED.includes(facts.status) ? 'Funded.' : facts.pools > 0 ? 'Investors are subscribing to the pool.' : 'After the pool is launched.',
+    detail: FUNDED.includes(facts.status) ? 'Funded.' : facts.pools > 0 ? 'Investors are subscribing to the pool.' : 'After the pool opens to investors.',
   });
   steps.push({
     key: 'execution', phase: 'FUND', title: 'Execution and tranche releases', who: 'Project Sponsor, Shariah and audit sign-off', action: 'milestones',
