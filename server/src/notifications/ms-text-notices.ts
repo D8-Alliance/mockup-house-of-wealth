@@ -2,6 +2,10 @@
 export const MS_NOTICE_TITLES: Record<string, string> = {
   // Agreements
   'Agreement ready for legal review': 'Perjanjian sedia untuk semakan Legal',
+  'Signed agreement to check': 'Perjanjian bertandatangan untuk disemak',
+  'Agreement: signed copy uploaded': 'Perjanjian: salinan bertandatangan dimuat naik',
+  'Agreement: upload your signed copy': 'Perjanjian: muat naik salinan bertandatangan anda',
+  'Signed copy rejected': 'Salinan bertandatangan ditolak',
   'Agreement: the other side agreed': 'Perjanjian: pihak satu lagi telah bersetuju',
   'Agreement signed by both sides': 'Perjanjian ditandatangani oleh kedua-dua pihak',
   'Agreement: the other side signed': 'Perjanjian: pihak satu lagi telah menandatangani',
@@ -100,6 +104,11 @@ const STAGE_MS: Record<string, string> = {
 const OUTCOME_MS: Record<string, string> = { approved: 'diluluskan', 'approved with conditions': 'diluluskan dengan syarat', rejected: 'ditolak', 'changes requested': 'perubahan diminta' };
 
 export const MS_NOTICE_PATTERNS: Array<[RegExp, string | ((match: RegExpExecArray) => string)]> = [
+  // Agreements signed on paper: each side uploads its copy, then Legal checks them
+  [/^(\S+) \((.+?), version (\d+)\) was signed on paper and every side uploaded its copy\. Check the signed copies against the approved version\.$/, '$1 ($2, versi $3) telah ditandatangani di atas kertas dan setiap pihak telah memuat naik salinannya. Semak salinan bertandatangan dengan versi yang diluluskan.'],
+  [/^Every side uploaded its signed copy of (\S+)\. A Legal Officer checks them; the agreement is then executed\.$/, 'Setiap pihak telah memuat naik salinan bertandatangan $1. Pegawai Legal akan menyemaknya; kemudian perjanjian dilaksanakan.'],
+  [/^The (asset owner|delivery partner|tenant|other party) uploaded its signed copy of (\S+)\. Upload your side's scan of the same signed agreement, so Legal can check them\.$/, (m) => `${m[1] === 'tenant' ? 'Penyewa' : m[1] === 'other party' ? 'Pihak satu lagi' : PARTY_MS[m[1]]} telah memuat naik salinan bertandatangan ${m[2]}. Muat naik imbasan pihak anda bagi perjanjian bertandatangan yang sama, supaya Legal dapat menyemaknya.`],
+  [/^Legal rejected the signed copies of (\S+): (.+)\. Sign the approved version again if needed; each side uploads its copy again\.$/, 'Legal menolak salinan bertandatangan $1: $2. Tandatangani semula versi yang diluluskan jika perlu; setiap pihak memuat naik salinannya semula.'],
   // Project feasibility review
   [/^(.+?) is waiting for the (.+?) decision\. Open AI Wealth Engine › Project Feasibility › Human Review Workflow\.$/, (m) => `${m[1]} sedang menunggu keputusan ${STAGE_MS[m[2]] ?? m[2]}. Buka AI Wealth Engine › Project Feasibility › Human Review Workflow.`],
   [/^(.+?): (\d+) evidence file\(s\) to verify\. Open AI Wealth Engine › Project Feasibility › Evidence › Human Evidence Verification\.$/, '$1: $2 fail bukti untuk disahkan. Buka AI Wealth Engine › Project Feasibility › Evidence › Human Evidence Verification.'],

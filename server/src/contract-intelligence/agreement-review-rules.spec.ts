@@ -1,5 +1,5 @@
 import { AuthenticatedUser } from '../auth/identity.service';
-import { AgreementForReview, AgreementParty, availableActions, canSeeAgreement, partyActions, projectAgreementStep, reviewBlocker, agreementTypeBlocker, signedCopyCheckBlocker, signedCopyUploadBlocker } from './agreement-review-rules';
+import { AgreementForReview, AgreementParty, availableActions, canSeeAgreement, partyActions, projectAgreementStep, reviewBlocker, agreementTypeBlocker, signedCopiesComplete, signedCopyCheckBlocker, signedCopyUploadBlocker, sidesStillToUpload } from './agreement-review-rules';
 
 function actor(userId: string, role: AuthenticatedUser['role'], organisationId = 'ORG-FELDA', countryNodeId = 'CN-MYS'): AuthenticatedUser {
   return { userId, idpSubjectId: userId, email: `${userId}@example.test`, name: userId, role, countryNodeId, organisationId, assignedRoles: [role] };
@@ -28,7 +28,8 @@ describe('agreement review rules', () => {
     expect(partyActions(orgAdmin, agreement('APPROVED', approved))).toEqual([{ action: 'UPLOAD_SIGNED', label: 'Sign on paper and upload the signed copy' }]);
     expect(signedCopyUploadBlocker(legal, agreement('APPROVED', approved))).toMatch(/drafting organisation/);
     expect(signedCopyUploadBlocker(orgAdmin, { ...agreement('APPROVED', approved), signedCopyPending: true })).toMatch(/already waiting/);
-    expect(signedCopyCheckBlocker(legal, agreement('APPROVED', approved), 'USR-ORGADMIN')).toBeNull();
+    expect(signedCopyCheckBlocker(legal, agreement('APPROVED', approved), 'USR-ORGADMIN')).toMatch(/once every side/);
+    expect(signedCopyCheckBlocker(legal, { ...agreement('APPROVED', approved), signedCopyPending: true }, 'USR-ORGADMIN')).toBeNull();
     expect(signedCopyCheckBlocker(shariah, agreement('APPROVED', approved), 'USR-ORGADMIN')).toMatch(/Legal Officer checks/);
     expect(signedCopyCheckBlocker(actor('USR-IN-HOUSE', 'Legal Officer'), agreement('APPROVED', approved), 'USR-ORGADMIN')).toMatch(/one of the parties/);
   });
@@ -131,16 +132,27 @@ describe('asset partnership agreements', () => {
     expect(reviewBlocker(pdp, revised, 'LEGAL_REVIEW')).toBeNull();
   });
 
-  it('is signed on paper: either side uploads the signed copy, a Legal Officer from outside both checks it', () => {
+  it('is signed on paper: each side uploads its signed copy, then a Legal Officer from outside both checks them', () => {
     const approved = deal('APPROVED', 1, [party('OWNER', 'ORG-ALHIDAYAH', 1), party('PDP', 'ORG-FELCRA', 1)]);
     expect(reviewBlocker(pdp, approved, 'EXECUTION')).toMatch(/cannot move to EXECUTION/);
     expect(partyActions(pdp, approved)).toEqual([{ action: 'UPLOAD_SIGNED', label: 'Sign on paper and upload the signed copy' }]);
     expect(partyActions(owner, approved)).toEqual([{ action: 'UPLOAD_SIGNED', label: 'Sign on paper and upload the signed copy' }]);
     expect(partyActions(actor('USR-OUT', 'Project Sponsor', 'ORG-OTHER'), approved)).toEqual([]);
-    expect(partyActions(owner, { ...approved, signedCopyPending: true })).toEqual([]);
-    expect(signedCopyCheckBlocker(legal, approved, 'USR-UMAR')).toBeNull();
-    expect(signedCopyCheckBlocker({ ...legal, userId: 'USR-UMAR' }, approved, 'USR-UMAR')).toMatch(/uploaded this copy/);
-    expect(signedCopyCheckBlocker(actor('USR-LAW-PDP', 'Legal Officer', 'ORG-FELCRA'), approved, 'USR-AMRAN')).toMatch(/one of the parties/);
+    // The delivery partner uploaded: the owner still uploads theirs, and Legal waits for it.
+    const pdpUploaded = { ...approved, signedCopyPending: true, pendingCopySides: ['PDP'] };
+    expect(sidesStillToUpload(pdpUploaded)).toEqual(['OWNER']);
+    expect(partyActions(pdp, pdpUploaded)).toEqual([]);
+    expect(signedCopyUploadBlocker(pdp, pdpUploaded)).toMatch(/waits for the other side/);
+    expect(partyActions(owner, pdpUploaded)).toEqual([{ action: 'UPLOAD_SIGNED', label: 'Sign on paper and upload the signed copy' }]);
+    expect(signedCopyCheckBlocker(legal, pdpUploaded, ['USR-UMAR'])).toMatch(/once every side/);
+    // Both uploaded: Legal checks them.
+    const bothUploaded = { ...approved, signedCopyPending: true, pendingCopySides: ['PDP', 'OWNER'] };
+    expect(signedCopiesComplete(bothUploaded)).toBe(true);
+    expect(partyActions(owner, bothUploaded)).toEqual([]);
+    expect(signedCopyUploadBlocker(owner, bothUploaded)).toMatch(/waiting for Legal/);
+    expect(signedCopyCheckBlocker(legal, bothUploaded, ['USR-UMAR', 'USR-AMRAN'])).toBeNull();
+    expect(signedCopyCheckBlocker({ ...legal, userId: 'USR-UMAR' }, bothUploaded, ['USR-UMAR', 'USR-AMRAN'])).toMatch(/uploaded a signed copy/);
+    expect(signedCopyCheckBlocker(actor('USR-LAW-PDP', 'Legal Officer', 'ORG-FELCRA'), bothUploaded, ['USR-AMRAN'])).toMatch(/one of the parties/);
   });
 });
 

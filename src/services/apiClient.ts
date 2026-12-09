@@ -2421,8 +2421,10 @@ export interface AgreementDetail extends Omit<AgreementSummary, 'complianceStatu
   viewedBy?: Array<{ userId: string; name: string; role: string; lastViewedAt: string; times: number }>;
   /** Every copy signed on paper and uploaded, newest first. */
   signedCopies?: AgreementSignedCopy[];
-  /** The viewer is a Legal Officer who may check the pending signed copy. */
+  /** The viewer is a Legal Officer who may check the pending signed copies (once every side uploaded its copy). */
   canCheckSignedCopy?: boolean;
+  /** Sides (OWNER, PDP, TENANT) that have not uploaded their signed copy yet; Legal checks once this is empty. */
+  signedCopySidesToUpload?: string[];
   complianceReport: { status?: string; checks?: Array<{ key: string; label: string; pass: boolean; severity: string }> } | null;
   versions: Array<{ id: string; version: number; content: { sections?: Array<{ number: string; title: string; paragraphs: string[] }>; approvedClauseIds?: string[]; shariahRuleIds?: string[] } }>;
   events: Array<{ id: string; eventType: string; fromStatus: string | null; toStatus: string | null; actorId: string; createdAt: string; metadata: { note?: string | null; role?: string; byName?: string; version?: number; versionHash?: string | null; checks?: { fail: string[]; warn: string[] }; aiAssisted?: { runId: string }; override?: { grounds: string[]; reason: string } } | null }>;

@@ -11,7 +11,7 @@ import { PrismaService } from '../prisma.service';
 import { assertTenantScope, tenantScopeFilter } from '../tenancy/tenant-scope';
 import { ContractClauseRetriever } from '../ai/contract-clause-retriever.service';
 import { AGREEMENT_TYPES, AgreementPartyActionDto, AgreementReviewDto, AgreementType, AgreementWizardDto, LeaseAgreementDto, SignedCopyDecisionDto } from './agreement.dto';
-import { agreementTypeBlocker, availableActions, canSeeAgreement, DRAFTER_ROLES, isAgreementReviewer, partyActions, projectAgreementStep, reviewBlocker, signedCopyCheckBlocker, signedCopyUploadBlocker } from './agreement-review-rules';
+import { agreementTypeBlocker, availableActions, canSeeAgreement, DRAFTER_ROLES, isAgreementReviewer, partyActions, projectAgreementStep, reviewBlocker, sidesStillToUpload, signedCopyCheckBlocker, signedCopyUploadBlocker } from './agreement-review-rules';
 import { NotificationService } from '../notifications/notification.service';
 import { UserRole as PrismaUserRole } from '@prisma/client';
 import { D8_JURISDICTIONS, getJurisdictionProfile } from './jurisdiction-profiles';
@@ -241,27 +241,30 @@ export class AgreementGenerationService {
     if (!contract) throw new NotFoundException('Agreement not found');
     if (!canSeeAgreement(actor, contract)) throw new ForbiddenException('Agreement is outside your scope');
     const { signedCopies, ...rest } = contract;
-    const pending = signedCopies.find((copy) => copy.status === 'PENDING');
-    const shape = { ...rest, latestVersion: contract.versions[0]?.version ?? 1, latestVersionAt: contract.versions[0]?.createdAt, signedCopyPending: Boolean(pending) };
+    const pending = signedCopies.filter((copy) => copy.status === 'PENDING');
+    // Each side uploads its own scan of the signed document; Legal checks them once every side has.
+    const pendingCopySides = [...new Set(pending.map((copy) => copy.side).filter((side): side is string => Boolean(side)))];
+    const shape = { ...rest, latestVersion: contract.versions[0]?.version ?? 1, latestVersionAt: contract.versions[0]?.createdAt, signedCopyPending: pending.length > 0, pendingCopySides };
     const signingBlocked = contract.status === 'APPROVED' ? await this.signingBlocker(contract.engagementId) : null;
     const actions = partyActions(actor, shape).filter((item) => !(signingBlocked && item.action === 'UPLOAD_SIGNED'));
     await this.recordView(actor, contract);
     return {
       ...rest, latestVersion: shape.latestVersion, latestVersionAt: shape.latestVersionAt, availableActions: availableActions(actor, shape), partyActions: actions, signingBlocked, viewedBy: await this.viewers(id),
       // Every copy signed on paper and uploaded, newest first; Legal checks the pending one.
-      signedCopies, canCheckSignedCopy: Boolean(pending) && contract.status === 'APPROVED' && signedCopyCheckBlocker(actor, shape, pending!.uploadedBy) === null,
+      signedCopies, signedCopyPending: shape.signedCopyPending, pendingCopySides, signedCopySidesToUpload: contract.status === 'APPROVED' ? sidesStillToUpload(shape) : [],
+      canCheckSignedCopy: pending.length > 0 && contract.status === 'APPROVED' && signedCopyCheckBlocker(actor, shape, pending.map((copy) => copy.uploadedBy)) === null,
     };
   }
 
   /**
-   * Uploads the scan of the approved agreement as signed on paper by every side. Either side (or, for an agreement
-   * without parties, the drafting organisation) uploads it; a Legal Officer then checks it against the approved
-   * version before the agreement is executed.
+   * Uploads the scan of the approved agreement as signed on paper by every side. Each side uploads its own copy
+   * (for an agreement without parties, the drafting organisation uploads the one copy); once every side has, a Legal
+   * Officer checks them against the approved version and each other before the agreement is executed.
    */
   async uploadSignedCopy(actor: AuthenticatedUser, id: string, file: Express.Multer.File | undefined) {
     const contract = await this.get(actor, id);
     if (contract.signingBlocked) throw new ForbiddenException(contract.signingBlocked);
-    const blocked = signedCopyUploadBlocker(actor, { ...contract, signedCopyPending: contract.signedCopies.some((copy) => copy.status === 'PENDING') });
+    const blocked = signedCopyUploadBlocker(actor, contract);
     if (blocked) throw new BadRequestException(blocked);
     if (!file?.buffer?.length) throw new BadRequestException('Choose the PDF of the signed agreement.');
     if (file.size > SIGNED_COPY_MAX_BYTES) throw new BadRequestException('The file is larger than 20 MB. Scan in black and white or at a lower resolution.');
@@ -272,17 +275,22 @@ export class AgreementGenerationService {
     const fileName = (file.originalname || `${contract.contractNumber}-signed.pdf`).replace(/[^\w.\- ]/g, '_').slice(0, 120);
     const copy = await this.prisma.$transaction(async (tx) => {
       // Conditional, so two uploads at once leave one pending copy.
-      if (await tx.agreementSignedCopy.count({ where: { contractId: id, status: 'PENDING' } })) throw new ConflictException('A signed copy is already waiting for Legal to check it.');
+      // Conditional, so two uploads at once leave one pending copy per side.
+      if (await tx.agreementSignedCopy.count({ where: { contractId: id, status: 'PENDING', ...(party ? { side: party.role } : {}) } })) throw new ConflictException(party ? 'Your side already uploaded its signed copy.' : 'A signed copy is already waiting for Legal to check it.');
       const created = await tx.agreementSignedCopy.create({ data: { contractId: id, version, fileName, pdf: new Uint8Array(file.buffer), sha256, uploadedBy: actor.userId, uploadedByName: actor.name, side: party?.role ?? null }, omit: { pdf: true } });
       await tx.contractEvent.create({ data: { contractId: id, eventType: 'SIGNED_COPY_UPLOADED', actorId: actor.userId, metadata: { version, sha256, fileName, role: actor.role, byName: actor.name, note: `Signed copy uploaded${party ? ` by the ${sideName(party.role)}` : ''}: ${fileName}` } } });
       return created;
     });
     await this.auditRecord(actor, 'agreement.signed_copy_uploaded', id, { version, sha256, fileName, side: party?.role ?? null });
-    await this.notifyLegal(contract, `signed-copy-${copy.id}`, 'Signed agreement to check', `${contract.contractNumber} (${contract.title ?? contract.contractType}, version ${version}) was signed on paper and uploaded. Check the signed copy against the approved version.`);
+    const updated = await this.get(actor, id);
+    const complete = updated.signedCopySidesToUpload.length === 0;
+    if (complete) await this.notifyLegal(contract, `signed-copy-${copy.id}`, 'Signed agreement to check', `${contract.contractNumber} (${contract.title ?? contract.contractType}, version ${version}) was signed on paper and every side uploaded its copy. Check the signed copies against the approved version.`);
     for (const other of contract.parties.filter((item) => item.role && item.organisationId && item.organisationId !== actor.organisationId)) {
-      await this.notifyOrganisation(other.organisationId!, contract.countryNodeId, id, `signed-copy-${copy.id}`, 'Agreement: signed copy uploaded', `The signed copy of ${contract.contractNumber} was uploaded. A Legal Officer checks it; the agreement is then executed.`);
+      await this.notifyOrganisation(other.organisationId!, contract.countryNodeId, id, `signed-copy-${copy.id}`, complete ? 'Agreement: signed copy uploaded' : 'Agreement: upload your signed copy', complete
+        ? `Every side uploaded its signed copy of ${contract.contractNumber}. A Legal Officer checks them; the agreement is then executed.`
+        : `The ${sideName(party?.role ?? null)} uploaded its signed copy of ${contract.contractNumber}. Upload your side's scan of the same signed agreement, so Legal can check them.`);
     }
-    return this.get(actor, id);
+    return updated;
   }
 
   /** The file of one uploaded signed copy, for whoever can see the agreement. */
@@ -295,25 +303,28 @@ export class AgreementGenerationService {
   }
 
   /**
-   * A Legal Officer's check of the pending signed copy. Accepted: the agreement is executed and the copy kept, as
-   * uploaded, as the signed agreement (time-stamped and checked regularly). Rejected, with the reason: a new copy
-   * is uploaded.
+   * A Legal Officer's check of the pending signed copies, once every side uploaded its own. The decision covers them
+   * all. Accepted: the agreement is executed and the copy checked is kept, as uploaded, as the signed agreement
+   * (time-stamped and checked regularly); the others stay with it. Rejected, with the reason: every side uploads again.
    */
   async decideSignedCopy(actor: AuthenticatedUser, id: string, copyId: string, input: SignedCopyDecisionDto) {
     const contract = await this.get(actor, id);
     const copy = contract.signedCopies.find((item) => item.id === copyId);
     if (!copy || copy.status !== 'PENDING' || contract.status !== 'APPROVED') throw new BadRequestException('This signed copy is not waiting for a check.');
-    const blocked = signedCopyCheckBlocker(actor, contract, copy.uploadedBy);
+    const pendingCopies = contract.signedCopies.filter((item) => item.status === 'PENDING');
+    const blocked = signedCopyCheckBlocker(actor, contract, pendingCopies.map((item) => item.uploadedBy));
     if (blocked) throw new ForbiddenException(blocked);
     const note = input.note?.trim() || null;
     const accept = input.decision === 'ACCEPT';
     if (!accept && !note) throw new BadRequestException('Say what is wrong with the copy, so the parties can fix it.');
     if (accept && !input.confirmed) throw new BadRequestException('Confirm the copy is complete, matches the approved version and is signed by every side.');
-    if (accept && copy.version !== contract.latestVersion) throw new BadRequestException(`This copy is of version ${copy.version}, but version ${contract.latestVersion} was approved.`);
+    const otherVersion = pendingCopies.find((item) => item.version !== contract.latestVersion);
+    if (accept && otherVersion) throw new BadRequestException(`A copy is of version ${otherVersion.version}, but version ${contract.latestVersion} was approved.`);
     const now = new Date();
     await this.prisma.$transaction(async (tx) => {
-      const decided = await tx.agreementSignedCopy.updateMany({ where: { id: copyId, status: 'PENDING' }, data: { status: accept ? 'ACCEPTED' : 'REJECTED', reviewedBy: actor.userId, reviewedByName: actor.name, reviewedAt: now, reviewNote: note } });
-      if (!decided.count) throw new ConflictException('This signed copy was already checked. Reload the agreement.');
+      const ids = pendingCopies.map((item) => item.id);
+      const decided = await tx.agreementSignedCopy.updateMany({ where: { id: { in: ids }, status: 'PENDING' }, data: { status: accept ? 'ACCEPTED' : 'REJECTED', reviewedBy: actor.userId, reviewedByName: actor.name, reviewedAt: now, reviewNote: note } });
+      if (decided.count !== ids.length) throw new ConflictException('These signed copies were already checked. Reload the agreement.');
       await tx.contractEvent.create({ data: { contractId: id, eventType: accept ? 'SIGNED_COPY_ACCEPTED' : 'SIGNED_COPY_REJECTED', actorId: actor.userId, metadata: { version: copy.version, sha256: copy.sha256, role: actor.role, byName: actor.name, note: note ?? (accept ? 'Signed copy checked and accepted' : undefined) } } });
       if (!accept) return;
       const claimed = await tx.contract.updateMany({ where: { id, status: 'APPROVED' }, data: { status: 'EXECUTION' } });
@@ -329,7 +340,7 @@ export class AgreementGenerationService {
     if (accept && this.signing) void this.signing.timestamp(id).catch((error) => this.logger.warn(`Agreement ${id} not time-stamped yet: ${error instanceof Error ? error.message : String(error)}`));
     const organisations = [...new Set([...contract.parties.filter((item) => item.role && item.organisationId).map((item) => item.organisationId!), ...(contract.parties.some((item) => item.role) ? [] : [contract.organisationId])])];
     for (const organisationId of organisations) {
-      await this.notifyOrganisation(organisationId, contract.countryNodeId, id, `signed-copy-${copyId}-${input.decision}`, accept ? 'Agreement executed' : 'Signed copy rejected', accept ? `Legal accepted the signed copy of ${contract.contractNumber}; the agreement is executed. Next: pay the stamp duty (LHDN STAMPS) within 30 days; the agreement takes effect as written in it.` : `Legal rejected the signed copy of ${contract.contractNumber}: ${note}. Sign the approved version again if needed and upload a new copy.`);
+      await this.notifyOrganisation(organisationId, contract.countryNodeId, id, `signed-copy-${copyId}-${input.decision}`, accept ? 'Agreement executed' : 'Signed copy rejected', accept ? `Legal accepted the signed copy of ${contract.contractNumber}; the agreement is executed. Next: pay the stamp duty (LHDN STAMPS) within 30 days; the agreement takes effect as written in it.` : `Legal rejected the signed copies of ${contract.contractNumber}: ${note}. Sign the approved version again if needed; each side uploads its copy again.`);
     }
     return this.get(actor, id);
   }

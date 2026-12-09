@@ -835,7 +835,7 @@ const LeaseAgreementCard: React.FC<{ lease: AssetLeaseView; onChanged: () => voi
           {canConsent && <button type="button" disabled={busy} onClick={() => act(() => apiClient.agreementPartyAction(agreementId, { action: 'CONSENT' }))} className={primary}>{t('Agree to version {version}', { version: agreement?.latestVersion ?? 1 })}</button>}
           {canSubmit && <button type="button" disabled={busy} onClick={() => act(() => apiClient.reviewAgreement(agreementId, { reviewStatus: 'LEGAL_REVIEW' }))} className={primary}>{t('Send for legal review')}</button>}
           {canRevise && <button type="button" disabled={busy} onClick={() => act(() => apiClient.draftLeaseAgreement(lease.id))} className={primary}>{t('Draft a new version')}</button>}
-          {status === 'APPROVED' && <p className="text-[11px] text-slate-500">{t('Print the agreement (PDF above), and both sides sign it on paper. One side then uploads the scan of every page as one PDF; a Legal Officer checks it.')}</p>}
+          {status === 'APPROVED' && <p className="text-[11px] text-slate-500">{t('Print the agreement (PDF above), and both sides sign it on paper. Each side then uploads its scan of every page as one PDF; once both have, a Legal Officer checks them.')}</p>}
           {lastRejected && <p className="text-[11px] text-rose-700 dark:text-rose-300">{t('Legal rejected the last signed copy: {reason}', { reason: lastRejected.reviewNote ?? '' })}</p>}
           {canUpload && !agreement?.signingBlocked && (
             <div className="space-y-2">
@@ -843,7 +843,7 @@ const LeaseAgreementCard: React.FC<{ lease: AssetLeaseView; onChanged: () => voi
               <button type="button" disabled={busy || !signedFile} onClick={() => signedFile && act(async () => { await apiClient.uploadSignedAgreementCopy(agreementId, signedFile); setSignedFile(null); })} className={primary}>{t('Upload the signed copy')}</button>
             </div>
           )}
-          {pending && <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">{t('Signed copy uploaded by {name}; waiting for Legal to check it.', { name: pending.uploadedByName })}</p>}
+          {pending && <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">{(agreement?.signedCopySidesToUpload ?? []).length ? t('Signed copy uploaded by {name}; waiting for the other side to upload theirs.', { name: copies.filter(copy => copy.status === 'PENDING').map(copy => copy.uploadedByName).join(', ') }) : t('Every side uploaded its signed copy; waiting for Legal to check them.')}</p>}
           {agreement?.signingBlocked && <p className="text-[11px] text-amber-700 dark:text-amber-300">{agreement.signingBlocked}</p>}
           {status === 'EXECUTION' && <button type="button" onClick={() => act(() => apiClient.downloadSignedAgreement(agreementId))} className={secondary}>{t('Signed copy (PDF)')}</button>}
           {status === 'EXECUTION' && <p className="text-[11px] text-slate-500">{t('Pay the stamp duty (LHDN STAMPS) within 30 days of signing.')}</p>}

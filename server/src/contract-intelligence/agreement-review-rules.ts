@@ -57,7 +57,7 @@ export const AGREEMENT_TRANSITIONS: Record<AgreementStatus, Partial<Record<Agree
 export interface AgreementDecision { approverId: string; status: string; decidedAt: Date | null }
 /** A party to an asset partnership agreement (role OWNER or PDP) or a lease agreement (OWNER or TENANT); other agreements have no party roles. */
 export interface AgreementParty { role: string | null; organisationId: string | null; consentedVersion: number | null; signedAt: Date | null }
-export interface AgreementForReview { status: string; createdBy: string; organisationId: string; countryNodeId: string; approvals: AgreementDecision[]; parties?: AgreementParty[]; latestVersion?: number; /** When the latest version was written. */ latestVersionAt?: Date; /** A signed copy is uploaded and waiting for Legal's check. */ signedCopyPending?: boolean }
+export interface AgreementForReview { status: string; createdBy: string; organisationId: string; countryNodeId: string; approvals: AgreementDecision[]; parties?: AgreementParty[]; latestVersion?: number; /** When the latest version was written. */ latestVersionAt?: Date; /** A signed copy is uploaded and waiting for Legal's check. */ signedCopyPending?: boolean; /** The sides (OWNER, PDP, TENANT) whose signed copy is uploaded and waiting. */ pendingCopySides?: string[] }
 export type PartyAction = 'CONSENT' | 'UPLOAD_SIGNED';
 
 const partnershipParties = (agreement: { parties?: AgreementParty[] }) => (agreement.parties ?? []).filter((party) => party.role);
@@ -128,15 +128,31 @@ function actsForParty(actor: AuthenticatedUser, party: AgreementParty | undefine
   return Boolean(party) && ((DRAFTER_ROLES as readonly string[]).includes(actor.role) || signsForTenant);
 }
 
+/** The sides of an agreement with parties that have not uploaded their signed copy yet; empty when every side has. */
+export function sidesStillToUpload(agreement: AgreementForReview): string[] {
+  const uploaded = new Set(agreement.pendingCopySides ?? []);
+  return partnershipParties(agreement).map((party) => party.role!).filter((role) => !uploaded.has(role));
+}
+
+/** Legal checks only once every side has uploaded its signed copy (or, without parties, the one copy is uploaded). */
+export function signedCopiesComplete(agreement: AgreementForReview): boolean {
+  return partnershipParties(agreement).length ? sidesStillToUpload(agreement).length === 0 : Boolean(agreement.signedCopyPending);
+}
+
 /**
  * Why the actor may not upload the paper-signed copy of this agreement, or null when allowed. Agreements are
- * signed on paper: once approved, either side (or, without parties, the drafting organisation) prints it, has it
- * signed, and uploads the scan; a Legal Officer then checks it.
+ * signed on paper: once approved, it is printed and signed, and each side uploads its scan of the signed document
+ * (without parties, the drafting organisation uploads it); a Legal Officer checks them once every side has.
  */
 export function signedCopyUploadBlocker(actor: AuthenticatedUser, agreement: AgreementForReview): string | null {
   if (agreement.status !== 'APPROVED') return 'Only an agreement approved by Legal and Shariah is signed.';
+  if (partnershipParties(agreement).length) {
+    const party = partyOf(actor, agreement);
+    if (!actsForParty(actor, party)) return 'Only the parties to this agreement upload its signed copy.';
+    if ((agreement.pendingCopySides ?? []).includes(party.role!)) return signedCopiesComplete(agreement) ? 'Every side uploaded its signed copy; it is waiting for Legal to check it.' : 'Your side uploaded its signed copy. It waits for the other side to upload theirs.';
+    return null;
+  }
   if (agreement.signedCopyPending) return 'A signed copy is already waiting for Legal to check it.';
-  if (partnershipParties(agreement).length) return actsForParty(actor, partyOf(actor, agreement)) ? null : 'Only the parties to this agreement upload its signed copy.';
   if (!(DRAFTER_ROLES as readonly string[]).includes(actor.role) || !isWithinTenantScope(actor, agreement)) return 'Only the drafting organisation uploads the signed copy of this agreement.';
   return null;
 }
@@ -145,11 +161,12 @@ export function signedCopyUploadBlocker(actor: AuthenticatedUser, agreement: Agr
  * Why the actor may not check an uploaded signed copy, or null when allowed: a Legal Officer of the country, from
  * neither party, who neither drafted the agreement nor uploaded the copy.
  */
-export function signedCopyCheckBlocker(actor: AuthenticatedUser, agreement: AgreementForReview, uploadedBy: string): string | null {
+export function signedCopyCheckBlocker(actor: AuthenticatedUser, agreement: AgreementForReview, uploadedBy: string | string[]): string | null {
   if (!(LEGAL_ROLES as readonly string[]).includes(actor.role)) return 'A Legal Officer checks the signed copy.';
   if (actor.countryNodeId !== agreement.countryNodeId) return 'This agreement is outside your scope.';
   if (partyOf(actor, agreement) || isWithinTenantScope(actor, agreement)) return 'You belong to one of the parties, so a Legal Officer from outside both must check it.';
-  if (actor.userId === uploadedBy || actor.userId === agreement.createdBy) return 'You drafted the agreement or uploaded this copy, so another Legal Officer must check it.';
+  if ([uploadedBy].flat().includes(actor.userId) || actor.userId === agreement.createdBy) return 'You drafted the agreement or uploaded a signed copy, so another Legal Officer must check it.';
+  if (!signedCopiesComplete(agreement)) return 'Legal checks the signed copies once every side has uploaded its copy.';
   return null;
 }
 
