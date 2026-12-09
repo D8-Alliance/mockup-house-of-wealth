@@ -13,6 +13,8 @@ Pelayar
   └── https://how-staging-auth.alhidayahgroup.com.my  → nginx → Keycloak (Docker, port 8080)
 
 Droplet (Ubuntu 24.04, 4 GB)  ──SSL──►  Managed PostgreSQL 16 (pangkalan data: house_of_wealth + keycloak)
+       │
+       └──Tailscale (peribadi)──►  Mac mini pejabat: Ollama (qwen3:14b, nomic-embed-text)
 ```
 
 | Perkhidmatan | Saiz | Anggaran sebulan |
@@ -20,8 +22,8 @@ Droplet (Ubuntu 24.04, 4 GB)  ──SSL──►  Managed PostgreSQL 16 (pangkal
 | Droplet Basic | 2 vCPU, 4 GB RAM, 80 GB SSD | $24 |
 | Managed PostgreSQL | 1 GB RAM, 10 GB, satu nod | $15 |
 | Sandaran droplet mingguan (pilihan) | | lebih kurang $5 |
-| AI (pilihan, langkah 11) | Serverless inference, bayar ikut token | $0–20 |
-| **Jumlah** | | **lebih kurang $40–65** |
+| AI (pilihan, langkah 12) | Ollama di Mac mini pejabat melalui Tailscale | $0 |
+| **Jumlah** | | **lebih kurang $40–45** |
 
 Harga ialah anggaran. Sahkan di halaman harga DigitalOcean. Spaces belum diperlukan pada peringkat ini kerana fail masih disimpan dalam database (item 16, langkah 1).
 
@@ -211,7 +213,7 @@ DEFAULT_ORGANISATION=ORG-PUBLIC
 # Tiada Redis dan worker dalam staging
 WORKER_ENABLED=false
 
-# AI: kosong = mod sandbox (jawapan contoh). Lihat langkah 11.
+# AI: kosong = mod sandbox (jawapan contoh). Lihat langkah 12.
 OPENAI_API_KEY=
 EOF
 chmod 600 .env
@@ -348,19 +350,43 @@ Untuk pengguna lain (Investor, Project Sponsor, Shariah Reviewer dan lain-lain),
 
 ## Langkah 12 (pilihan): AI sebenar
 
-Tanpa `OPENAI_API_KEY`, AI berjalan dalam **mod sandbox** (jawapan contoh). Droplet 4 GB tidak cukup untuk Ollama, jadi gunakan **Serverless Inference DigitalOcean** (bayar ikut token):
+Tanpa `OPENAI_API_KEY`, AI berjalan dalam **mod sandbox** (jawapan contoh). Droplet 4 GB tidak cukup untuk menjalankan model, jadi model dijalankan oleh **Ollama di Mac mini pejabat** (`d8s-mac-mini`). Droplet mencapainya melalui **Tailscale**, iaitu rangkaian peribadi. Ollama tidak dibuka kepada internet atau kepada rangkaian pejabat, kerana Ollama tiada kata laluan.
 
-1. Di DigitalOcean: **Agent Platform / Serverless Inference → Model Access Keys → Create**.
-2. Pilih model daripada senarai dalam console (contoh `llama3.3-70b-instruct`).
-3. Tambah dalam `server/.env`:
-   ```
-   OPENAI_API_URL=https://inference.do-ai.run/v1/chat/completions
-   OPENAI_API_KEY=KUNCI_DARI_DIGITALOCEAN
-   OPENAI_MODEL=llama3.3-70b-instruct
-   ```
-4. `pm2 restart how-api`.
+### 12.1 Mac mini (sudah disediakan)
 
-Nama model dan URL mungkin berubah. Sahkan dalam dokumentasi DigitalOcean. Imej IC dan passport tidak dihantar ke model ini: OCR KYC berjalan dalam pelayan sendiri (tesseract).
+- Ollama.app berjalan pada `127.0.0.1:11434` dengan model `qwen3:14b` (jawapan) dan `nomic-embed-text` (embedding RAG, 768 dimensi).
+- Tailscale dipasang dan log masuk. `tailscale serve --bg --tcp 11434 tcp://localhost:11434` membuka Ollama kepada peranti dalam tailnet sahaja, di `100.80.155.3:11434` (`d8s-mac-mini.taile7d312.ts.net`). Tetapan ini kekal selepas reboot. Untuk menutupnya: `tailscale serve --tcp=11434 off`.
+- Mac tidak tidur: `sudo pmset -a sleep 0 disksleep 0 autorestart 1`. `autorestart` menghidupkan semula Mac selepas bekalan elektrik terputus. Ollama dan Tailscale mesti dibuka semasa log masuk (System Settings → General → Login Items).
+
+Jika Mac mini mati atau Internet pejabat terputus, AI staging gagal; bahagian lain staging tetap berjalan.
+
+### 12.2 Droplet
+
+Sebagai root:
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+tailscale up            # buka pautan yang dipaparkan, log masuk dengan akaun Tailscale yang sama seperti Mac mini
+curl -s http://100.80.155.3:11434/v1/models   # mesti menyenaraikan qwen3:14b dan nomic-embed-text
+```
+
+Sebagai pengguna `how`, tambah dalam `/opt/how/server/.env` (gantikan baris `OPENAI_API_KEY=` yang kosong):
+```
+OPENAI_API_URL=http://100.80.155.3:11434/v1/chat/completions
+OPENAI_API_KEY=ollama
+OPENAI_MODEL=qwen3:14b
+RAG_EMBEDDING_MODEL=nomic-embed-text
+AI_REASONING_EFFORT=none
+```
+`OPENAI_API_KEY` mesti diisi dengan sebarang nilai; jika kosong, backend kembali ke mod sandbox. Ollama tidak menyemaknya. Kemudian `pm2 restart how-api`, dan semak `pm2 logs how-api --lines 20` menunjukkan `openai-compatible` dan `qwen3:14b`.
+
+**Kelajuan:** `qwen3` "berfikir" dahulu secara lalai. `AI_REASONING_EFFORT=none` mematikannya. Dalam ujian chat dengan satu sumber, jawapan mengambil 7 saat tanpa berfikir dan 12 saat dengan berfikir; soalan bebas tanpa format JSON, 4 saat berbanding 28 saat. Tanpa berfikir, model kadang-kadang tidak menulis rujukan `[S1]`; padam baris itu jika mutu jawapan lebih penting daripada kelajuan.
+
+**Memantau masa model:** setiap panggilan model dicatat dalam log backend, contohnya `[AiModel] chat qwen3:14b 7.0 s`, atau `... failed after 240.0 s: ...` jika gagal. Masa ini dikira dari permintaan dihantar hingga jawapan diterima, tidak termasuk menunggu giliran model. Untuk memantau:
+```bash
+pm2 logs how-api | grep AiModel
+```
+
+Imej IC dan passport tidak dihantar ke model: OCR KYC berjalan dalam pelayan sendiri (tesseract).
 
 ## Kemas kini selepas setiap push ke GitHub
 

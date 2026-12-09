@@ -1,5 +1,5 @@
 import { withModelSlot } from './model-gate';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { AiChatRequest, AiChatResponse, AiProviderRequest, AiProviderResponse } from './ai.types';
 
 type JsonObject = Record<string, unknown>;
@@ -188,6 +188,14 @@ export function aiRequestTimeoutMs(): number {
   return Number.isFinite(value) && value > 0 ? value : 240_000;
 }
 
+// AI_REASONING_EFFORT is sent as reasoning_effort when set. With Ollama, "none" turns off the
+// thinking step of models such as qwen3: in a test, a short answer took 28 s with thinking and 4 s without.
+// Empty leaves the field out, so providers that do not know it are unaffected.
+export function reasoningEffortField(): { reasoning_effort?: string } {
+  const effort = process.env.AI_REASONING_EFFORT?.trim();
+  return effort ? { reasoning_effort: effort } : {};
+}
+
 @Injectable()
 export class OpenAiProvider implements AiProvider {
   readonly providerName = 'openai';
@@ -195,11 +203,28 @@ export class OpenAiProvider implements AiProvider {
 
   // Each request holds a model slot while it runs (model-gate.ts), so the chat can tell when the model is busy.
   generate(request: AiProviderRequest): Promise<AiProviderResponse> {
-    return withModelSlot(() => this.generateNow(request));
+    return withModelSlot(() => this.timed(`generate ${request.featureKey}/${request.action}`, () => this.generateNow(request)));
   }
 
   chat(request: AiChatRequest): Promise<AiChatResponse> {
-    return withModelSlot(() => this.chatNow(request));
+    return withModelSlot(() => this.timed('chat', () => this.chatNow(request)));
+  }
+
+  private readonly logger = new Logger('AiModel');
+
+  // Logs how long the model took for each call (from sending the request to the parsed answer, not the
+  // wait for a model slot), so its speed can be watched with `pm2 logs how-api`.
+  private async timed<T>(label: string, call: () => Promise<T>): Promise<T> {
+    const started = Date.now();
+    const seconds = () => ((Date.now() - started) / 1000).toFixed(1);
+    try {
+      const result = await call();
+      this.logger.log(`${label} ${this.modelName} ${seconds()} s`);
+      return result;
+    } catch (error) {
+      this.logger.warn(`${label} ${this.modelName} failed after ${seconds()} s: ${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 
   private async generateNow(request: AiProviderRequest): Promise<AiProviderResponse> {
@@ -216,6 +241,7 @@ export class OpenAiProvider implements AiProvider {
         // Caps the answer: on a CPU model, an unbounded JSON answer can run past the request timeout.
         max_tokens: request.maxTokens ?? (Number(process.env.AI_MAX_TOKENS) || 900),
         response_format: { type: 'json_object' },
+        ...reasoningEffortField(),
         messages: [
            { role: 'system', content: request.systemPrompt ?? 'You are the Wealth Pooling decision-support AI. Return JSON only. Never claim final legal, financial, compliance, Shariah approval, project legitimacy, viability, or investment suitability. A proposed contract, sector, or funding amount is not evidence. If supplied evidence is missing or unverified, return Review Required, confidence LOW/0, critical risk flags, and specific evidence gaps. Only discuss a possible structure when supplied project documents and verified cashflow and asset-backing evidence support it. Every output requires authorised human review. Use only supplied context and state limitations. Return recommendation, confidence, reasoningSummary, riskFlags, dataSources, limitations, and requiresHumanReview.' },
           { role: 'user', content: JSON.stringify({ featureKey: request.featureKey, action: request.action, prompt: request.prompt, context: request.context }) },
@@ -244,6 +270,7 @@ export class OpenAiProvider implements AiProvider {
         // Caps runaway JSON-mode generation (small local models can pad with whitespace until the limit).
         max_tokens: Number(process.env.AI_CHAT_MAX_TOKENS) || 800,
         response_format: { type: 'json_object' },
+        ...reasoningEffortField(),
         messages: [
           { role: 'system', content: CHAT_SYSTEM_PROMPT },
           ...request.history.map((turn) => ({ role: turn.role, content: turn.content })),
