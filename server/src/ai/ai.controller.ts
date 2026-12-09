@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { CurrentUser } from '../auth/current-user.decorator';
@@ -8,14 +8,15 @@ import { FeatureModuleGuard } from '../modules/feature-module.guard';
 import { RequireFeatureModule } from '../modules/feature-module.decorator';
 import { AiService } from './ai.service';
 import { CitationAuditService } from './citation-audit.service';
-import { AiDecisionDto, AssetAdvisorDto, AssetOfferAdvisorDto, PartnershipReviewAssistDto, ChatDto, ContractAdvisorDto, ContractDraftDto, ContractRetrievalDto, DueDiligenceDto, ProjectDueDiligenceDto, RagDocumentDto, RagReviewDto, RagSearchDto, RagSupersedeDto, RagUploadMetadataDto, CitationAuditQueryDto, CitationReviewDto, ShariahAnalyzeDto, ShariahValidationDto } from './ai.dto';
+import { PreparedAnswersService } from './prepared-answers.service';
+import { AiDecisionDto, PrepareAnswerDto, PreparedAnswerQueryDto, PreparedAnswerReviewDto, PreparedAnswerUpdateDto, AssetAdvisorDto, AssetOfferAdvisorDto, PartnershipReviewAssistDto, ChatDto, ContractAdvisorDto, ContractDraftDto, ContractRetrievalDto, DueDiligenceDto, ProjectDueDiligenceDto, RagDocumentDto, RagReviewDto, RagSearchDto, RagSupersedeDto, RagUploadMetadataDto, CitationAuditQueryDto, CitationReviewDto, ShariahAnalyzeDto, ShariahValidationDto } from './ai.dto';
 import { FeasibilityReviewDto } from './project-feasibility.dto';
 
 @Controller('ai')
 @UseGuards(FeatureModuleGuard)
 @RequireFeatureModule('AI_INTELLIGENCE')
 export class AiController {
-  constructor(private readonly ai: AiService, private readonly citations: CitationAuditService) {}
+  constructor(private readonly ai: AiService, private readonly citations: CitationAuditService, private readonly prepared: PreparedAnswersService) {}
 
   // Citation Audit (per-role scope and audit logging live in CitationAuditService).
   @Get('citations')
@@ -40,6 +41,27 @@ export class AiController {
   @Post('citations/:id/review')
   @Roles('Super Admin', 'AI Administrator', 'Country Admin')
   reviewCitation(@CurrentUser() actor: AuthenticatedUser, @Param('id') id: string, @Body() input: CitationReviewDto) { return this.citations.review(actor, id, input); }
+
+  // Prepared answers (knowledge-base managers; the service also checks the role and the country).
+  @Get('prepared-answers')
+  @Roles('Super Admin', 'AI Administrator', 'Country Admin')
+  listPreparedAnswers(@CurrentUser() actor: AuthenticatedUser, @Query() query: PreparedAnswerQueryDto) { return this.prepared.list(actor, query.status); }
+
+  @Post('prepared-answers')
+  @Roles('Super Admin', 'AI Administrator', 'Country Admin')
+  prepareAnswer(@CurrentUser() actor: AuthenticatedUser, @Body() input: PrepareAnswerDto) { return this.ai.prepareAnswer(actor, input); }
+
+  @Post('prepared-answers/:id/regenerate')
+  @Roles('Super Admin', 'AI Administrator', 'Country Admin')
+  regenerateAnswer(@CurrentUser() actor: AuthenticatedUser, @Param('id') id: string, @Body() input: PrepareAnswerDto) { return this.ai.prepareAnswer(actor, input, id); }
+
+  @Patch('prepared-answers/:id')
+  @Roles('Super Admin', 'AI Administrator', 'Country Admin')
+  updatePreparedAnswer(@CurrentUser() actor: AuthenticatedUser, @Param('id') id: string, @Body() input: PreparedAnswerUpdateDto) { return this.prepared.update(actor, id, input); }
+
+  @Post('prepared-answers/:id/review')
+  @Roles('Super Admin', 'AI Administrator', 'Country Admin')
+  reviewPreparedAnswer(@CurrentUser() actor: AuthenticatedUser, @Param('id') id: string, @Body() input: PreparedAnswerReviewDto) { return this.prepared.review(actor, id, input.decision, input.comment); }
 
   @Post('chat') chat(@CurrentUser() actor: AuthenticatedUser, @Body() input: ChatDto) { return this.ai.chat(actor, input); }
 

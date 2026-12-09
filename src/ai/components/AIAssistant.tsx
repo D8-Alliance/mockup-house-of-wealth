@@ -1,8 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, BookOpen, Bot, CheckCircle2, Coins, History, HelpCircle, Plus, Send, Sparkles, X } from 'lucide-react';
+import { AlertCircle, BookOpen, CheckCircle2, Coins, History, HelpCircle, Plus, Send, Sparkles, X } from 'lucide-react';
 import { AIConfidenceBadge } from './AIConfidenceBadge';
+import { FactListCards, factListStarter } from './FactListCards';
+import { AiMark } from './AiMark';
 import { AiGroundingStatus, apiClient, BackendAiCitation, BackendAiConversationSummary, BackendAiMessage } from '../../services/apiClient';
 import { AI_NON_ADVICE_DISCLAIMER } from '../monetisation/aiCreditPricingConfig';
+import { useRBAC } from '../../rbac/RBACContext';
+import { roleNeedsKyc } from '../../kyc/kycLabels';
+import type { UserRole } from '../../rbac/types';
+import { commandLanguage, detectPageCommand, pageReply, requestOpenPage, WEB_PAGE_TAB } from '../pageCommands';
+import { detectSmallTalk, smallTalkLanguage, smallTalkReply } from '../smallTalk';
 
 interface AIAssistantProps {
   userRole: string;
@@ -11,6 +18,8 @@ interface AIAssistantProps {
   currentContext?: string;
   /** Adds this project's approved documents to the knowledge the assistant can cite. */
   projectId?: string;
+  /** Asked as soon as the chat opens, e.g. from the dashboard's Ask AI card. */
+  initialQuestion?: string;
   onClose?: () => void;
 }
 
@@ -90,10 +99,11 @@ const SourceList: React.FC<{ message: BackendAiMessage; openMarker: number | nul
   );
 };
 
-export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, projectId, onClose }) => {
+export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, projectId, initialQuestion, onClose }) => {
   const [credits, setCredits] = useState<number | null>(null);
   const [conversationId, setConversationId] = useState<string | undefined>();
   const [messages, setMessages] = useState<BackendAiMessage[]>([]);
+  const { canAccessTab } = useRBAC();
   const [conversations, setConversations] = useState<BackendAiConversationSummary[]>([]);
   const [showHistory, setShowHistory] = useState(false);
   const [openSource, setOpenSource] = useState<{ messageId: string; marker: number } | null>(null);
@@ -133,9 +143,38 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
     setError('');
   };
 
-  const handleSend = async (queryText?: string) => {
+  // skipPrepared: "not my question" under a prepared answer asks the model instead.
+  const handleSend = async (queryText?: string, skipPrepared = false) => {
     const text = (queryText ?? inputQuery).trim();
     if (!text || isSending) return;
+    // "Siapa anda?", "hai", "terima kasih": answered here at once, without the server, the model or credits.
+    const smallTalk = skipPrepared ? null : detectSmallTalk(text);
+    if (smallTalk) {
+      const now = Date.now();
+      setInputQuery('');
+      setError('');
+      setMessages((current) => [...current,
+        { id: `local-${now}`, conversationId: conversationId || '', role: 'user', content: text, createdAt: new Date(now).toISOString() },
+        { id: `local-${now}-reply`, conversationId: conversationId || '', role: 'assistant', content: smallTalkReply(smallTalk, smallTalkLanguage(text), text), createdAt: new Date(now + 1).toISOString() },
+      ]);
+      return;
+    }
+    // "Buka page register asset": open the page here, without the server, the model or credits.
+    const page = skipPrepared ? null : detectPageCommand(text);
+    if (page) {
+      const tab = WEB_PAGE_TAB[page];
+      // KYC is for investors, PDPs and asset owners; staff have no identity check to open.
+      const opened = !!tab && canAccessTab(tab) && (page !== 'kyc' || roleNeedsKyc(userRole as UserRole));
+      const now = Date.now();
+      setInputQuery('');
+      setError('');
+      setMessages((current) => [...current,
+        { id: `local-${now}`, conversationId: conversationId || '', role: 'user', content: text, createdAt: new Date(now).toISOString() },
+        { id: `local-${now}-reply`, conversationId: conversationId || '', role: 'assistant', content: pageReply(page, opened, commandLanguage(text), 'web'), createdAt: new Date(now + 1).toISOString() },
+      ]);
+      if (opened) requestOpenPage(page);
+      return;
+    }
     setError('');
     setInputQuery('');
     // Optimistic user message; the server's copy replaces it when the conversation is reloaded.
@@ -144,7 +183,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
     setIsSending(true);
     try {
       // Credits are charged by the server, and only when a sourced answer is generated.
-      const response = await apiClient.aiChat({ message: text, conversationId, projectId });
+      const response = await apiClient.aiChat({ message: text, conversationId, projectId, ...(skipPrepared ? { skipPrepared: true } : {}) });
       setConversationId(response.conversationId);
       setMessages((current) => [...current, response.message]);
       refreshConversations();
@@ -158,12 +197,20 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
     }
   };
 
+  // Ask the question this chat was opened with, once (React may run effects twice in development).
+  const askedInitial = useRef(false);
+  useEffect(() => {
+    if (!initialQuestion || askedInitial.current) return;
+    askedInitial.current = true;
+    void handleSend(initialQuestion);
+  }, [initialQuestion]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <div className="flex h-150 w-full max-w-md flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white font-sans text-xs shadow-2xl dark:border-slate-800 dark:bg-slate-900">
       {/* Header */}
       <div className="flex shrink-0 items-center justify-between bg-linear-to-r from-slate-900 to-purple-950 p-4 text-white">
         <div className="flex items-center gap-2.5">
-          <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/20 p-2"><Bot className="h-5 w-5 text-emerald-400" /></div>
+          <AiMark size={38} glow />
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-sm font-black text-white">AI Assistant</h3>
@@ -210,7 +257,16 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
               <div className={`max-w-[90%] rounded-2xl p-3 leading-relaxed ${isUser ? 'rounded-tr-none bg-emerald-600 text-white' : 'rounded-tl-none border border-slate-200 bg-slate-100 text-slate-800 dark:border-slate-700/80 dark:bg-slate-800 dark:text-slate-100'}`}>
                 {isUser
                   ? <p className="whitespace-pre-wrap text-xs">{message.content}</p>
+                  : meta.kind === 'FACT_LIST' && meta.facts
+                  ? <FactListCards content={message.content} facts={meta.facts} compact />
                   : <AnswerText text={message.content} citations={message.citations || []} onCite={(marker) => setOpenSource(openMarker === marker ? null : { messageId: message.id, marker })} />}
+                {!isUser && meta.kind === 'PREPARED' && (
+                  <div className="mt-2 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1.5 text-[10px] text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
+                    <p className="font-bold">Prepared answer, approved by a knowledge-base manager — no credits used</p>
+                    {meta.preparedQuestion && <p>Prepared for: “{meta.preparedQuestion}”</p>}
+                    {meta.question && <button type="button" onClick={() => void handleSend(meta.question, true)} disabled={isSending} className="mt-1 font-bold underline disabled:opacity-50">Not your question? Ask the AI model (uses credits)</button>}
+                  </div>
+                )}
                 {!isUser && grounding && <p className={`mt-2 rounded-lg border px-2 py-1 text-[10px] font-bold ${grounding.className}`}>{grounding.label}</p>}
                 {!isUser && message.citations?.some((citation) => citation.reviewStatus === 'INCORRECT' || citation.reviewStatus === 'IRRELEVANT') && (
                   <p className="mt-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700">A reviewer has flagged a source in this answer — see Sources below.</p>
@@ -236,7 +292,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
       {/* Sample questions */}
       <div className="scrollbar-none flex shrink-0 items-center gap-1.5 overflow-x-auto border-t border-slate-200/80 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-800/60">
         <span className="flex shrink-0 items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-slate-400"><HelpCircle className="h-3 w-3" /> Try:</span>
-        {SAMPLE_QUESTIONS.map((question) => (
+        {[factListStarter(userRole), ...SAMPLE_QUESTIONS].filter((question): question is string => !!question).map((question) => (
           <button key={question} type="button" onClick={() => void handleSend(question)} disabled={isSending} className="shrink-0 whitespace-nowrap rounded-xl border border-slate-200/80 bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-600 hover:bg-emerald-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600">
             {question}
           </button>

@@ -68,7 +68,7 @@ describe('notifications when a feasibility stage is decided', () => {
       $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
     };
     const notifications = { notifyRoles: jest.fn(async () => undefined), notifyUsers: jest.fn(async () => undefined) };
-    const service = new AiService(prisma as never, { recordActor: jest.fn() } as never, {} as never, {} as never, {} as never, {} as never, undefined, undefined, notifications as never);
+    const service = new AiService(prisma as never, { recordActor: jest.fn() } as never, {} as never, {} as never, {} as never, {} as never, undefined, undefined, undefined, notifications as never);
     return { service, notifications };
   }
 

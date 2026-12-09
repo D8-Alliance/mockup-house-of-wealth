@@ -14,6 +14,8 @@ const idTokenKey = 'how-oidc-id-token';
 const forceLoginKey = 'how-oidc-force-login';
 /** Added to the app's address on the way back from Keycloak's logout. */
 export const SIGNED_OUT_PARAM = 'signed_out';
+/** Fired when the sign-in can no longer be renewed (Keycloak session ended): the app shows sign-in again. */
+export const SESSION_ENDED_EVENT = 'how:session-ended';
 
 /**
  * The identity provider's own account pages (Keycloak account console), where users change their
@@ -54,11 +56,34 @@ type TokenResponse = { access_token?: string; expires_in?: number; refresh_token
 export class OidcAuthProvider {
   private session: AuthSession | null = this.readSession();
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
+  private refreshing: Promise<boolean> | null = null;
+
+  constructor() {
+    // A phone pauses the app in the background, and the refresh timer with it: renew on return.
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && (this.session || this.readRefreshToken())) void this.ensureFreshSession();
+      });
+    }
+  }
+
+  /**
+   * A current access token, renewed first when it has expired or is about to (for example after the app sat in the
+   * background with its refresh timer paused). False when there is no sign-in to renew.
+   */
+  async ensureFreshSession(): Promise<boolean> {
+    if (this.session && Date.parse(this.session.expiresAt) - Date.now() > 30_000) return true;
+    if (!this.readRefreshToken()) return Boolean(this.session && Date.parse(this.session.expiresAt) > Date.now());
+    // One renewal at a time, however many requests are waiting for it.
+    this.refreshing ??= this.refreshTokens().finally(() => { this.refreshing = null; });
+    return this.refreshing;
+  }
 
   getAuthState(): AuthState {
     if (!this.session) return { isAuthenticated: false, session: null, mode: 'PRODUCTION', status: 'unauthenticated' };
     if (Date.parse(this.session.expiresAt) <= Date.now()) {
-      this.clearSession();
+      // Only the access token: the refresh token can still renew the sign-in (ensureFreshSession).
+      this.dropAccessToken();
       return { isAuthenticated: false, session: null, mode: 'PRODUCTION', status: 'sessionExpired' };
     }
     return { isAuthenticated: true, session: this.session, mode: 'PRODUCTION', status: 'authenticated' };
@@ -121,6 +146,7 @@ export class OidcAuthProvider {
       return true;
     } catch {
       this.clearSession();
+      window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT));
       return false;
     }
   }
@@ -167,6 +193,11 @@ export class OidcAuthProvider {
       sessionStorage.setItem(refreshKey, JSON.stringify({ token: tokens.refresh_token, expiresAt: refreshExpiresAt }));
     }
     this.scheduleRefresh();
+  }
+
+  private dropAccessToken(): void {
+    this.session = null;
+    sessionStorage.removeItem(storageKey);
   }
 
   private clearSession(): void {

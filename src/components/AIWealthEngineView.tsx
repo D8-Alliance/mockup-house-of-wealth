@@ -46,6 +46,8 @@ import { UpgradePromptBanner } from './revenue/UpgradePromptBanner';
 import { AIUsageDashboard } from '../ai/monetisation/AIUsageDashboard';
 import { AdminAIAnalyticsPanel } from '../ai/monetisation/AdminAIAnalyticsPanel';
 import { AIRagKnowledgeBase } from '../ai/components/AIRagKnowledgeBase';
+import { AIPreparedAnswers } from '../ai/components/AIPreparedAnswers';
+import { AiMark } from '../ai/components/AiMark';
 import { AICitationAudit } from '../ai/components/AICitationAudit';
 import { ShariahReviewInbox } from '../ai/components/ShariahReviewInbox';
 import { BuyAICreditsModal } from '../ai/monetisation/BuyAICreditsModal';
@@ -74,6 +76,7 @@ type AIEngineTab =
   | 'governance-admin'
   | 'admin-ai-analytics'
   | 'rag-knowledge-base'
+  | 'prepared-answers'
   | 'citation-audit';
 
 interface AIWealthEngineViewProps {
@@ -131,15 +134,18 @@ export const AIWealthEngineView: React.FC<AIWealthEngineViewProps> = ({ onNaviga
   const canViewShariahBoard = ['Super Admin', 'Country Admin', 'Organization Admin', 'Shariah Advisor', 'Shariah Reviewer', 'Shariah Committee'].includes(activeUser.role);
   // Mirrors CITATION_AUDIT_VIEWERS in server/src/ai/citation-audit.ts.
   const canViewCitationAudit = ['Super Admin', 'AI Administrator', 'Country Admin', 'Shariah Reviewer', 'Shariah Committee'].includes(activeUser.role);
+  // Mirrors PREPARED_ANSWER_MANAGERS in server/src/ai/ai-prepared-answers.ts.
+  const canManagePreparedAnswers = ['Super Admin', 'AI Administrator', 'Country Admin'].includes(activeUser.role);
   const canViewProjectFeasibility = ['Super Admin', 'Project Sponsor', 'Project Manager', 'Finance Officer', 'Risk Officer', 'Compliance Officer', 'Country Admin', 'Organization Admin', 'AI Model Reviewer', 'Shariah Reviewer', 'Shariah Advisor', 'Shariah Committee'].includes(activeUser.role);
 
   useEffect(() => {
     if (!canViewAiAdministration && (activeTab === 'governance-admin' || activeTab === 'admin-ai-analytics')) setActiveTab('overview');
     if (!canViewProjectFeasibility && activeTab === 'project-analyzer') setActiveTab('overview');
     if (!canViewCitationAudit && activeTab === 'citation-audit') setActiveTab('overview');
+    if (!canManagePreparedAnswers && activeTab === 'prepared-answers') setActiveTab('overview');
     if (!canUseAiTab(activeTab, activeUser.role) || hiddenAiTabs(activeUser.role).includes(activeTab)) setActiveTab('overview');
     if (live && (investorRole ? activeTab === 'pool-optimizer' : activeTab === 'portfolio-analysis' || activeTab === 'scenarios')) setActiveTab('overview');
-  }, [activeTab, activeUser.role, canViewAiAdministration, canViewProjectFeasibility, canViewCitationAudit, live, investorRole]);
+  }, [activeTab, activeUser.role, canViewAiAdministration, canViewProjectFeasibility, canViewCitationAudit, live, investorRole, canManagePreparedAnswers]);
 
   if (aiModuleDisabled) {
     return (
@@ -186,6 +192,7 @@ export const AIWealthEngineView: React.FC<AIWealthEngineViewProps> = ({ onNaviga
        { id: 'admin-ai-analytics' as AIEngineTab, label: 'Admin AI Analytics', icon: <BarChart3 className="w-4 h-4 text-purple-400" />, badge: 'Admin' },
      ] : []),
      { id: 'rag-knowledge-base', label: 'AI Knowledge Base', icon: <FileText className="w-4 h-4 text-purple-400" />, badge: 'RAG' },
+     ...(canManagePreparedAnswers ? [{ id: 'prepared-answers' as AIEngineTab, label: 'Prepared Answers', icon: <Zap className="w-4 h-4 text-sky-500" />, badge: 'FAQ' }] : []),
      ...(canViewCitationAudit ? [{ id: 'citation-audit' as AIEngineTab, label: 'Citation Audit', icon: <ShieldCheck className="w-4 h-4 text-purple-400" />, badge: 'Audit' }] : []),
   ] as { id: AIEngineTab; label: string; icon: React.ReactNode; badge?: string }[]).filter((tab) => !hiddenForRole.includes(tab.id))
     // In the demo these tools run on sample data and say so.
@@ -195,7 +202,7 @@ export const AIWealthEngineView: React.FC<AIWealthEngineViewProps> = ({ onNaviga
   const primaryTabs = tabs.filter(tab => primaryTabIds.includes(tab.id));
   const secondaryTabs = tabs.filter(tab => !primaryTabIds.includes(tab.id));
   const mobileGroups: { label: string; tabs: AIEngineTab[] }[] = [
-    { label: 'Intelligence', tabs: ['project-analyzer', 'investment-matcher', 'portfolio-analysis', 'due-diligence', 'risk-analyzer', 'scenarios', 'pool-optimizer', 'rag-knowledge-base'] },
+    { label: 'Intelligence', tabs: ['project-analyzer', 'investment-matcher', 'portfolio-analysis', 'due-diligence', 'risk-analyzer', 'scenarios', 'pool-optimizer', 'rag-knowledge-base', 'prepared-answers'] },
     { label: 'Islamic Finance', tabs: ['contract-advisor', 'agreement-generation'] },
     { label: 'Governance', tabs: ['shariah-assistant', 'shariah-board', 'governance-admin', 'admin-ai-analytics'] },
     { label: 'Account', tabs: ['ai-credits'] },
@@ -257,7 +264,7 @@ export const AIWealthEngineView: React.FC<AIWealthEngineViewProps> = ({ onNaviga
               onClick={() => setChatOpen(!chatOpen)}
               className="px-4 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold flex items-center gap-2 shadow-lg cursor-pointer"
             >
-              <Bot className="w-4 h-4" />
+              <AiMark size={24} />
               {chatOpen ? 'Close AI Chat' : 'Ask AI Assistant'}
             </button>
           </div>
@@ -428,6 +435,7 @@ export const AIWealthEngineView: React.FC<AIWealthEngineViewProps> = ({ onNaviga
         {activeTab === 'governance-admin' && canViewAiAdministration && <AIGovernanceAdminPanel />}
         {activeTab === 'admin-ai-analytics' && canViewAiAdministration && <AdminAIAnalyticsPanel />}
         {activeTab === 'rag-knowledge-base' && <AIRagKnowledgeBase userRole={activeUser.role} />}
+        {activeTab === 'prepared-answers' && canManagePreparedAnswers && <AIPreparedAnswers />}
         {activeTab === 'citation-audit' && canViewCitationAudit && <AICitationAudit userRole={activeUser.role} />}
       </div>
 

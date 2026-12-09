@@ -14,13 +14,16 @@
     "build:demo": "vite build --mode demo",
     "apk:demo": "node scripts/apk.mjs demo",
     "apk:staging": "node scripts/apk.mjs staging",
-    "apk:icons": "node scripts/apk-icon-sources.mjs && capacitor-assets generate --android",
+    "apk:icons": "node scripts/apk-icon-sources.mjs && capacitor-assets generate --android --ios",
+    "ios:demo": "node scripts/ios.mjs demo",
+    "ios:staging": "node scripts/ios.mjs staging",
     "demo:record": "node scripts/demo-recorder.mjs",
     "demo:sanitize": "node scripts/demo-sanitize.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
     "@capacitor/core": "^8.6.3",
+    "@capacitor/ios": "^8.6.3",
     "@google/genai": "^2.4.0",
     "@tailwindcss/vite": "^4.1.14",
     "@vitejs/plugin-react": "^5.0.4",

@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, ServiceUnavailableException, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Inject, Injectable, Logger, NotFoundException, ServiceUnavailableException, Optional } from '@nestjs/common';
 import { extractFinancialFacts, missingFeasibilityEvidence } from './financial-facts';
 import { AiProviderResponse } from './ai.types';
 import { feasibilityFallback, feasibilityModelContext } from './feasibility-model';
@@ -14,10 +14,16 @@ import { inspectDocument, withStoredChecks } from '../projects/document-integrit
 import { readPdfPageItems } from '../documents/pdf-reader';
 import * as XLSX from 'xlsx';
 import { AiProvider } from './ai.provider';
-import { AiDecisionDto, ChatDto, ContractAdvisorDto, ContractDraftDto, ContractRetrievalDto, DueDiligenceDto, RagDocumentDto, RagReviewDto, RagSearchDto, RagSupersedeDto, RagUploadMetadataDto, ShariahAnalyzeDto, ShariahValidationDto } from './ai.dto';
+import { PreparedAnswersService } from './prepared-answers.service';
+import { MODEL_BUSY_MESSAGE, modelBusy } from './model-gate';
+import { AiDecisionDto, ChatDto, PrepareAnswerDto, ContractAdvisorDto, ContractDraftDto, ContractRetrievalDto, DueDiligenceDto, RagDocumentDto, RagReviewDto, RagSearchDto, RagSupersedeDto, RagUploadMetadataDto, ShariahAnalyzeDto, ShariahValidationDto } from './ai.dto';
 import { scopeOf } from './ai.types';
 import { DECIDING_REVIEW_STAGE, EVIDENCE_NOTIFY_ROLES, EVIDENCE_VERIFIER_ROLES, FEASIBILITY_REVIEW_STAGES, FEASIBILITY_REVIEWER_ROLES, FEASIBILITY_STAGE_LABELS, FeasibilityReviewStage } from './project-feasibility.dto';
 import { NotificationService } from '../notifications/notification.service';
+import { ASSET_OWNER_ROLES, assetsAnswer, detectFactListIntent, detectLanguage, FactAnswer, FactLanguage, FactListKind, openPoolsAnswer, projectsAnswer } from './ai-fact-lists';
+import { AssetRent, EarningsFacts, earningsAnswer, PoolEarning, ProjectEarning } from './ai-earnings';
+import { INVESTOR_ROLES } from '../pools/pool-access';
+import { EARNED_DISTRIBUTION_STATUSES } from '../investments/positions';
 import { GroundedAnswer, groundAnswer, labelSources, noSourcesAnswer } from './ai-citations';
 import { chunkPages, chunkText, cleanPages, expandQuery, extractPdfPages, MIN_KEYWORD_SCORE, queryVariants, RagChunkInput, scoreChunk } from './rag-text';
 import { RAG_EMBEDDING_DIMENSIONS, RagEmbeddingService } from './rag-embedding.service';
@@ -42,6 +48,19 @@ export function otherStageDecidedBy(history: unknown[], userId: string, stage: s
   return null;
 }
 
+/** Earlier messages sent to the model with a chat question; AI_CHAT_HISTORY_MESSAGES overrides the default of 4 (two turns). */
+export function chatHistoryMessages(): number {
+  const value = Number(process.env.AI_CHAT_HISTORY_MESSAGES);
+  return Number.isInteger(value) && value >= 0 ? value : 4;
+}
+
+/** A history message cut to about this many characters, at a word boundary. */
+export function shortenForHistory(text: string, limit: number): string {
+  if (text.length <= limit) return text;
+  const cut = text.slice(0, limit);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), limit * 0.8)).trimEnd()}…`;
+}
+
 /** Evidence states a human reviewer can still verify (ProjectsService.verifyEvidence). */
 const EVIDENCE_AWAITING_VERIFICATION = ['AI_PRECHECKED', 'REQUIRES_REVIEW', 'UPLOADED'];
 /** "Finance Officer" → Finance_Officer, the role names notifications are addressed to. */
@@ -61,6 +80,7 @@ export class AiService {
     // Optional so the AI service still builds where assets are not wired in (tests, worker).
     @Optional() private readonly assets?: AssetsService,
     @Optional() private readonly partnerships?: AssetPartnershipsService,
+    @Optional() private readonly preparedAnswers?: PreparedAnswersService,
     @Optional() private readonly notifications?: NotificationService,
   ) {}
 
@@ -85,11 +105,29 @@ export class AiService {
       assertTenantScope(actor, project, 'Project');
       this.assertProjectSponsorScope(actor, project.projectSponsorId);
     }
-    const sources = labelSources(await this.searchDocuments(actor, { query: input.message, projectId: input.projectId, limit: Number(process.env.AI_CHAT_MAX_SOURCES) || 4 }).catch(() => [] as RagSearchResult[]));
+    // "List the open pools" / "senaraikan projek saya": answered from the database, no model and no credits.
+    const factKind = input.projectId ? null : detectFactListIntent(input.message, actor.role);
+    if (factKind) return this.factListAnswer(actor, input, existing?.id ?? null, conversationId, factKind);
+
+    // "Apa itu zakat?": an approved prepared answer is served at once, without the model or credits.
+    let queryVector: number[] | null = null;
+    if (this.preparedAnswers && !input.projectId && !input.skipPrepared) {
+      const preparedAnswers = this.preparedAnswers;
+      const prepared = await preparedAnswers.findMatch(actor, input.message).catch((error: unknown) => {
+        this.logger.warn(`Prepared answer lookup failed: ${error instanceof Error ? error.message : String(error)}`);
+        return { answer: null, vector: null } as const;
+      });
+      if (prepared.answer) return preparedAnswers.serve(actor, input, existing?.id ?? null, conversationId, prepared.answer, prepared.match);
+      queryVector = prepared.vector;
+    }
+
+    const sources = labelSources(await this.searchDocuments(actor, { query: input.message, projectId: input.projectId, limit: Number(process.env.AI_CHAT_MAX_SOURCES) || 4, ...(queryVector ? { embedding: queryVector } : {}) }).catch(() => [] as RagSearchResult[]));
+    // Only the last turns, shortened: on a CPU model every token of history costs reading time (about 10 tokens a
+    // second), and a long conversation made questions run past the timeout.
     const history = existing
-      ? (await this.prisma.aiMessage.findMany({ where: { conversationId }, orderBy: { createdAt: 'desc' }, take: 6, select: { role: true, content: true } }))
+      ? (await this.prisma.aiMessage.findMany({ where: { conversationId }, orderBy: { createdAt: 'desc' }, take: chatHistoryMessages(), select: { role: true, content: true } }))
         .reverse()
-        .map((message) => ({ role: message.role === 'assistant' ? 'assistant' as const : 'user' as const, content: message.content.slice(0, 2000) }))
+        .map((message) => ({ role: message.role === 'assistant' ? 'assistant' as const : 'user' as const, content: shortenForHistory(message.content, message.role === 'assistant' ? 600 : 400) }))
       : [];
 
     let grounded: GroundedAnswer;
@@ -97,6 +135,8 @@ export class AiService {
     if (!sources.length) {
       grounded = noSourcesAnswer();
     } else {
+      // The model answers one question at a time: say so now rather than wait minutes in its queue and time out.
+      if (modelBusy()) throw new HttpException(MODEL_BUSY_MESSAGE, HttpStatus.TOO_MANY_REQUESTS);
       // Reject unentitled or empty wallets up front; the charge itself happens only after a successful answer.
       await this.membership.assertCanConsume(actor, 'SIMPLE_QUERY');
       // A new conversation does not exist yet; the run is linked when the answer is saved.
@@ -161,6 +201,201 @@ export class AiService {
     if (charge) await this.membership.recordCreditAudit(actor, 'SIMPLE_QUERY', charge, conversationId);
     await this.audit.recordActor(actor, { action: 'ai.chat.answer', resourceType: 'AiMessage', resourceId: message.id, organisationId: actor.organisationId, countryNodeId: actor.countryNodeId, metadata: { conversationId, runId, groundingStatus: grounded.groundingStatus, citationCount: grounded.citations.length, citedDocuments: [...new Set(grounded.citations.map((citation) => citation.source.documentId))] } });
     return { conversationId, runId, message };
+  }
+
+  /**
+   * Prepares a knowledge-base answer for staff to approve: the same retrieval, model and grounding checks as the
+   * chat, run once now so the chat can serve the answer later without waiting. No credits are charged.
+   */
+  async prepareAnswer(actor: AuthenticatedUser, input: PrepareAnswerDto, replaceId?: string) {
+    const preparedAnswers = this.preparedAnswers;
+    if (!preparedAnswers) throw new ServiceUnavailableException('Prepared answers are not available here.');
+    preparedAnswers.assertManager(actor);
+    const question = input.question.trim();
+    const sources = labelSources(await this.searchDocuments(actor, { query: question, limit: Number(process.env.AI_CHAT_MAX_SOURCES) || 4 }));
+    if (!sources.length) throw new BadRequestException('No approved knowledge-base document matches this question. Add and approve the document that answers it, then prepare the answer again.');
+    if (modelBusy()) throw new HttpException(MODEL_BUSY_MESSAGE, HttpStatus.TOO_MANY_REQUESTS);
+    const run = await this.prisma.aiRun.create({ data: { requestId: randomUUID(), featureKey: 'prepared_answer', action: 'GROUNDED_ANSWER', userId: actor.userId, organisationId: actor.organisationId, countryNodeId: actor.countryNodeId, input: { question, sources: sources.map(({ label, result }) => ({ label, chunkId: result.id, documentId: result.documentId, title: result.title, scope: result.scope, retrieval: result.retrieval ?? null, score: result.score ?? null })) }, status: 'RUNNING', provider: this.provider.providerName, model: this.provider.modelName } });
+    let grounded: GroundedAnswer;
+    try {
+      const raw = await this.provider.chat({
+        question,
+        history: [],
+        sources: sources.map(({ label, result }) => ({ label, title: result.title, scope: result.scope, sourceType: result.sourceType, pages: this.pageRange(result), paragraphRefs: result.paragraphRefs ?? [], effectiveFrom: result.effectiveFrom ?? null, text: result.content })),
+      });
+      grounded = groundAnswer(raw, sources);
+      await this.prisma.aiRun.update({ where: { id: run.id }, data: { status: 'COMPLETED', completedAt: new Date(), output: { raw, groundingStatus: grounded.groundingStatus, citedLabels: grounded.citations.map((citation) => citation.label) } as unknown as Prisma.InputJsonValue } });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message.slice(0, 300) : 'unknown error';
+      this.logger.warn(`Prepared answer run ${run.id} failed: ${reason}`);
+      await this.prisma.aiRun.update({ where: { id: run.id }, data: { status: 'FAILED', output: { error: 'AI provider failed', reason } } });
+      throw new ServiceUnavailableException('AI provider is unavailable. Check that the configured Ollama or OpenAI endpoint is running.');
+    }
+    return preparedAnswers.saveDraft(actor, { question, alternatives: input.alternatives ?? [], grounded, runId: run.id, replaceId });
+  }
+
+  /** Answers a fact-list question from the database and saves it in the conversation; nothing is charged. */
+  private async factListAnswer(actor: AuthenticatedUser, input: ChatDto, existingId: string | null, conversationId: string, kind: FactListKind) {
+    const result = await this.loadFactList(actor, kind, detectLanguage(input.message));
+    const askedAt = new Date();
+    const message = await this.prisma.$transaction(async (tx) => {
+      if (existingId) await tx.aiConversation.update({ where: { id: conversationId }, data: { updatedAt: askedAt } });
+      else await tx.aiConversation.create({ data: { id: conversationId, ...scopeOf(actor), title: input.message.slice(0, 80) } });
+      await tx.aiMessage.create({ data: { conversationId, role: 'user', content: input.message, createdAt: askedAt } });
+      return tx.aiMessage.create({
+        data: { conversationId, createdAt: new Date(askedAt.getTime() + 1), role: 'assistant', content: result.answer, metadata: { question: input.message, runId: null, kind: 'FACT_LIST', facts: result.facts } as unknown as Prisma.InputJsonValue },
+        include: { citations: { orderBy: { marker: 'asc' } } },
+      });
+    });
+    await this.audit.recordActor(actor, { action: 'ai.chat.fact_list', resourceType: 'AiMessage', resourceId: message.id, organisationId: actor.organisationId, countryNodeId: actor.countryNodeId, metadata: { conversationId, kind, itemIds: result.facts.items.map((item) => item.id) } });
+    return { conversationId, runId: null, message };
+  }
+
+  private async loadFactList(actor: AuthenticatedUser, kind: FactListKind, language: FactLanguage): Promise<FactAnswer> {
+    if (kind === 'MY_EARNINGS') return earningsAnswer(await this.loadEarnings(actor), language);
+    if (kind === 'OPEN_POOLS') {
+      // The pools an investor can invest in: OPEN, in their country, project neither archived nor suspended.
+      const pools = await this.prisma.wealthPool.findMany({
+        where: { status: 'OPEN', countryNodeId: actor.countryNodeId, project: { archivedAt: null, suspendedAt: null } },
+        take: 50,
+        select: { poolId: true, poolName: true, investmentStructure: true, currency: true, indicativeExpectedReturn: true, closesAt: true, project: { select: { projectName: true, fundingRequired: true } } },
+      });
+      const raised = await this.raisedByPool(pools.map((pool) => pool.poolId));
+      return openPoolsAnswer(pools.map((pool) => ({ poolId: pool.poolId, poolName: pool.poolName, projectName: pool.project.projectName, investmentStructure: pool.investmentStructure, currency: pool.currency, indicativeExpectedReturn: Number(pool.indicativeExpectedReturn), targetAmount: Number(pool.project.fundingRequired), raisedAmount: raised.get(pool.poolId) ?? 0, closesAt: pool.closesAt })), language);
+    }
+    if (kind === 'MY_PROJECTS') {
+      // A sponsor sees the projects they sponsor; a project manager those of their organisation.
+      const owner = actor.role === 'Project Sponsor' ? { projectSponsorId: actor.userId } : { organisationId: actor.organisationId };
+      const projects = await this.prisma.project.findMany({
+        where: { ...owner, countryNodeId: actor.countryNodeId, archivedAt: null },
+        orderBy: { updatedAt: 'desc' },
+        take: 30,
+        select: { projectId: true, projectCode: true, projectName: true, status: true, fundingRequired: true, suspendedAt: true, countryNode: { select: { currency: true } }, pools: { select: { poolId: true, poolName: true, status: true }, orderBy: { createdAt: 'asc' } } },
+      });
+      const raised = await this.raisedByPool(projects.flatMap((project) => project.pools.map((pool) => pool.poolId)));
+      return projectsAnswer(projects.map((project) => ({ projectId: project.projectId, projectCode: project.projectCode, projectName: project.projectName, status: project.status, fundingRequired: Number(project.fundingRequired), currency: project.countryNode?.currency ?? 'MYR', suspended: !!project.suspendedAt, pools: project.pools.map((pool) => ({ ...pool, raisedAmount: raised.get(pool.poolId) ?? 0 })) })), language);
+    }
+    // An asset owner sees the assets they own; an asset manager those of their organisation.
+    const owner = actor.role === 'Asset Owner' ? { ownerUserId: actor.userId } : { organisationId: actor.organisationId };
+    const assets = await this.prisma.asset.findMany({
+      where: { ...owner, countryNodeId: actor.countryNodeId, status: { not: 'WITHDRAWN' } },
+      orderBy: { updatedAt: 'desc' },
+      take: 30,
+      select: { id: true, name: true, assetType: true, status: true, estimatedValue: true, currency: true, intendedUse: true, offeredToPdp: true },
+    });
+    // Income per asset: approved leases (count and monthly rent) and rent paid and confirmed (PAID).
+    const leases = assets.length ? await this.prisma.assetLease.findMany({
+      where: { assetId: { in: assets.map((asset) => asset.id) }, status: { in: ['APPROVED', 'ENDED'] } },
+      select: { assetId: true, status: true, monthlyRent: true, payments: { where: { status: 'PAID' }, select: { amount: true } } },
+    }) : [];
+    const income = new Map<string, { activeLeases: number; monthlyRent: number; rentReceived: number }>();
+    for (const lease of leases) {
+      const entry = income.get(lease.assetId) ?? { activeLeases: 0, monthlyRent: 0, rentReceived: 0 };
+      if (lease.status === 'APPROVED') { entry.activeLeases += 1; entry.monthlyRent += Number(lease.monthlyRent); }
+      entry.rentReceived += lease.payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
+      income.set(lease.assetId, entry);
+    }
+    return assetsAnswer(assets.map((asset) => ({ ...asset, estimatedValue: Number(asset.estimatedValue), ...(income.get(asset.id) ?? { activeLeases: 0, monthlyRent: 0, rentReceived: 0 }) })), language);
+  }
+
+  /** The asker's own income: profit distributed to them, rent from their assets, or their projects' results. */
+  private async loadEarnings(actor: AuthenticatedUser): Promise<EarningsFacts> {
+    const now = new Date();
+    const year = now.getUTCFullYear();
+    const yearStart = new Date(Date.UTC(year, 0, 1));
+    const role = INVESTOR_ROLES.has(actor.role) ? 'INVESTOR' as const : ASSET_OWNER_ROLES.has(actor.role) ? 'ASSET_OWNER' as const : 'SPONSOR' as const;
+
+    // Profit distributed to this user from approved distributions, by pool. Owners and sponsors may hold a pool share too.
+    const allocations = await this.prisma.distributionAllocation.findMany({
+      where: { beneficiaryUserId: actor.userId, distribution: { status: { in: EARNED_DISTRIBUTION_STATUSES } } },
+      select: { amount: true, currency: true, createdAt: true, distribution: { select: { poolId: true, projectId: true } }, payoutInstruction: { select: { status: true } } },
+    });
+    const contributions = role === 'INVESTOR'
+      ? await this.prisma.investmentContribution.findMany({ where: { investorUserId: actor.userId, status: 'POSTED' }, select: { poolId: true, projectId: true, amount: true, currency: true } })
+      : [];
+    const pools = new Map<string, PoolEarning>();
+    const poolEntry = (key: string, currency: string) => {
+      const entry = pools.get(key) ?? { poolId: key, poolName: key, currency, invested: 0, earned: 0, earnedThisYear: 0, paid: 0 };
+      pools.set(key, entry);
+      return entry;
+    };
+    for (const contribution of contributions) poolEntry(contribution.poolId ?? contribution.projectId, contribution.currency).invested += Number(contribution.amount);
+    for (const allocation of allocations) {
+      const entry = poolEntry(allocation.distribution.poolId ?? allocation.distribution.projectId, allocation.currency);
+      const amount = Number(allocation.amount);
+      entry.earned += amount;
+      if (allocation.createdAt >= yearStart) entry.earnedThisYear += amount;
+      if (allocation.payoutInstruction?.status === 'SETTLED') entry.paid += amount;
+    }
+    if (pools.size) {
+      const keys = [...pools.keys()];
+      const [poolNames, projectNames] = await Promise.all([
+        this.prisma.wealthPool.findMany({ where: { poolId: { in: keys } }, select: { poolId: true, poolName: true } }),
+        this.prisma.project.findMany({ where: { projectId: { in: keys } }, select: { projectId: true, projectName: true } }),
+      ]);
+      for (const pool of poolNames) pools.get(pool.poolId)!.poolName = pool.poolName;
+      for (const project of projectNames) pools.get(project.projectId)!.poolName = project.projectName;
+    }
+    const facts: EarningsFacts = { role, year, distributions: [...pools.values()], rent: [], projects: [] };
+
+    if (role === 'ASSET_OWNER') {
+      // Rent from the assets the owner holds (an asset manager: their organisation's), on approved or ended leases.
+      const owner = actor.role === 'Asset Owner' ? { ownerUserId: actor.userId } : { organisationId: actor.organisationId };
+      const assets = await this.prisma.asset.findMany({ where: { ...owner, countryNodeId: actor.countryNodeId }, take: 100, select: { id: true, name: true, currency: true } });
+      const leases = assets.length ? await this.prisma.assetLease.findMany({
+        where: { assetId: { in: assets.map((asset) => asset.id) }, status: { in: ['APPROVED', 'ENDED'] } },
+        select: { assetId: true, status: true, monthlyRent: true, payments: { select: { amount: true, status: true, dueDate: true, paidAt: true, confirmedAt: true } } },
+      }) : [];
+      const rent = new Map<string, AssetRent>(assets.map((asset) => [asset.id, { assetId: asset.id, assetName: asset.name, currency: asset.currency, received: 0, receivedThisYear: 0, awaitingConfirmation: 0, overdue: 0, overdueCount: 0, activeLeases: 0, monthlyRent: 0 }]));
+      for (const lease of leases) {
+        const entry = rent.get(lease.assetId)!;
+        if (lease.status === 'APPROVED') { entry.activeLeases += 1; entry.monthlyRent += Number(lease.monthlyRent); }
+        for (const payment of lease.payments) {
+          const amount = Number(payment.amount);
+          if (payment.status === 'PAID') {
+            entry.received += amount;
+            if ((payment.paidAt ?? payment.confirmedAt ?? payment.dueDate) >= yearStart) entry.receivedThisYear += amount;
+          } else if (payment.status === 'RECORDED') entry.awaitingConfirmation += amount;
+          else if (payment.status === 'DUE' && payment.dueDate < now) { entry.overdue += amount; entry.overdueCount += 1; }
+        }
+      }
+      facts.rent = [...rent.values()];
+    }
+
+    if (role === 'SPONSOR') {
+      const owner = actor.role === 'Project Sponsor' ? { projectSponsorId: actor.userId } : { organisationId: actor.organisationId };
+      const projects = await this.prisma.project.findMany({
+        where: { ...owner, countryNodeId: actor.countryNodeId, archivedAt: null },
+        take: 30,
+        select: { projectId: true, projectName: true, countryNode: { select: { currency: true } } },
+      });
+      const ids = projects.map((project) => project.projectId);
+      const [raised, distributions] = ids.length ? await Promise.all([
+        this.prisma.investmentContribution.groupBy({ by: ['projectId'], where: { projectId: { in: ids }, status: 'POSTED' }, _sum: { amount: true } }),
+        this.prisma.distribution.findMany({ where: { projectId: { in: ids }, status: { in: EARNED_DISTRIBUTION_STATUSES } }, select: { projectId: true, kind: true, netProfit: true, totalAmount: true } }),
+      ]) : [[], []];
+      const raisedBy = new Map(raised.map((row) => [row.projectId, Number(row._sum.amount ?? 0)]));
+      facts.projects = projects.map((project): ProjectEarning => {
+        const periods = distributions.filter((distribution) => distribution.projectId === project.projectId);
+        return {
+          projectId: project.projectId,
+          projectName: project.projectName,
+          currency: project.countryNode?.currency ?? 'MYR',
+          raised: raisedBy.get(project.projectId) ?? 0,
+          periods: periods.length,
+          lossPeriods: periods.filter((period) => period.kind !== 'PROFIT').length,
+          netProfit: periods.reduce((sum, period) => sum + Number(period.netProfit ?? 0), 0),
+          distributedToInvestors: periods.filter((period) => period.kind === 'PROFIT').reduce((sum, period) => sum + Number(period.totalAmount), 0),
+        };
+      });
+    }
+    return facts;
+  }
+
+  private async raisedByPool(poolIds: string[]): Promise<Map<string, number>> {
+    if (!poolIds.length) return new Map();
+    const rows = await this.prisma.investmentContribution.groupBy({ by: ['poolId'], where: { poolId: { in: poolIds }, status: 'POSTED' }, _sum: { amount: true } });
+    return new Map(rows.flatMap((row) => (row.poolId ? [[row.poolId, Number(row._sum.amount ?? 0)] as [string, number]] : [])));
   }
 
   listConversations(actor: AuthenticatedUser) {

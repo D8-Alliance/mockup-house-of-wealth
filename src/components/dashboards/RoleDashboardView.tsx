@@ -5,6 +5,7 @@ import { canInvest, canSeePdpOnboarding, canSubmitProject } from '../../rbac/men
 import { requestProjectRegistration } from '../sponsor/sponsorNavigation';
 import { DashboardActivityPanel } from './DashboardActivityPanel';
 import { DashboardOpenNeedsPanel } from './DashboardOpenNeedsPanel';
+import { AskAiCard } from './AskAiCard';
 import { MY_REVIEWS_ROLES, MyReviewsPanel } from './MyReviewsPanel';
 import { OrganisationKybPanel } from '../../organisations/OrganisationKybPanel';
 import { SafeguardReviewQueue } from '../sponsor/SafeguardReviewQueue';
@@ -265,6 +266,8 @@ export const RoleDashboardView: React.FC<RoleDashboardViewProps> = ({
           <MetricCard label="Active Contracts" value={summary ? summary.contractCount.toString() : pending} sub="Database count" icon={<Clock className="w-5 h-5 text-amber-500" />} />
         </div>
       )}
+
+      <AskAiCard />
 
       {isAuthenticated && MY_REVIEWS_ROLES.includes(currentRole) && <MyReviewsPanel setTab={setTab} />}
 

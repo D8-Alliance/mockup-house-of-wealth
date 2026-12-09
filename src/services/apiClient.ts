@@ -6,6 +6,8 @@ import { AdminAIAnalyticsSummary } from '../ai/monetisation/aiMonetisationTypes'
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || `http://${window.location.hostname}:3001`;
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  // Keycloak tokens last 5 minutes; a phone app back from the background may hold an expired one.
+  await authService.ensureFreshSession().catch(() => false);
   const token = authService.getAuthState().session?.token;
   const isFormData = options.body instanceof FormData;
   let response: Response;
@@ -571,7 +573,7 @@ export const apiClient = {
     method: 'PATCH',
     body: JSON.stringify({ mode }),
   }),
-  aiChat: (input: { message: string; conversationId?: string; projectId?: string }) => request<BackendAiChatResponse>('/ai/chat', {
+  aiChat: (input: { message: string; conversationId?: string; projectId?: string; skipPrepared?: boolean }) => request<BackendAiChatResponse>('/ai/chat', {
     method: 'POST',
     body: JSON.stringify(input),
   }),
@@ -599,6 +601,11 @@ export const apiClient = {
     method: 'POST',
     body: JSON.stringify({ supersededById }),
   }),
+  listPreparedAnswers: (status?: PreparedAnswerStatus) => request<BackendPreparedAnswer[]>(`/ai/prepared-answers${status ? `?status=${status}` : ''}`),
+  prepareAnswer: (input: { question: string; alternatives?: string[] }) => request<BackendPreparedAnswer>('/ai/prepared-answers', { method: 'POST', body: JSON.stringify(input) }),
+  regeneratePreparedAnswer: (id: string, input: { question: string; alternatives?: string[] }) => request<BackendPreparedAnswer>(`/ai/prepared-answers/${encodeURIComponent(id)}/regenerate`, { method: 'POST', body: JSON.stringify(input) }),
+  updatePreparedAnswer: (id: string, input: { question?: string; alternatives?: string[] }) => request<BackendPreparedAnswer>(`/ai/prepared-answers/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(input) }),
+  reviewPreparedAnswer: (id: string, input: { decision: 'APPROVED' | 'REJECTED' | 'RETIRED'; comment?: string }) => request<BackendPreparedAnswer>(`/ai/prepared-answers/${encodeURIComponent(id)}/review`, { method: 'POST', body: JSON.stringify(input) }),
   getRagCountries: () => request<BackendRagCountry[]>('/ai/rag/countries'),
   listRagDocuments: (filter: { scope?: RagScope; projectId?: string; approvalStatus?: string } = {}) => {
     const params = new URLSearchParams(Object.entries(filter).filter(([, value]) => Boolean(value)) as [string, string][]);
@@ -1591,6 +1598,9 @@ export interface BackendAiCitation {
   createdAt: string;
 }
 
+export interface AiFactItem { id: string; kind: 'POOL' | 'PROJECT' | 'ASSET' | 'SUMMARY'; title: string; subtitle?: string; status: string; fields: { label: string; value: string }[] }
+export interface AiFactList { kind: 'OPEN_POOLS' | 'MY_PROJECTS' | 'MY_ASSETS' | 'MY_EARNINGS'; items: AiFactItem[]; asOf: string }
+
 export interface BackendAiMessage {
   id: string;
   conversationId: string;
@@ -1603,9 +1613,59 @@ export interface BackendAiMessage {
     limitations?: string[];
     unsupportedSentences?: string[];
     sourceCount?: number;
+    /** FACT_LIST: answered from the database (open pools, my projects, my assets), not by the model; no credits. */
+    /** PREPARED: an approved prepared answer, served without the model or credits. */
+    kind?: 'FACT_LIST' | 'PREPARED';
+    facts?: AiFactList;
+    question?: string;
+    preparedAnswerId?: string;
+    preparedQuestion?: string;
+    matchedVia?: 'TEXT' | 'EMBEDDING';
+    matchScore?: number;
+    approvedAt?: string | null;
   } | null;
   citations?: BackendAiCitation[];
   createdAt: string;
+}
+
+export type PreparedAnswerStatus = 'DRAFT' | 'APPROVED' | 'REJECTED' | 'RETIRED';
+export interface PreparedCitation {
+  marker: number;
+  sourceLabel: string;
+  chunkId: string;
+  documentId: string;
+  documentTitle: string;
+  sourceType: string;
+  scope: RagScope;
+  pageStart: number | null;
+  pageEnd: number | null;
+  paragraphRefs: string[];
+  quote: string | null;
+  quoteVerified: boolean;
+  excerpt: string;
+  retrievalScore: number | null;
+}
+export interface BackendPreparedAnswer {
+  id: string;
+  question: string;
+  alternatives: string[] | null;
+  answer: string;
+  citations: PreparedCitation[];
+  groundingStatus: AiGroundingStatus;
+  confidence: { level: 'HIGH' | 'MEDIUM' | 'LOW'; scorePercent: number; disclaimer: string } | null;
+  limitations: string[] | null;
+  status: PreparedAnswerStatus;
+  countryNodeId: string;
+  createdBy: string;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  reviewComment: string | null;
+  timesServed: number;
+  lastServedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  /** Titles of cited documents no longer approved and current; the chat does not serve the answer while any remain. */
+  outdatedDocuments?: string[];
 }
 
 export interface BackendAiChatResponse {
