@@ -50,9 +50,9 @@ export const MyReviewsPanel: React.FC<{ setTab: (tab: NavTab) => void }> = ({ se
       detail: `${item.akad === 'IJARAH' ? 'Ijarah' : 'Musharakah'} · ${item.legalApprovedAt ? 'Legal approved, Shariah pending' : item.shariahApprovedAt ? 'Shariah approved, Legal pending' : 'Legal and Shariah pending'}`,
       at: item.updatedAt, open: () => { openPartnership(item.id); setTab('asset-partnerships'); },
     }))));
-    if (has(role, AGREEMENT_REVIEWERS)) queues.push(apiClient.listAgreements().then((list) => list.filter((item) => item.availableActions.length > 0).map((item) => ({
+    if (has(role, AGREEMENT_REVIEWERS)) queues.push(apiClient.listAgreements().then((list) => list.filter((item) => item.availableActions.length > 0 || item.signedCopyToCheck).map((item) => ({
       key: `agr-${item.id}`, kind: 'Agreement' as Kind, title: `${item.title ?? item.contractType} ${item.contractNumber}`,
-      detail: item.availableActions.map((action) => action.label).join(' / '), at: item.updatedAt,
+      detail: item.availableActions.map((action) => action.label).concat(item.signedCopyToCheck ? ['Check the signed copies'] : []).join(' / '), at: item.updatedAt,
       open: () => { openAgreementRecord(item.id); setTab('contracts'); },
     }))));
     if (has(role, KYB_REVIEWERS)) queues.push(apiClient.getPdpReviewQueue('SUBMITTED').then((list) => list.map((item) => ({

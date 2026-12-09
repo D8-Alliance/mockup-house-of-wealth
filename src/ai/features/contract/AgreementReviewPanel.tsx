@@ -40,6 +40,8 @@ const STATUS_STYLES: Record<AgreementStatus, string> = {
 
 // The normal path; CHANGES_REQUESTED sends the agreement back to the drafter between steps.
 const STEPS: AgreementStatus[] = ['DRAFT', 'LEGAL_REVIEW', 'SHARIAH_REVIEW', 'APPROVED', 'EXECUTION'];
+/** In the steps, an approved agreement is being signed on paper. */
+const STEP_LABELS: Partial<Record<AgreementStatus, string>> = { APPROVED: 'Signing' };
 
 const ACTION_STYLES: Record<AgreementAction, string> = {
   LEGAL_REVIEW: 'bg-blue-600 hover:bg-blue-700 text-white',
@@ -169,7 +171,7 @@ export const AgreementReviewPanel: React.FC = () => {
           <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300"><FileSignature className="w-5 h-5" /></div>
           <div>
             <h3 className="text-xl font-extrabold text-slate-900 dark:text-white">Islamic Finance Agreements</h3>
-            <p className="text-xs text-slate-500">Draft → Legal review → Shariah review → Approved → Executed. Create drafts in AI Wealth Engine → Agreement Generation.</p>
+            <p className="text-xs text-slate-500">Draft → Legal review → Shariah review → Signing → Executed. Create drafts in AI Wealth Engine → Agreement Generation.</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -206,7 +208,7 @@ export const AgreementReviewPanel: React.FC = () => {
                 <td className="py-2.5 px-3 text-slate-700 dark:text-slate-200">{item.title || item.contractType}</td>
                 <td className="py-2.5 px-3"><StatusChip status={item.status} /></td>
                 <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap">{formatDateTime(item.updatedAt)}</td>
-                <td className="py-2.5 px-3 text-slate-700 dark:text-slate-200">{[...(item.partyActions ?? []), ...item.availableActions].map((action) => action.label).concat(item.signedCopyToCheck ? ['Check the signed copy'] : []).join(' / ') || (item.signedCopyPending ? 'Signed copy with Legal' : '—')}</td>
+                <td className="py-2.5 px-3 text-slate-700 dark:text-slate-200">{[...(item.partyActions ?? []), ...item.availableActions].map((action) => action.label).concat(item.signedCopyToCheck ? ['Check the signed copies'] : []).join(' / ') || (item.signedCopyPending ? ((item.signedCopySidesToUpload ?? []).length ? 'Waiting for the other side to upload its signed copy' : 'Waiting for Legal to check the signed copies') : '—')}</td>
               </tr>
             ))}
             {!loading && visible.length === 0 && (
@@ -239,7 +241,7 @@ export const AgreementReviewPanel: React.FC = () => {
             {STEPS.map((step, index) => (
               <li key={step} className={`flex items-center gap-2 ${index <= stepIndex ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-400'}`}>
                 <span className={`w-5 h-5 rounded-full flex items-center justify-center ${index <= stepIndex ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-700'}`}>{index + 1}</span>
-                {STATUS_LABELS[step]}
+                {STEP_LABELS[step] ?? STATUS_LABELS[step]}
                 {index < STEPS.length - 1 && <span className="text-slate-300">→</span>}
               </li>
             ))}
@@ -254,7 +256,7 @@ export const AgreementReviewPanel: React.FC = () => {
 
           {parties.length > 0 && (
             <div className="space-y-2">
-              <p className="text-xs text-slate-500">One agreement for both sides of the {isLease ? 'lease' : 'asset partnership'}, now at version {latest}. Both sides agree to the same version before legal review; once approved, both sign it on paper and one side uploads the signed copy.</p>
+              <p className="text-xs text-slate-500">One agreement for both sides of the {isLease ? 'lease' : 'asset partnership'}, now at version {latest}. Both sides agree to the same version before legal review; once approved, both sign it on paper and each side uploads its signed copy for Legal to check.</p>
               <div className="grid sm:grid-cols-2 gap-3 text-xs">
                 {parties.map((party) => (
                   <div key={party.role} className={`rounded-xl p-3 ${party.signedAt || party.consentedVersion === latest ? 'bg-emerald-50 dark:bg-emerald-950/30' : 'bg-slate-50 dark:bg-slate-900/50'}`}>

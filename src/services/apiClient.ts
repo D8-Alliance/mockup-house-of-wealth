@@ -2407,6 +2407,8 @@ export interface AgreementSummary {
   /** A signed copy waits for Legal's check; and whether the viewer is the Legal Officer who may check it. */
   signedCopyPending?: boolean;
   signedCopyToCheck?: boolean;
+  /** Sides that have not uploaded their signed copy yet. */
+  signedCopySidesToUpload?: string[];
   /** Why the parties cannot sign yet (the project awaits the Shariah board's approval). */
   signingBlocked?: string | null;
   engagementId?: string | null;
