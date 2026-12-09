@@ -9,6 +9,7 @@ import { PolicyService } from '../policy/policy.service';
 import { AddProjectTeamMemberDto, CreateProjectAnnouncementDto, CreateProjectPromotionDto, CreateProjectDto, CreateProjectMilestoneDto, UpdateProjectDetailsDto, UpdateProjectMilestoneDto, UpdateProjectStatusDto } from './projects.controller';
 import { assertProjectAccess, assertTenantScope, PROJECT_REVIEWER_ROLES, tenantScopeFilter } from '../tenancy/tenant-scope';
 import { assertProjectUnlocked, hasCurrentFinalApproval, isProjectLocked, REOPENABLE_PROJECT_STATUSES } from './project-lock';
+import { EVIDENCE_VERIFIER_ROLES } from '../ai/project-feasibility.dto';
 import { formatLocalDateTime } from '../tenancy/country-time';
 import { inspectDocument, sha256Hex, withStoredChecks } from './document-integrity';
 import { BadRequestException } from '@nestjs/common';
@@ -342,8 +343,7 @@ export class ProjectsService {
 
   async verifyEvidence(projectId: string, evidenceType: string, user: AuthenticatedUser) {
     // Not the sponsor's own Organization Admin: evidence is verified by someone outside the organisation that submitted it.
-    const reviewerRoles = ['Finance Officer', 'Risk Officer', 'Compliance Officer', 'Shariah Advisor', 'Shariah Reviewer', 'Shariah Committee', 'Country Admin', 'Super Admin'];
-    if (!reviewerRoles.includes(user.role)) throw new ForbiddenException('Only an authorised human reviewer can verify evidence.');
+    if (!EVIDENCE_VERIFIER_ROLES.includes(user.role)) throw new ForbiddenException('Only an authorised human reviewer can verify evidence.');
     const project = await this.getForReview(projectId, user);
     assertProjectUnlocked(project, 'Evidence verification');
     const requirement = await this.prisma.projectEvidenceRequirement.findFirst({ where: { projectId: project.projectId, evidenceType, organisationId: project.organisationId, countryNodeId: project.countryNodeId } });

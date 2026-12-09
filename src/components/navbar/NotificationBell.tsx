@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Bell, CheckCheck } from 'lucide-react';
 import { useRBAC } from '../../rbac/RBACContext';
 import { apiClient, BackendNotification } from '../../services/apiClient';
-import { TAB_FOR_RESOURCE, timeAgo } from '../../notifications/notificationLinks';
+import { prepareNotificationTarget, TAB_FOR_RESOURCE, timeAgo } from '../../notifications/notificationLinks';
 import { NavTab } from '../../types';
 
 const POLL_MS = 60_000;
@@ -37,7 +37,7 @@ export const NotificationBell: React.FC<{ setTab: (tab: NavTab) => void }> = ({ 
   const openItem = (item: BackendNotification) => {
     if (!item.readAt) void apiClient.markNotificationRead(item.id).then(() => { refreshCount(); void load(); }).catch(() => undefined);
     const tab = item.resourceType ? TAB_FOR_RESOURCE[item.resourceType] : undefined;
-    if (tab && canAccessTab(tab)) { setTab(tab); setOpen(false); }
+    if (tab && canAccessTab(tab)) { prepareNotificationTarget(item); setTab(tab); setOpen(false); }
   };
 
   const markAll = () => void apiClient.markAllNotificationsRead().then(() => { refreshCount(); void load(); }).catch(() => undefined);

@@ -4,19 +4,20 @@ import { AiProviderResponse } from './ai.types';
 import { feasibilityFallback, feasibilityModelContext } from './feasibility-model';
 import { AssetsService } from '../assets/assets.service';
 import { createHash, randomUUID } from 'node:crypto';
-import { Prisma } from '@prisma/client';
+import { Prisma, UserRole as PrismaUserRole } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { AuthenticatedUser } from '../auth/identity.service';
 import { PrismaService } from '../prisma.service';
 import { assertTenantScope, tenantScopeFilter, assertProjectAccess } from '../tenancy/tenant-scope';
-import { assertProjectUnlocked } from '../projects/project-lock';
+import { assertProjectUnlocked, LOCKED_PROJECT_STATUSES } from '../projects/project-lock';
 import { inspectDocument, withStoredChecks } from '../projects/document-integrity';
 import { readPdfPageItems } from '../documents/pdf-reader';
 import * as XLSX from 'xlsx';
 import { AiProvider } from './ai.provider';
 import { AiDecisionDto, ChatDto, ContractAdvisorDto, ContractDraftDto, ContractRetrievalDto, DueDiligenceDto, RagDocumentDto, RagReviewDto, RagSearchDto, RagSupersedeDto, RagUploadMetadataDto, ShariahAnalyzeDto, ShariahValidationDto } from './ai.dto';
 import { scopeOf } from './ai.types';
-import { DECIDING_REVIEW_STAGE, FEASIBILITY_REVIEWER_ROLES, FeasibilityReviewStage } from './project-feasibility.dto';
+import { DECIDING_REVIEW_STAGE, EVIDENCE_NOTIFY_ROLES, EVIDENCE_VERIFIER_ROLES, FEASIBILITY_REVIEW_STAGES, FEASIBILITY_REVIEWER_ROLES, FEASIBILITY_STAGE_LABELS, FeasibilityReviewStage } from './project-feasibility.dto';
+import { NotificationService } from '../notifications/notification.service';
 import { GroundedAnswer, groundAnswer, labelSources, noSourcesAnswer } from './ai-citations';
 import { chunkPages, chunkText, cleanPages, expandQuery, extractPdfPages, MIN_KEYWORD_SCORE, queryVariants, RagChunkInput, scoreChunk } from './rag-text';
 import { RAG_EMBEDDING_DIMENSIONS, RagEmbeddingService } from './rag-embedding.service';
@@ -41,6 +42,11 @@ export function otherStageDecidedBy(history: unknown[], userId: string, stage: s
   return null;
 }
 
+/** Evidence states a human reviewer can still verify (ProjectsService.verifyEvidence). */
+const EVIDENCE_AWAITING_VERIFICATION = ['AI_PRECHECKED', 'REQUIRES_REVIEW', 'UPLOADED'];
+/** "Finance Officer" → Finance_Officer, the role names notifications are addressed to. */
+const toPrismaRoles = (roles: readonly string[]) => roles.filter((role) => role !== 'Super Admin').map((role) => role.replace(/ /g, '_') as PrismaUserRole);
+
 @Injectable()
 export class AiService {
   private readonly logger = new Logger(AiService.name);
@@ -55,6 +61,7 @@ export class AiService {
     // Optional so the AI service still builds where assets are not wired in (tests, worker).
     @Optional() private readonly assets?: AssetsService,
     @Optional() private readonly partnerships?: AssetPartnershipsService,
+    @Optional() private readonly notifications?: NotificationService,
   ) {}
 
   /**
@@ -506,6 +513,8 @@ export class AiService {
        await this.prisma.projectEvidenceRequirement.update({ where: { id: requirement.id }, data: { status: finalStatus, verificationStatus: finalStatus, confidenceScore, verificationResult: { analysisId: analysis.id, extractedInformation: enrichedResult, validationResult: finalStatus === 'AI_PRECHECKED' ? 'AI pre-check completed. Human verification is required.' : 'Human verification required.', missingFields, integrityFlags } } });
     }
     await this.audit.recordActor(actor, { action: 'project.document.analyze', resourceType: 'ProjectDocument', resourceId: documentId, organisationId: document.organisationId, countryNodeId: document.countryNodeId, metadata: { analysisId: analysis.id, confidenceScore } });
+    // Evidence of a submitted project goes to the verifiers at once; a draft's evidence waits until it is sent to review.
+    if (requirement && document.project.status !== 'DRAFT') await this.notifyEvidenceToVerify(document.project, `doc:${documentId}`, actor.userId).catch(() => undefined);
      return { ...analysis, ...enrichedResult, missingFields, integrityFlags, validationResult: finalStatus === 'AI_PRECHECKED' ? 'AI pre-check completed. Human verification is required.' : 'Human verification required.', verificationStatus: finalStatus, confidence: { level: confidenceScore >= 70 ? 'MEDIUM' : 'LOW', scorePercent: confidenceScore, disclaimer: 'Text extraction is advisory and requires legal, financial, compliance, and Shariah verification.' } };
   }
 
@@ -622,7 +631,93 @@ export class AiService {
       return updatedRun;
     });
     await this.audit.recordActor(actor, { action: 'project.feasibility.review_decision', resourceType: 'AiRun', resourceId: run.id, organisationId: project.organisationId, countryNodeId: project.countryNodeId, metadata: { projectId, reviewStage: run.reviewStage, targetStage, reviewerId: actor.userId, reviewerRole: actor.role, status: reviewStatus, decision: input.decision, comment: input.comment, supportingEvidence: input.supportingEvidence || [], aiRecommendationIsNotApproval: true } });
+    await this.notifyFeasibilityDecision(project, run.id, run.reviewStage, targetStage, input.decision, actor);
     return { ...updated, humanReviewRequired: true, finalHumanDecisionRecorded: isFinalCommitteeReview, reviewStatus, aiRecommendationIsNotApproval: true, roleResponsibility: this.reviewResponsibility(targetStage) };
+  }
+
+  /**
+   * After a stage is decided: the next stage's reviewers are told it waits for them (and, when the sponsor sends the
+   * analysis to review, the evidence verifiers about files still to verify); a rejection, a request for changes or the
+   * committee's decision goes back to the sponsor. Never throws: the decision is already recorded.
+   */
+  private async notifyFeasibilityDecision(project: { projectId: string; projectName: string; projectSponsorId: string; organisationId: string; countryNodeId: string }, runId: string, fromStage: string, toStage: string, decision: string, actor: AuthenticatedUser) {
+    if (!this.notifications) return;
+    try {
+      const scope = { countryNodeId: project.countryNodeId };
+      if (toStage !== fromStage) {
+        await this.notifications.notifyRoles(toPrismaRoles(FEASIBILITY_REVIEWER_ROLES[toStage as FeasibilityReviewStage] || []), scope, {
+          type: 'PROJECT_REVIEW', title: 'Project review to decide',
+          message: `${project.projectName} is waiting for the ${FEASIBILITY_STAGE_LABELS[toStage] || toStage} decision. Open AI Wealth Engine › Project Feasibility › Human Review Workflow.`,
+          resourceType: 'ProjectFeasibility', resourceId: project.projectId, dedupeKey: `feasibility-stage:${runId}:${toStage}`,
+        }, actor.userId);
+        if (fromStage === 'DRAFT') await this.notifyEvidenceToVerify(project, `run:${runId}`, actor.userId);
+        return;
+      }
+      const outcome: Record<string, string> = { ACCEPTED: 'approved', ACCEPTED_WITH_CONDITIONS: 'approved with conditions', REJECTED: 'rejected', REQUEST_CHANGES: 'changes requested' };
+      await this.notifications.notifyUsers([project.projectSponsorId], {
+        type: 'PROJECT_REVIEW', title: 'Project review decision',
+        message: `${project.projectName}: ${FEASIBILITY_STAGE_LABELS[fromStage] || fromStage} decision recorded (${outcome[decision] || decision}). Open AI Wealth Engine › Project Feasibility to read the comment.`,
+        resourceType: 'Project', resourceId: project.projectId, dedupeKey: `feasibility-decision:${runId}:${fromStage}:${Date.now()}`,
+      });
+    } catch (error) {
+      this.logger.warn(`Could not notify the feasibility review of ${project.projectId}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  /** Tells the evidence verifiers of the country how many of the project's uploaded files still wait for a human check. */
+  private async notifyEvidenceToVerify(project: { projectId: string; projectName: string; countryNodeId: string }, key: string, exceptUserId?: string) {
+    if (!this.notifications) return;
+    const count = await this.prisma.projectEvidenceRequirement.count({ where: { projectId: project.projectId, uploadedDocumentId: { not: null }, status: { in: EVIDENCE_AWAITING_VERIFICATION } } });
+    if (!count) return;
+    await this.notifications.notifyRoles(toPrismaRoles(EVIDENCE_NOTIFY_ROLES), { countryNodeId: project.countryNodeId }, {
+      type: 'PROJECT_REVIEW', title: 'Project evidence to verify',
+      message: `${project.projectName}: ${count} evidence file(s) to verify. Open AI Wealth Engine › Project Feasibility › Evidence › Human Evidence Verification.`,
+      resourceType: 'ProjectEvidence', resourceId: project.projectId, dedupeKey: `evidence-to-verify:${project.projectId}:${key}`,
+    }, exceptUserId);
+  }
+
+  /**
+   * What waits for this reviewer on the dashboard: projects of their country (not their own organisation's) whose
+   * current feasibility stage their role decides and that nobody decided yet, and uploaded evidence not yet verified.
+   */
+  async feasibilityReviewQueue(actor: AuthenticatedUser) {
+    const stages: string[] = FEASIBILITY_REVIEW_STAGES.filter((stage) => stage !== 'DRAFT' && FEASIBILITY_REVIEWER_ROLES[stage].includes(actor.role));
+    const verifies = actor.role !== 'Super Admin' && EVIDENCE_VERIFIER_ROLES.includes(actor.role);
+    if (!stages.length && !verifies) return { reviews: [], evidence: [] };
+    const projects = await this.prisma.project.findMany({ where: { countryNodeId: actor.countryNodeId, organisationId: { not: actor.organisationId }, status: { notIn: ['DRAFT', ...LOCKED_PROJECT_STATUSES] } }, select: { projectId: true, projectCode: true, projectName: true, status: true }, orderBy: { updatedAt: 'desc' }, take: 200 });
+    if (!projects.length) return { reviews: [], evidence: [] };
+    const ids = projects.map((project) => project.projectId);
+    const byId = new Map(projects.map((project) => [project.projectId, project]));
+    const reviews: Array<{ projectId: string; projectCode: string; projectName: string; projectStatus: string; runId: string; stage: string; stageLabel: string; since: string }> = [];
+    if (stages.length) {
+      const revisions = await this.prisma.projectFeasibilityRevision.findMany({ where: { projectId: { in: ids } }, orderBy: { revisionNumber: 'desc' }, select: { projectId: true, aiRun: { select: { id: true, reviewStage: true, reviewHistory: true, createdAt: true } } } });
+      const seen = new Set<string>();
+      for (const revision of revisions) {
+        if (seen.has(revision.projectId)) continue;
+        seen.add(revision.projectId);
+        const run = revision.aiRun;
+        if (!run?.reviewStage || !stages.includes(run.reviewStage)) continue;
+        const history = Array.isArray(run.reviewHistory) ? run.reviewHistory as Array<{ stage?: string; date?: string }> : [];
+        // Already decided at this stage (changes requested or rejected): it waits for the sponsor, not a reviewer.
+        if (history.some((entry) => entry?.stage === run.reviewStage)) continue;
+        if (otherStageDecidedBy(history, actor.userId, run.reviewStage)) continue;
+        const project = byId.get(revision.projectId)!;
+        reviews.push({ projectId: project.projectId, projectCode: project.projectCode, projectName: project.projectName, projectStatus: project.status, runId: run.id, stage: run.reviewStage, stageLabel: FEASIBILITY_STAGE_LABELS[run.reviewStage] || run.reviewStage, since: history.at(-1)?.date ?? run.createdAt.toISOString() });
+      }
+    }
+    const evidence: Array<{ projectId: string; projectCode: string; projectName: string; items: Array<{ evidenceType: string; status: string; documentId: string | null; fileName: string | null }> }> = [];
+    if (verifies) {
+      const requirements = await this.prisma.projectEvidenceRequirement.findMany({ where: { projectId: { in: ids }, uploadedDocumentId: { not: null }, status: { in: EVIDENCE_AWAITING_VERIFICATION } }, orderBy: { updatedAt: 'desc' }, select: { projectId: true, evidenceType: true, status: true, uploadedDocument: { select: { id: true, fileName: true } } } });
+      const grouped = new Map<string, (typeof evidence)[number]>();
+      for (const requirement of requirements) {
+        const project = byId.get(requirement.projectId)!;
+        const group = grouped.get(project.projectId) ?? { projectId: project.projectId, projectCode: project.projectCode, projectName: project.projectName, items: [] };
+        group.items.push({ evidenceType: requirement.evidenceType, status: requirement.status, documentId: requirement.uploadedDocument?.id ?? null, fileName: requirement.uploadedDocument?.fileName ?? null });
+        grouped.set(project.projectId, group);
+      }
+      evidence.push(...grouped.values());
+    }
+    return { reviews, evidence };
   }
 
   private async lockProject(tx: Prisma.TransactionClient, projectId: string) {

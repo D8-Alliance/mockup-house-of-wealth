@@ -95,6 +95,11 @@ export class AiController {
   @Roles('Super Admin', 'AI Administrator', 'Compliance Officer', 'KYC Officer', 'KYB Officer', 'AML Officer', 'Risk Officer', 'Legal Officer', 'Project Sponsor', 'Project Manager', 'Organization Admin', 'Retail Investor', 'HNWI Investor', 'Institutional Investor', 'Corporate Investor', 'Family Office')
   scanProjectDueDiligence(@CurrentUser() actor: AuthenticatedUser, @Body() input: ProjectDueDiligenceDto) { return this.ai.scanProjectDueDiligence(actor, input.projectId); }
 
+  /** The dashboard's "Needs your action": feasibility stages and evidence waiting for this reviewer. */
+  @Get('feasibility/review-queue')
+  @Roles('Finance Officer', 'Risk Officer', 'Compliance Officer', 'Country Admin', 'Shariah Reviewer', 'Shariah Advisor', 'Shariah Committee')
+  feasibilityReviewQueue(@CurrentUser() actor: AuthenticatedUser) { return this.ai.feasibilityReviewQueue(actor); }
+
   @Post('projects/:projectId/feasibility/analyze')
   @Roles('Project Sponsor', 'Project Manager', 'Finance Officer', 'Risk Officer', 'Compliance Officer', 'Country Admin', 'Organization Admin', 'AI Model Reviewer', 'Shariah Reviewer')
   analyzeProjectFeasibility(@CurrentUser() actor: AuthenticatedUser, @Param('projectId') projectId: string) { return this.ai.runProjectFeasibility(actor, projectId); }

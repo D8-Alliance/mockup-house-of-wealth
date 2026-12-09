@@ -19,6 +19,15 @@ export const FEASIBILITY_REVIEWER_ROLES: Record<FeasibilityReviewStage, readonly
   SHARIAH_REVIEW: ['Shariah Reviewer', 'Shariah Advisor', 'Country Admin'],
   INVESTMENT_COMMITTEE_REVIEW: ['Shariah Committee'],
 };
+/** Who may verify uploaded project evidence (Human Evidence Verification); never the sponsor's own organisation. */
+export const EVIDENCE_VERIFIER_ROLES: readonly string[] = ['Finance Officer', 'Risk Officer', 'Compliance Officer', 'Shariah Advisor', 'Shariah Reviewer', 'Shariah Committee', 'Country Admin', 'Super Admin'];
+/** Who is told that evidence waits for verification: the officers who usually check it, and the Country Admin. */
+export const EVIDENCE_NOTIFY_ROLES: readonly string[] = ['Finance Officer', 'Risk Officer', 'Compliance Officer', 'Country Admin'];
+/** The stage names as people read them in notifications. */
+export const FEASIBILITY_STAGE_LABELS: Record<string, string> = {
+  DRAFT: 'sponsor submission', FINANCE_REVIEW: 'finance review', RISK_REVIEW: 'risk review', COMPLIANCE_REVIEW: 'compliance review',
+  SHARIAH_REVIEW: 'Shariah review', INVESTMENT_COMMITTEE_REVIEW: 'Investment Committee review',
+};
 export const FEASIBILITY_REVIEW_DECISIONS = ['ACCEPTED', 'ACCEPTED_WITH_CONDITIONS', 'REJECTED', 'REQUEST_CHANGES'] as const;
 export type FeasibilityReviewDecision = typeof FEASIBILITY_REVIEW_DECISIONS[number];
 

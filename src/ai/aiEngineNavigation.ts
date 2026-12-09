@@ -85,3 +85,19 @@ export function agreementTypesFor<T extends string>(role: UserRole, all: readonl
   const allowed = AGREEMENT_TYPES_BY_ROLE[role];
   return allowed ? all.filter(type => allowed.includes(type)) : [...all];
 }
+
+let preferredProjectSection: string | null = null;
+
+/** The Project Feasibility tab to show first, e.g. Evidence when the dashboard opens evidence to verify. */
+export function preferAiProjectSection(section: string): void {
+  preferredProjectSection = section;
+}
+
+/** The preferred tab, if one was asked for; it stays until clearAiProjectSection, so a re-render reads the same. */
+export function peekAiProjectSection(): string | null {
+  return preferredProjectSection;
+}
+
+export function clearAiProjectSection(): void {
+  preferredProjectSection = null;
+}

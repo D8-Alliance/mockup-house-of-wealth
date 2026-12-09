@@ -3,12 +3,12 @@ import { ChevronRight, ClipboardCheck, RefreshCw } from 'lucide-react';
 import { apiClient } from '../../services/apiClient';
 import { NavTab } from '../../types';
 import { useRBAC } from '../../rbac/RBACContext';
-import { openAgreementRecord, openAiEngineSection } from '../../ai/aiEngineNavigation';
+import { openAgreementRecord, openAiEngineSection, preferAiProject, preferAiProjectSection } from '../../ai/aiEngineNavigation';
 import { openPartnership } from '../../asset-partnerships/partnershipNavigation';
 import { openAdminSection } from '../adminNavigation';
 import { formatDateTime } from '../../utils/platformTime';
 
-type Kind = 'Asset partnership' | 'Agreement' | 'PDP application (KYB)' | 'Organisation (KYB)' | 'Capital / takaful' | 'Asset verification' | 'KYC' | 'Project (Shariah board)' | 'Performance report';
+type Kind = 'Asset partnership' | 'Agreement' | 'PDP application (KYB)' | 'Organisation (KYB)' | 'Capital / takaful' | 'Asset verification' | 'KYC' | 'Project (Shariah board)' | 'Performance report' | 'Project review' | 'Evidence to verify';
 interface ReviewItem { key: string; kind: Kind; title: string; detail: string; at?: string; open: () => void }
 
 const has = (role: string, roles: string[]) => roles.includes(role);
@@ -21,7 +21,17 @@ const SAFEGUARD_REVIEWERS = ['Super Admin', 'Country Admin', 'Finance Officer', 
 /** Auditors verify the quarterly performance reports; their queue is on their Documents tab. */
 const REPORT_AUDITORS = ['Auditor'];
 const SHARIAH_BOARD = ['Super Admin', 'Country Admin', 'Shariah Reviewer', 'Shariah Advisor', 'Shariah Committee'];
-export const MY_REVIEWS_ROLES = [...new Set([...PARTNERSHIP_REVIEWERS, ...AGREEMENT_REVIEWERS, ...KYB_REVIEWERS, ...ASSET_VERIFIERS, ...KYC_REVIEWERS, ...SHARIAH_BOARD, ...SAFEGUARD_REVIEWERS, ...REPORT_AUDITORS])];
+/** Feasibility review stages (Finance → Risk → Compliance → Shariah → Investment Committee) and Human Evidence Verification. */
+export const FEASIBILITY_REVIEWERS = ['Country Admin', 'Finance Officer', 'Risk Officer', 'Compliance Officer', 'Shariah Reviewer', 'Shariah Advisor', 'Shariah Committee'];
+
+/** Opens AI Wealth Engine › Project Feasibility on this project, at the given tab. */
+export function openProjectFeasibility(projectId: string, section: 'review' | 'evidence', setTab: (tab: NavTab) => void) {
+  preferAiProject(projectId);
+  preferAiProjectSection(section);
+  openAiEngineSection('project-analyzer');
+  setTab('ai-engine');
+}
+export const MY_REVIEWS_ROLES = [...new Set([...PARTNERSHIP_REVIEWERS, ...AGREEMENT_REVIEWERS, ...KYB_REVIEWERS, ...ASSET_VERIFIERS, ...KYC_REVIEWERS, ...SHARIAH_BOARD, ...SAFEGUARD_REVIEWERS, ...REPORT_AUDITORS, ...FEASIBILITY_REVIEWERS])];
 
 /**
  * Everything waiting for this reviewer's decision, from every queue the role can act on, in one list
@@ -73,6 +83,17 @@ export const MyReviewsPanel: React.FC<{ setTab: (tab: NavTab) => void }> = ({ se
       key: `rpt-${item.id}`, kind: 'Performance report' as Kind, title: item.projectName ?? item.projectId, detail: `Q${item.quarter} ${item.year}: verify or return it to the sponsor`,
       at: item.submittedAt ?? undefined, open: () => setTab('documents'),
     }))));
+    if (has(role, FEASIBILITY_REVIEWERS)) queues.push(apiClient.getFeasibilityReviewQueue().then((queue) => [
+      ...queue.reviews.map((item) => ({
+        key: `fea-${item.runId}`, kind: 'Project review' as Kind, title: `${item.projectName} (${item.projectCode})`,
+        detail: `Record the ${item.stageLabel} decision`, at: item.since, open: () => openProjectFeasibility(item.projectId, 'review', setTab),
+      })),
+      ...queue.evidence.map((item) => ({
+        key: `evd-${item.projectId}`, kind: 'Evidence to verify' as Kind, title: `${item.projectName} (${item.projectCode})`,
+        detail: `${item.items.length} file${item.items.length === 1 ? '' : 's'} to open and verify: ${item.items.map((file) => file.fileName ?? file.evidenceType.replaceAll('_', ' ')).join(', ')}`,
+        open: () => openProjectFeasibility(item.projectId, 'evidence', setTab),
+      })),
+    ]));
     const results = await Promise.all(queues.map((queue) => queue.catch(() => [] as ReviewItem[])));
     setItems(results.flat().sort((a, b) => (a.at ?? '') < (b.at ?? '') ? -1 : 1));
     setLoading(false);

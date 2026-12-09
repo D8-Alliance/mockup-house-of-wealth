@@ -26,6 +26,9 @@ export const MS_NOTICE_TITLES: Record<string, string> = {
   'Project withdrawn': 'Projek ditarik balik',
   'Project restored': 'Projek dipulihkan',
   'Project suspended': 'Projek digantung',
+  'Project review to decide': 'Semakan projek untuk diputuskan',
+  'Project evidence to verify': 'Bukti projek untuk disahkan',
+  'Project review decision': 'Keputusan semakan projek',
   'Do not transfer for now': 'Jangan pindahkan wang buat masa ini',
   'Tranche release to approve': 'Pelepasan tranche untuk diluluskan',
   'Tranche approved, ready to release': 'Tranche diluluskan, sedia untuk dilepaskan',
@@ -89,8 +92,18 @@ const utility = (kind: string) => UTILITY_MS[kind] ?? kind;
 const owed = (item: string) => (item === 'rent' ? 'sewa' : `bil ${utility(item.replace(/ bill$/, ''))}`);
 const PARTY_MS: Record<string, string> = { 'asset owner': 'Pemilik aset', 'delivery partner': 'Rakan pelaksana' };
 const AGREEMENT_STEP_MS: Record<string, string> = { legal: 'Legal', Shariah: 'Shariah' };
+/** Feasibility review stages and outcomes as the server writes them (ai/project-feasibility.dto.ts). */
+const STAGE_MS: Record<string, string> = {
+  'sponsor submission': 'penghantaran penaja', 'finance review': 'semakan kewangan', 'risk review': 'semakan risiko', 'compliance review': 'semakan pematuhan',
+  'Shariah review': 'semakan Shariah', 'Investment Committee review': 'semakan Jawatankuasa Pelaburan',
+};
+const OUTCOME_MS: Record<string, string> = { approved: 'diluluskan', 'approved with conditions': 'diluluskan dengan syarat', rejected: 'ditolak', 'changes requested': 'perubahan diminta' };
 
 export const MS_NOTICE_PATTERNS: Array<[RegExp, string | ((match: RegExpExecArray) => string)]> = [
+  // Project feasibility review
+  [/^(.+?) is waiting for the (.+?) decision\. Open AI Wealth Engine › Project Feasibility › Human Review Workflow\.$/, (m) => `${m[1]} sedang menunggu keputusan ${STAGE_MS[m[2]] ?? m[2]}. Buka AI Wealth Engine › Project Feasibility › Human Review Workflow.`],
+  [/^(.+?): (\d+) evidence file\(s\) to verify\. Open AI Wealth Engine › Project Feasibility › Evidence › Human Evidence Verification\.$/, '$1: $2 fail bukti untuk disahkan. Buka AI Wealth Engine › Project Feasibility › Evidence › Human Evidence Verification.'],
+  [/^(.+?): (.+?) decision recorded \((.+?)\)\. Open AI Wealth Engine › Project Feasibility to read the comment\.$/, (m) => `${m[1]}: keputusan ${STAGE_MS[m[2]] ?? m[2]} direkodkan (${OUTCOME_MS[m[3]] ?? m[3]}). Buka AI Wealth Engine › Project Feasibility untuk membaca ulasan.`],
   // Leasing: renewals, deposits carried over, utility bills
   [/^(.+?) asks to renew (.+?), from (\S+) for (\d+) months at (.+?) a month \((\S+), renewing (\S+)\)\.$/, '$1 memohon memperbaharui $2, mulai $3 selama $4 bulan pada $5 sebulan ($6, membaharui $7).'],
   [/^(.+?): the owner offers to renew from (\S+) for (\d+) months at (.+?) a month \((\S+), renewing (\S+)\)\.$/, '$1: pemilik menawarkan pembaharuan mulai $2 selama $3 bulan pada $4 sebulan ($5, membaharui $6).'],

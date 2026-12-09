@@ -385,6 +385,10 @@ export const apiClient = {
     formData.append('file', file);
     return request<BackendProjectDocument>(`/projects/${encodeURIComponent(projectId)}/documents`, { method: 'POST', body: formData });
   },
+  /** Opens a project document (e.g. uploaded evidence) in a new tab to read. */
+  openProjectDocument: (projectId: string, documentId: string) => openAuthenticatedFile(`/projects/${encodeURIComponent(projectId)}/documents/${encodeURIComponent(documentId)}/download`),
+  /** Feasibility review stages and evidence verifications waiting for the signed-in reviewer. */
+  getFeasibilityReviewQueue: () => request<FeasibilityReviewQueue>('/ai/feasibility/review-queue'),
   getDocumentVault: () => request<VaultDocumentRow[]>('/projects/document-vault'),
   deleteProjectDocument: (projectId: string, documentId: string) => request<{ id: string }>(`/projects/${encodeURIComponent(projectId)}/documents/${encodeURIComponent(documentId)}`, { method: 'DELETE' }),
   downloadProjectDocument: async (projectId: string, documentId: string) => {
@@ -1671,6 +1675,12 @@ export interface BackendRagSearchResult {
   paragraphRefs?: string[];
   retrieval?: 'keyword' | 'vector' | 'hybrid';
   score?: number;
+}
+
+/** What waits for a project reviewer: feasibility stages their role decides, and uploaded evidence to verify. */
+export interface FeasibilityReviewQueue {
+  reviews: Array<{ projectId: string; projectCode: string; projectName: string; projectStatus: string; runId: string; stage: string; stageLabel: string; since: string }>;
+  evidence: Array<{ projectId: string; projectCode: string; projectName: string; items: Array<{ evidenceType: string; status: string; documentId: string | null; fileName: string | null }> }>;
 }
 
 /** A project document as the Document Vault lists it: metadata only, the file is downloaded separately. */
