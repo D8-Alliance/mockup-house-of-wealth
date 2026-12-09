@@ -573,6 +573,11 @@ export const apiClient = {
     method: 'PATCH',
     body: JSON.stringify({ mode }),
   }),
+  getAiServers: () => request<AiServerList>('/admin/ai-servers'),
+  setActiveAiServer: (key: string) => request<AiServerList>('/admin/ai-servers/active', {
+    method: 'PUT',
+    body: JSON.stringify({ key }),
+  }),
   aiChat: (input: { message: string; conversationId?: string; projectId?: string; skipPrepared?: boolean }) => request<BackendAiChatResponse>('/ai/chat', {
     method: 'POST',
     body: JSON.stringify(input),
@@ -1387,6 +1392,26 @@ export interface RoleAvailabilityEntry {
   locked: boolean;
   /** Why a locked role cannot be switched (static demo: no recorded screens). */
   note?: string;
+}
+
+/** An AI server listed in the backend's AI_SERVERS, with a live check (server/src/ai/ai-server.service.ts). */
+export interface AiServerStatus {
+  key: string;
+  label: string;
+  host: string;
+  model: string;
+  reasoningEffort: string | null;
+  active: boolean;
+  reachable: boolean;
+  modelAvailable: boolean;
+  responseMs: number | null;
+  error: string | null;
+}
+
+export interface AiServerList {
+  configured: boolean;
+  activeKey: string;
+  servers: AiServerStatus[];
 }
 
 export interface FeatureModule {
