@@ -293,3 +293,14 @@ Bila sistem luar perlu membaca data platform, bina kunci API (disimpan selamat, 
 3. **Dua bahasa:** satu jawapan dalam satu bahasa sahaja (ikut bahasa model). Pertimbangkan versi Melayu dan Inggeris untuk soalan yang sama.
 4. **Notifikasi:** pengurus tidak dimaklumkan apabila dokumen yang dipetik digantikan; mereka perlu melihat amaran di Prepared Answers.
 5. **Laporan:** soalan yang paling kerap ditanya tetapi belum ada jawapan siap, sebagai cadangan soalan baharu.
+
+## 28. PWA mini-app (/m)
+
+- **Siap (10 Disember 2026):** /m boleh dipasang pada skrin utama (manifest, ikon, service worker, kad Pasang di Utama). Lihat DOKUMENTASI_SISTEM.md 5.24.
+- **Fail:** `public/m.webmanifest`, `public/m-sw.js`, `public/pwa/`, `src/mobile/pwa.ts`, `src/mobile/InstallAppCard.tsx`, `scripts/pwa-icons.mjs`
+
+**Belum siap:**
+1. **Uji di staging:** Chrome Android (butang Pasang, buka dari skrin utama, log masuk Keycloak kembali ke aplikasi, mod kapal terbang menunjukkan "Tiada sambungan") dan Safari iPhone (Add to Home Screen, log masuk).
+2. **Log masuk di iPhone (PWA):** iOS kadang-kadang membuka halaman Keycloak di luar aplikasi yang dipasang dan tidak kembali kepadanya. Jika berlaku, perlu ubah aliran log masuk untuk PWA iOS.
+3. **Notifikasi push dalam PWA:** `firebase-messaging-sw.js` didaftarkan berasingan (skop `/`). Uji sama ada notifikasi sampai bila /m dipasang, terutamanya di iPhone (iOS 16.4+, hanya selepas dipasang).
+4. **Nginx staging:** semak `/m.webmanifest` dihantar sebagai `application/manifest+json` dan `/m-sw.js` tidak disimpan lama dalam cache (`Cache-Control: no-cache`).

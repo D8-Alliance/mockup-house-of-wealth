@@ -4,6 +4,7 @@ import './index.css';
 import {installPlatformTimeZone} from './utils/platformTime';
 import {IS_STATIC_DEMO} from './services/apiFetch';
 import {isMobileApp} from './mobile/mobilePath';
+import {setUpMiniAppPwa} from './mobile/pwa';
 import {ErrorBoundary} from './components/ErrorBoundary';
 
 // After a deploy the old script files are gone. A page loaded from an older copy of index.html then fails to load
@@ -39,6 +40,8 @@ if (import.meta.env.VITE_APK === 'true' && !isMobileApp()) window.history.replac
 const mobile = isMobileApp();
 // Only the mini-app follows the phone's dark mode (see the dark variant in index.css); the web app stays light.
 if (mobile) document.documentElement.classList.add('mini-app');
+// The mini-app can be installed on the home screen (manifest, service worker, install offer).
+if (mobile) setUpMiniAppPwa();
 
 /** Instead of a blank screen when the mini-app fails: what went wrong and a way back in. Bilingual, as the language setting may not have loaded. */
 const MobileCrash = (error: Error | null) => (
