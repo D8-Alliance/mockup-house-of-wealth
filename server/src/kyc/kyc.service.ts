@@ -6,13 +6,18 @@ import { AuditService } from '../audit/audit.service';
 import { AuthenticatedUser } from '../auth/identity.service';
 import { PrismaService } from '../prisma.service';
 import { CHECK_RESULT_SELECT, KycChecksService } from './checks/kyc-checks.service';
-import { KycReviewDto, SaveKycDraftDto } from './kyc.dto';
+import { AddressChangeReviewDto, KycReviewDto, SaveKycDraftDto } from './kyc.dto';
+import { addressChangeProblem, AddressChangeStatus, normaliseAddress } from './kyc-address-change';
 import { idNumberHash, protectIdNumber, revealIdNumber } from './kyc-identity-crypto';
 import { idDocumentHasExpiry, KYC_DOCUMENT_TYPES, KYC_EDITABLE_STATUSES, KYC_MAX_REJECTED_APPLICATIONS, KYC_OPEN_STATUSES, KycStatus, kycSubmissionGaps, kycReviewScope, maskIdNumber, normalizeIdNumber, requiredKycDocuments } from './kyc-workflow';
 
 // File bytes are never returned in JSON; they are served only by the download endpoints.
 const DOCUMENT_SELECT = { id: true, documentType: true, fileName: true, mimeType: true, fileSize: true, sha256: true, createdAt: true } satisfies Prisma.KycDocumentSelect;
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
+const ADDRESS_CHANGE_SELECT = {
+  id: true, requestNumber: true, applicationId: true, userId: true, userEmail: true, organisationId: true, countryNodeId: true, previousAddress: true, newAddress: true, status: true,
+  proofFileName: true, proofMimeType: true, proofFileSize: true, proofSha256: true, reviewedAt: true, reviewComment: true, createdAt: true,
+} satisfies Prisma.KycAddressChangeSelect;
 
 /**
  * The real file type from its first bytes. The browser-supplied type and the
@@ -253,6 +258,99 @@ export class KycService {
       throw new ConflictException('Automated checks raised warnings. Review them and confirm you have checked them before approving.');
     }
     return { failedChecks, warningsAcknowledged: hasWarnings, overrideReason: undefined };
+  }
+
+  // ---- Address change after verification ------------------------------------
+
+  /** The caller's address change requests, newest first (no file bytes). */
+  async myAddressChanges(actor: AuthenticatedUser) {
+    return this.prisma.kycAddressChange.findMany({ where: { userId: actor.userId }, orderBy: { createdAt: 'desc' }, take: 10, select: ADDRESS_CHANGE_SELECT });
+  }
+
+  /** A verified user asks for a new residential address; it applies only once a KYC officer approves the proof. */
+  async requestAddressChange(actor: AuthenticatedUser, newAddress: string, file: Express.Multer.File | undefined) {
+    const application = await this.prisma.kycApplication.findFirst({ where: { userId: actor.userId }, orderBy: { createdAt: 'desc' } });
+    if (application?.status !== 'APPROVED') throw new BadRequestException('Your identity must be verified before you can change your address. Until then, change it in your identity verification.');
+    const problem = addressChangeProblem(application.residentialAddress, newAddress);
+    if (problem) throw new BadRequestException(problem);
+    if (!file) throw new BadRequestException('A proof of address (JPG, PNG or PDF) is required.');
+    if (!ALLOWED_MIME_TYPES.includes(file.mimetype)) throw new BadRequestException('Only JPG, PNG or PDF files are accepted.');
+    const actualType = detectDocumentType(file.buffer);
+    if (!actualType) throw new BadRequestException('The file is not a valid JPG, PNG or PDF. Upload the original photo or scan.');
+    let created;
+    try {
+      created = await this.prisma.kycAddressChange.create({
+        data: {
+          requestNumber: `ADDR-${new Date().getUTCFullYear()}-${randomUUID().slice(0, 8).toUpperCase()}`,
+          applicationId: application.id, userId: actor.userId, userEmail: actor.email, organisationId: application.organisationId, countryNodeId: application.countryNodeId,
+          previousAddress: application.residentialAddress, newAddress: normaliseAddress(newAddress),
+          proofFileName: file.originalname, proofMimeType: actualType, proofFileSize: file.size, proofContent: new Uint8Array(file.buffer), proofSha256: createHash('sha256').update(file.buffer).digest('hex'),
+        },
+        select: ADDRESS_CHANGE_SELECT,
+      });
+    } catch (error) {
+      // KycAddressChange_userId_pending_key: one request waits for review at a time.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('You already have an address change waiting for review. Cancel it to send a different one.');
+      throw error;
+    }
+    await this.audit.recordActor(actor, { action: 'kyc.address_change.request', resourceType: 'KycAddressChange', resourceId: created.id, organisationId: application.organisationId, countryNodeId: application.countryNodeId, metadata: { requestNumber: created.requestNumber, applicationId: application.id, sha256: created.proofSha256 } });
+    return created;
+  }
+
+  async cancelAddressChange(actor: AuthenticatedUser, id: string) {
+    const updated = await this.prisma.kycAddressChange.updateMany({ where: { id, userId: actor.userId, status: 'PENDING' }, data: { status: 'CANCELLED' } });
+    if (!updated.count) throw new NotFoundException('No address change waiting for review was found.');
+    const request = await this.prisma.kycAddressChange.findUniqueOrThrow({ where: { id }, select: ADDRESS_CHANGE_SELECT });
+    await this.audit.recordActor(actor, { action: 'kyc.address_change.cancel', resourceType: 'KycAddressChange', resourceId: id, organisationId: request.organisationId, countryNodeId: request.countryNodeId, metadata: { requestNumber: request.requestNumber } });
+    return request;
+  }
+
+  async downloadMyAddressProof(actor: AuthenticatedUser, id: string) {
+    const request = await this.prisma.kycAddressChange.findFirst({ where: { id, userId: actor.userId } });
+    if (!request) throw new NotFoundException('Address change not found');
+    return { fileName: request.proofFileName, mimeType: request.proofMimeType, fileContent: request.proofContent };
+  }
+
+  /** Address changes for the reviewer's country node (Super Admin: all), oldest first, with the applicant's name. */
+  async listAddressChanges(actor: AuthenticatedUser, status: AddressChangeStatus = 'PENDING') {
+    return this.prisma.kycAddressChange.findMany({
+      where: { status, ...this.reviewScope(actor) },
+      orderBy: { createdAt: status === 'PENDING' ? 'asc' : 'desc' },
+      take: 200,
+      select: { ...ADDRESS_CHANGE_SELECT, application: { select: { applicationNumber: true, fullName: true } } },
+    });
+  }
+
+  async downloadAddressProofForReview(actor: AuthenticatedUser, id: string) {
+    const request = await this.prisma.kycAddressChange.findFirst({ where: { id, ...this.reviewScope(actor) } });
+    if (!request) throw new NotFoundException('Address change not found');
+    await this.audit.recordActor(actor, { action: 'kyc.address_change.proof_download', resourceType: 'KycAddressChange', resourceId: id, organisationId: request.organisationId, countryNodeId: request.countryNodeId, metadata: { requestNumber: request.requestNumber } });
+    return { fileName: request.proofFileName, mimeType: request.proofMimeType, fileContent: request.proofContent };
+  }
+
+  async reviewAddressChange(actor: AuthenticatedUser, id: string, input: AddressChangeReviewDto) {
+    const request = await this.prisma.kycAddressChange.findFirst({ where: { id, ...this.reviewScope(actor) } });
+    if (!request) throw new NotFoundException('Address change not found');
+    if (request.userId === actor.userId) throw new ForbiddenException('You cannot review your own address change.');
+    if (request.status !== 'PENDING') throw new BadRequestException('This address change is not awaiting review.');
+    const comment = input.comment.trim();
+    if (comment.length < 5) throw new BadRequestException('A review comment of at least 5 characters is required.');
+    const reviewedAt = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      // Conditional on status so two reviewers, or a cancel, cannot both win.
+      const updated = await tx.kycAddressChange.updateMany({ where: { id, status: 'PENDING' }, data: { status: input.decision, reviewedAt, reviewedBy: actor.userId, reviewComment: comment } });
+      if (!updated.count) throw new ConflictException('This address change was already decided or cancelled.');
+      if (input.decision === 'APPROVED') {
+        const applied = await tx.kycApplication.updateMany({ where: { id: request.applicationId, status: 'APPROVED' }, data: { residentialAddress: request.newAddress } });
+        if (!applied.count) throw new ConflictException('The identity verification of this user is no longer approved, so the address cannot be applied.');
+      }
+    });
+    await this.audit.recordActor(actor, { action: `kyc.address_change.${input.decision.toLowerCase()}`, resourceType: 'KycAddressChange', resourceId: id, organisationId: request.organisationId, countryNodeId: request.countryNodeId, metadata: { requestNumber: request.requestNumber, applicationId: request.applicationId, reviewerRole: actor.role } });
+    const decided = input.decision === 'APPROVED'
+      ? { title: 'Address updated', message: 'Your new residential address was approved and is now on your verified profile.' }
+      : { title: 'Address change not approved', message: `Your address change was not approved. Reviewer's note: ${comment}` };
+    await this.notifications?.notifyUsers([request.userId], { type: 'KYC', ...decided, resourceType: 'KycAddressChange', resourceId: id, dedupeKey: `kyc-address-change:${id}` });
+    return this.prisma.kycAddressChange.findUniqueOrThrow({ where: { id }, select: ADDRESS_CHANGE_SELECT });
   }
 
   // ---- Helpers ---------------------------------------------------------------

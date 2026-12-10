@@ -3,6 +3,7 @@ import {
   Building2
 } from 'lucide-react';
 import { KycReviewQueue } from '../../kyc/KycReviewQueue';
+import { AddressChangeQueue } from '../../kyc/AddressChangeQueue';
 import { OrganisationKybQueue } from '../../organisations/OrganisationKybQueue';
 
 interface AdminComplianceRiskProps {
@@ -55,7 +56,7 @@ export const AdminComplianceRisk: React.FC<AdminComplianceRiskProps> = ({ sectio
     <div className="space-y-6">
       
       {/* KYC VERIFICATION MODULE */}
-      {section === 'compliance_kyc' && <KycReviewQueue />}
+      {section === 'compliance_kyc' && <div className="space-y-6"><KycReviewQueue /><AddressChangeQueue /></div>}
 
       {/* KYB VERIFICATION MODULE: organisations' registration details and SSM documents */}
       {section === 'compliance_kyb' && <OrganisationKybQueue />}

@@ -13,6 +13,7 @@ import { MobileAssetOwnerDashboard } from './MobileAssetOwnerDashboard';
 import { MobileSponsorDashboard } from './MobileSponsorDashboard';
 import { AGREEMENT_REVIEW_ROLES, ASSET_OWNER_ROLES, KYC_REVIEW_ROLES, LEASING_ROLES, POOL_VIEW_ROLES, SETTLEMENT_ROLES, SPONSOR_ROLES, USER_ADMIN_ROLES } from '../mobileRoles';
 import { useT } from '../i18n';
+import { InstallAppCard } from '../InstallAppCard';
 
 /** Home: who is signed in, whether they may invest yet (KYC), and the way to the pools. */
 export const MobileHome: React.FC<{ onOpen: (tab: MobileTab) => void; onOpenKyc: () => void; onOpenProjects: () => void; onOpenKycReviews: () => void; onOpenNotifications: () => void; onAsk: (question?: string) => void }> = ({ onOpen, onOpenKyc, onOpenProjects, onOpenKycReviews, onOpenNotifications, onAsk }) => {
@@ -44,6 +45,8 @@ export const MobileHome: React.FC<{ onOpen: (tab: MobileTab) => void; onOpenKyc:
         <h1 className="text-xl font-black">{activeUser.name}</h1>
         <p className="text-xs text-amber-200 font-semibold mt-1">{t(currentRole)}</p>
       </section>
+
+      <InstallAppCard />
 
       {askAvailable && (
         <section className="rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 p-4 space-y-2.5">

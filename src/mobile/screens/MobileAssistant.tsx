@@ -32,7 +32,7 @@ const pages = (start: number | null, end: number | null) => (!start ? '' : end &
 function factTab(kind: string, role: string): { tab: MobileTab; label: string } | undefined {
   if (kind === 'OPEN_POOLS') return { tab: 'pools', label: 'Open Pools' };
   if (kind === 'MY_PROJECTS') return { tab: 'projects', label: 'Open Projects' };
-  if (kind === 'MY_ASSETS') return { tab: 'assets', label: 'Open Assets' };
+  if (kind === 'MY_ASSETS' || kind === 'ASSET_MATCHES') return { tab: 'assets', label: 'Open Assets' };
   if (kind !== 'MY_EARNINGS') return undefined;
   if (ASSET_OWNER_ROLES.includes(role)) return { tab: 'leasing', label: 'Open Leasing' };
   if (SPONSOR_ROLES.includes(role)) return { tab: 'projects', label: 'Open Projects' };

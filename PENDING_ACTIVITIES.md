@@ -281,6 +281,7 @@ Bila sistem luar perlu membaca data platform, bina kunci API (disimpan selamat, 
 4. **Fasa 3, perbandingan dan pautan terus:** bandingkan dua pool sebelah-menyebelah. Butang di kad membuka terus butiran pool, projek atau aset itu, bukan hanya tab. Web chat belum ada butang buka.
 5. **Demo statik (how.alhidayahgroup.com.my):** chat AI tidak berfungsi dalam demo statik kerana permintaan POST disekat. Jika perlu untuk demo, rakam jawapan contoh atau jawab senarai fakta di pelayar daripada data yang dirakam.
 6. **Peranan lain:** Organization Admin, Country Admin dan pegawai (contohnya senarai projek menunggu semakan) belum ada senarai fakta.
+7. **Padanan aset di mini-app:** chat menjawab "projek mana yang perlukan aset saya" (10 Disember 2026), tetapi mini-app belum ada skrin keperluan projek atau tawaran aset; pemilik perlu ke web (Asset Partnerships). Padanan juga ikut jenis aset sahaja, belum ikut lokasi atau tempoh.
 
 ## 27. Jawapan siap (FAQ) dalam chat AI
 
@@ -293,3 +294,24 @@ Bila sistem luar perlu membaca data platform, bina kunci API (disimpan selamat, 
 3. **Dua bahasa:** satu jawapan dalam satu bahasa sahaja (ikut bahasa model). Pertimbangkan versi Melayu dan Inggeris untuk soalan yang sama.
 4. **Notifikasi:** pengurus tidak dimaklumkan apabila dokumen yang dipetik digantikan; mereka perlu melihat amaran di Prepared Answers.
 5. **Laporan:** soalan yang paling kerap ditanya tetapi belum ada jawapan siap, sebagai cadangan soalan baharu.
+
+## 28. PWA mini-app (/m)
+
+- **Siap (10 Disember 2026):** /m boleh dipasang pada skrin utama (manifest, ikon, service worker, kad Pasang di Utama). Lihat DOKUMENTASI_SISTEM.md 5.24.
+- **Fail:** `public/m.webmanifest`, `public/m-sw.js`, `public/pwa/`, `src/mobile/pwa.ts`, `src/mobile/InstallAppCard.tsx`, `scripts/pwa-icons.mjs`
+
+**Belum siap:**
+1. **Uji di staging:** Chrome Android (butang Pasang, buka dari skrin utama, log masuk Keycloak kembali ke aplikasi, mod kapal terbang menunjukkan "Tiada sambungan") dan Safari iPhone (Add to Home Screen, log masuk).
+2. **Log masuk di iPhone (PWA):** iOS kadang-kadang membuka halaman Keycloak di luar aplikasi yang dipasang dan tidak kembali kepadanya. Jika berlaku, perlu ubah aliran log masuk untuk PWA iOS.
+3. **Notifikasi push dalam PWA:** `firebase-messaging-sw.js` didaftarkan berasingan (skop `/`). Uji sama ada notifikasi sampai bila /m dipasang, terutamanya di iPhone (iOS 16.4+, hanya selepas dipasang).
+4. **Nginx staging:** semak `/m.webmanifest` dihantar sebagai `application/manifest+json` dan `/m-sw.js` tidak disimpan lama dalam cache (`Cache-Control: no-cache`).
+
+## 29. Tukar alamat selepas KYC disahkan
+
+- **Siap (10 Disember 2026):** pengguna yang disahkan menghantar alamat baharu bersama bukti alamat (web dan mini-app), pegawai KYC meluluskan atau menolak di web (Compliance › KYC › Address Changes), dan alamat bertukar hanya selepas diluluskan. Lihat DOKUMENTASI_SISTEM.md 5.1.
+- **Fail:** `server/src/kyc/kyc-address-change.ts`, `server/src/kyc/kyc.service.ts`, `src/kyc/AddressChangeCard.tsx`, `src/kyc/AddressChangeQueue.tsx`, `src/mobile/screens/MobileAddressChange.tsx`
+
+**Belum siap:**
+1. **Semakan di mini-app:** skrin semakan KYC pegawai di /m (`MobileKycReview`) belum memaparkan permintaan tukar alamat; buat masa ini pegawai perlu guna web.
+2. **Semakan automatik bukti alamat:** bacaan teks (OCR) bil untuk memastikan nama dan alamat sepadan serta tarikh kurang 3 bulan, seperti semakan dokumen KYC sedia ada.
+3. **Butiran lain selepas disahkan:** nama (contohnya selepas berkahwin) dan dokumen identiti yang diperbaharui (pasport baharu) juga belum boleh dikemas kini tanpa permohonan KYC baharu.

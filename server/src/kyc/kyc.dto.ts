@@ -1,5 +1,6 @@
 import { IsBoolean, IsDateString, IsIn, IsOptional, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import { KYC_DECISIONS, KYC_ID_DOCUMENT_TYPES, KYC_LEVELS, KYC_STATUSES, KycDecision, KycIdDocumentType, KycLevel, KycStatus } from './kyc-workflow';
+import { ADDRESS_CHANGE_DECISIONS, ADDRESS_CHANGE_STATUSES, ADDRESS_MAX_LENGTH, ADDRESS_MIN_LENGTH, AddressChangeDecision, AddressChangeStatus } from './kyc-address-change';
 
 // Draft saves are partial; completeness is checked on submit (kycSubmissionGaps).
 export class SaveKycDraftDto {
@@ -36,4 +37,18 @@ export class KycReviewDto {
 
 export class KycQueueQueryDto {
   @IsOptional() @IsIn(KYC_STATUSES.filter((status) => status !== 'DRAFT')) status?: Exclude<KycStatus, 'DRAFT'>;
+}
+
+/** Multipart field of an address change request; the proof of address is the "proof" file. */
+export class RequestAddressChangeDto {
+  @IsString() @MinLength(ADDRESS_MIN_LENGTH) @MaxLength(ADDRESS_MAX_LENGTH) newAddress!: string;
+}
+
+export class AddressChangeReviewDto {
+  @IsIn(ADDRESS_CHANGE_DECISIONS) decision!: AddressChangeDecision;
+  @IsString() @MinLength(5) @MaxLength(2000) comment!: string;
+}
+
+export class AddressChangeQueryDto {
+  @IsOptional() @IsIn(ADDRESS_CHANGE_STATUSES) status?: AddressChangeStatus;
 }

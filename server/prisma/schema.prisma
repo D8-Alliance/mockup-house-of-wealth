@@ -1495,6 +1495,7 @@ model KycApplication {
   reviews          KycReview[]
   checks           KycCheckResult[]
   livenessSessions KycLivenessSession[]
+  addressChanges   KycAddressChange[]
 
   @@index([userId, createdAt])
   @@index([countryNodeId, status, submittedAt])
@@ -1536,6 +1537,37 @@ model KycLivenessFrame {
   capturedAt DateTime           @default(now())
 
   @@unique([sessionId, step])
+}
+
+// A verified user asking to change the residential address of their approved KYC application. The address
+// changes only when a KYC officer approves the request against the proof of address; the old address stays here.
+model KycAddressChange {
+  id              String    @id @default(cuid())
+  requestNumber   String    @unique
+  applicationId   String
+  userId          String
+  userEmail       String
+  organisationId  String
+  countryNodeId   String
+  previousAddress String
+  newAddress      String
+  // PENDING | APPROVED | REJECTED | CANCELLED. One PENDING per user (partial unique index in the migration).
+  status          String    @default("PENDING")
+  proofFileName   String
+  proofMimeType   String
+  proofFileSize   Int
+  proofContent    Bytes
+  proofSha256     String
+  reviewedAt      DateTime?
+  reviewedBy      String?
+  reviewComment   String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  application KycApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([countryNodeId, status, createdAt])
 }
 
 model KycDocument {

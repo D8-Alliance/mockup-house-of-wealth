@@ -17,6 +17,7 @@
     "apk:icons": "node scripts/apk-icon-sources.mjs && capacitor-assets generate --android --ios",
     "ios:demo": "node scripts/ios.mjs demo",
     "ios:staging": "node scripts/ios.mjs staging",
+    "pwa:icons": "node scripts/pwa-icons.mjs",
     "demo:record": "node scripts/demo-recorder.mjs",
     "demo:sanitize": "node scripts/demo-sanitize.mjs"
   },

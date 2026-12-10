@@ -1,0 +1,18 @@
+{
+  "id": "/m/",
+  "name": "House of Wealth",
+  "short_name": "House of Wealth",
+  "description": "Wealth pooling, assets and Shariah-compliant investment on the D-8 Islamic circular economy platform.",
+  "lang": "ms",
+  "start_url": "/m/",
+  "scope": "/m/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#022c22",
+  "theme_color": "#047857",
+  "icons": [
+    { "src": "/pwa/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/pwa/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/pwa/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

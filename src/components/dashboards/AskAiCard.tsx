@@ -3,7 +3,7 @@ import { Database, MessageCircleQuestion } from 'lucide-react';
 import { AiMark } from '../../ai/components/AiMark';
 import { useRBAC } from '../../rbac/RBACContext';
 import { assistantQuestions, openAssistant, useAssistantAvailable } from '../../ai/assistantLauncher';
-import { earningsStarter, factListStarter } from '../../ai/components/FactListCards';
+import { ASSET_MATCH_STARTER, earningsStarter, factListStarter } from '../../ai/components/FactListCards';
 
 /**
  * Dashboard card that says what the AI chat can answer for this role and asks a question with one click.
@@ -16,7 +16,7 @@ export const AskAiCard: React.FC = () => {
   if (!available) return null;
   const own = factListStarter(currentRole);
   const earnings = earningsStarter(currentRole);
-  const fromSystem = (question: string) => question === own || question === earnings;
+  const fromSystem = (question: string) => question === own || question === earnings || question === ASSET_MATCH_STARTER;
   const questions = assistantQuestions(currentRole);
   return (
     <section className="rounded-3xl border border-emerald-200 bg-linear-to-br from-emerald-50 to-white p-5 shadow-sm dark:border-emerald-900/60 dark:from-emerald-950/40 dark:to-slate-900">

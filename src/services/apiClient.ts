@@ -727,6 +727,19 @@ export const apiClient = {
   },
   submitMyKyc: () => request<KycApplication>('/kyc/me/submit', { method: 'POST' }),
   downloadMyKycDocument: (documentId: string) => openAuthenticatedFile(`/kyc/me/documents/${encodeURIComponent(documentId)}/download`),
+  // Address change after verification: applies when a KYC officer approves the proof of address.
+  getMyAddressChanges: () => request<KycAddressChange[]>('/kyc/me/address-changes'),
+  requestAddressChange: (newAddress: string, proof: File) => {
+    const formData = new FormData();
+    formData.append('newAddress', newAddress);
+    formData.append('proof', proof);
+    return request<KycAddressChange>('/kyc/me/address-changes', { method: 'POST', body: formData });
+  },
+  cancelAddressChange: (id: string) => request<KycAddressChange>(`/kyc/me/address-changes/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
+  downloadMyAddressProof: (id: string) => openAuthenticatedFile(`/kyc/me/address-changes/${encodeURIComponent(id)}/proof`),
+  getAddressChangeQueue: (status: KycAddressChangeStatus = 'PENDING') => request<KycAddressChange[]>(`/kyc/address-changes?status=${status}`),
+  downloadAddressProofForReview: (id: string) => openAuthenticatedFile(`/kyc/address-changes/${encodeURIComponent(id)}/proof`),
+  reviewAddressChange: (id: string, input: { decision: 'APPROVED' | 'REJECTED'; comment: string }) => request<KycAddressChange>(`/kyc/address-changes/${encodeURIComponent(id)}/review`, { method: 'POST', body: JSON.stringify(input) }),
   getKycQueue: (status: KycReviewableStatus = 'SUBMITTED') => request<KycQueueItem[]>(`/kyc/applications?status=${status}`),
   getKycApplicationForReview: (id: string) => request<KycApplication>(`/kyc/applications/${encodeURIComponent(id)}`),
   // Asset registration: owners register and submit; Country Admins and Legal Officers verify.
@@ -1280,6 +1293,26 @@ export interface LivenessReview extends LivenessSession {
   frames: Array<{ id: string; step: LivenessStep; capturedAt: string; metrics: Record<string, unknown> }>;
 }
 
+export type KycAddressChangeStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+export interface KycAddressChange {
+  id: string;
+  requestNumber: string;
+  applicationId: string;
+  userId: string;
+  userEmail: string;
+  countryNodeId: string;
+  previousAddress: string;
+  newAddress: string;
+  status: KycAddressChangeStatus;
+  proofFileName: string;
+  proofFileSize: number;
+  reviewedAt: string | null;
+  reviewComment: string | null;
+  createdAt: string;
+  /** Reviewer list only. */
+  application?: { applicationNumber: string; fullName: string };
+}
+
 export interface KycQueueItem {
   id: string;
   applicationNumber: string;
@@ -1643,8 +1676,8 @@ export interface BackendAiCitation {
   createdAt: string;
 }
 
-export interface AiFactItem { id: string; kind: 'POOL' | 'PROJECT' | 'ASSET' | 'SUMMARY'; title: string; subtitle?: string; status: string; fields: { label: string; value: string }[] }
-export interface AiFactList { kind: 'OPEN_POOLS' | 'MY_PROJECTS' | 'MY_ASSETS' | 'MY_EARNINGS'; items: AiFactItem[]; asOf: string }
+export interface AiFactItem { id: string; kind: 'POOL' | 'PROJECT' | 'ASSET' | 'SUMMARY' | 'NEED'; title: string; subtitle?: string; status: string; fields: { label: string; value: string }[] }
+export interface AiFactList { kind: 'OPEN_POOLS' | 'MY_PROJECTS' | 'MY_ASSETS' | 'MY_EARNINGS' | 'ASSET_MATCHES' | 'MY_MEMBERSHIP'; items: AiFactItem[]; asOf: string }
 
 export interface BackendAiMessage {
   id: string;

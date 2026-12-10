@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, FileCheck, RefreshCw, ScanFace, Send, ShieldCheck, Upload } from 'lucide-react';
 import { apiClient, apiErrorMessage, KycApplication, KycDocumentType, KycDraftInput, KycIdDocumentType, LivenessSession } from '../services/apiClient';
 import { KycLivenessCapture } from './KycLivenessCapture';
+import { AddressChangeCard } from './AddressChangeCard';
 import { formatDateTime } from '../utils/platformTime';
 import { noExpiryReason, KYC_DOCUMENT_LABELS, KYC_ID_DOCUMENT_LABELS, KYC_LEVEL_LABELS, KYC_STATUS_LABELS, KYC_STATUS_STYLES, requiredKycDocuments } from './kycLabels';
 import { authService } from '../auth/services/authService';
@@ -159,6 +160,8 @@ export const KycApplicationPanel: React.FC<KycApplicationPanelProps> = ({ applic
           <textarea rows={2} className={inputClass} value={form.residentialAddress} disabled={!editable} onChange={(event) => setForm({ ...form, residentialAddress: event.target.value })} />
         </label>
       </div>
+
+      {status === 'APPROVED' && application && <AddressChangeCard key={application.residentialAddress} currentAddress={application.residentialAddress} />}
 
       <div className="space-y-2">
         <h4 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2"><FileCheck className="w-4 h-4 text-emerald-500" />Documents (JPG, PNG or PDF, max 10 MB)</h4>
