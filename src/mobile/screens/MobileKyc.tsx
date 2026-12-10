@@ -3,6 +3,7 @@ import { AlertCircle, ArrowLeft, Camera, CheckCircle2, FileUp, Hourglass, ScanFa
 import { apiClient, apiErrorMessage, KycApplication, KycDocumentType, KycDraftInput, KycIdDocumentType, LivenessSession } from '../../services/apiClient';
 import { KYC_DOCUMENT_LABELS, KYC_ID_DOCUMENT_LABELS, KYC_STATUS_LABELS, noExpiryReason, requiredKycDocuments } from '../../kyc/kycLabels';
 import { MobileFaceCheck } from '../MobileFaceCheck';
+import { MobileAddressChange } from './MobileAddressChange';
 import { useRBAC } from '../../rbac/RBACContext';
 import { shrinkPhoto } from '../shrinkPhoto';
 import { useT } from '../i18n';
@@ -138,6 +139,7 @@ export const MobileKyc: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             <p className="text-xs text-slate-600 dark:text-slate-300">{t('You can invest in open pools.')}</p>
           </section>
         )}
+        {status === 'APPROVED' && application && <MobileAddressChange key={application.residentialAddress} currentAddress={application.residentialAddress} />}
         {status === 'REJECTED' && (
           <section className="rounded-2xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-500/30 p-5 space-y-3">
             <p className="text-base font-black text-rose-700 dark:text-rose-300">{t(KYC_STATUS_LABELS.REJECTED)}</p>

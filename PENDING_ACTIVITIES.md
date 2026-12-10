@@ -305,3 +305,13 @@ Bila sistem luar perlu membaca data platform, bina kunci API (disimpan selamat, 
 2. **Log masuk di iPhone (PWA):** iOS kadang-kadang membuka halaman Keycloak di luar aplikasi yang dipasang dan tidak kembali kepadanya. Jika berlaku, perlu ubah aliran log masuk untuk PWA iOS.
 3. **Notifikasi push dalam PWA:** `firebase-messaging-sw.js` didaftarkan berasingan (skop `/`). Uji sama ada notifikasi sampai bila /m dipasang, terutamanya di iPhone (iOS 16.4+, hanya selepas dipasang).
 4. **Nginx staging:** semak `/m.webmanifest` dihantar sebagai `application/manifest+json` dan `/m-sw.js` tidak disimpan lama dalam cache (`Cache-Control: no-cache`).
+
+## 29. Tukar alamat selepas KYC disahkan
+
+- **Siap (10 Disember 2026):** pengguna yang disahkan menghantar alamat baharu bersama bukti alamat (web dan mini-app), pegawai KYC meluluskan atau menolak di web (Compliance › KYC › Address Changes), dan alamat bertukar hanya selepas diluluskan. Lihat DOKUMENTASI_SISTEM.md 5.1.
+- **Fail:** `server/src/kyc/kyc-address-change.ts`, `server/src/kyc/kyc.service.ts`, `src/kyc/AddressChangeCard.tsx`, `src/kyc/AddressChangeQueue.tsx`, `src/mobile/screens/MobileAddressChange.tsx`
+
+**Belum siap:**
+1. **Semakan di mini-app:** skrin semakan KYC pegawai di /m (`MobileKycReview`) belum memaparkan permintaan tukar alamat; buat masa ini pegawai perlu guna web.
+2. **Semakan automatik bukti alamat:** bacaan teks (OCR) bil untuk memastikan nama dan alamat sepadan serta tarikh kurang 3 bulan, seperti semakan dokumen KYC sedia ada.
+3. **Butiran lain selepas disahkan:** nama (contohnya selepas berkahwin) dan dokumen identiti yang diperbaharui (pasport baharu) juga belum boleh dikemas kini tanpa permohonan KYC baharu.
