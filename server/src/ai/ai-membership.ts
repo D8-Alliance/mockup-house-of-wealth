@@ -10,15 +10,22 @@ const ACCOUNT_WORDS = /\b(membership|keahlian|langganan|subscription|kredit|cred
 const PLAN_WORDS = /\b(plan|pelan)\b/i;
 const RECORD_WORDS = /\b(projek|project|projects|pool|pools|aset|asset|assets|perniagaan|business)\b/i;
 const STATUS_WORDS = /\b(expir\w*|tamat|luput|habis|bila|when|berapa|baki|balance|renew\w*|perbaharu\w*|status|aktif|active|remaining|left|tinggal|sampai|until|how\s+(much|many))\b/i;
-// The asker's own account, so "when does a partner's membership end under FAS 4?" stays with the knowledge base.
-const OWN_WORDS = /\b(my|mine|i|me|saya|aku|sy)\b/i;
+// The asker's own account ("saya", "my") or the platform's ("AI membership", "kredit AI"), so "when does a
+// partner's membership end under FAS 4?" stays with the knowledge base.
+const OWN_WORDS = /\b(my|mine|i|me|saya|aku|sy|ai)\b/i;
+// Credit as a financing term ("credit sale", "risiko kredit") is a standards question, not the AI wallet.
+const FINANCE_CREDIT_WORDS = /\b(sale|sales|jualan|risk|risiko|facility|facilities|kemudahan|card|kad|loss\w*|kerugian|rating|purchase|pembelian|murabah\w*|tawarruq|bai|debt|hutang)\b/i;
+// "Bila membership expired?": a short question about membership is about the asker's own.
+const SHORT_QUESTION_WORDS = 5;
 
 /** "Bila membership saya tamat?", "berapa baki kredit AI saya?": the asker's own membership or AI credits. */
 export function isMembershipQuestion(message: string): boolean {
   const text = message.trim();
   if (!text || text.length > 300) return false;
   const account = ACCOUNT_WORDS.test(text) || (PLAN_WORDS.test(text) && !RECORD_WORDS.test(text));
-  return account && STATUS_WORDS.test(text) && OWN_WORDS.test(text);
+  if (!account || !STATUS_WORDS.test(text)) return false;
+  if (OWN_WORDS.test(text)) return true;
+  return text.split(/\s+/).length <= SHORT_QUESTION_WORDS && !FINANCE_CREDIT_WORDS.test(text);
 }
 
 export interface MembershipFacts {

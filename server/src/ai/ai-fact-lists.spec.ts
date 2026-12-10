@@ -131,11 +131,16 @@ describe('membership and AI credits', () => {
     expect(detectFactListIntent('berapa baki kredit AI saya', 'Retail Investor')).toBe('MY_MEMBERSHIP');
     expect(detectFactListIntent('When does my plan expire?', 'Project Sponsor')).toBe('MY_MEMBERSHIP');
     expect(detectFactListIntent('how many credits do I have left', 'Country Admin')).toBe('MY_MEMBERSHIP');
+    expect(detectFactListIntent('bila AI membership expired?', 'Asset Owner')).toBe('MY_MEMBERSHIP');
+    expect(detectFactListIntent('bila membership tamat', 'Retail Investor')).toBe('MY_MEMBERSHIP');
+    expect(detectFactListIntent('baki kredit AI', 'Project Sponsor')).toBe('MY_MEMBERSHIP');
   });
 
   it('leaves standards questions and project plans alone', () => {
     expect(detectFactListIntent('when does a partner membership end under FAS 4?', 'Retail Investor')).toBeNull();
     expect(detectFactListIntent('status pelan projek saya', 'Project Sponsor')).toBe('MY_PROJECTS');
+    expect(detectFactListIntent('when is credit sale price due', 'Retail Investor')).toBeNull();
+    expect(detectFactListIntent('bila risiko kredit berlaku', 'Retail Investor')).toBeNull();
   });
 
   it('gives the end date, the grace period and the credits from the database', () => {
