@@ -1186,6 +1186,7 @@ export const MS: Record<string, string> = {
   "Support: medium": "Sokongan sumber: sederhana",
   "Support: low": "Sokongan sumber: rendah",
   "Hide sources": "Sembunyikan sumber",
+  "Which projects need my assets?": "Projek mana yang perlukan aset saya?",
   "Install House of Wealth on this phone": "Pasang House of Wealth pada telefon ini",
   "Opens from your home screen like an app, full screen, without the browser bar.": "Dibuka dari skrin utama seperti aplikasi, skrin penuh, tanpa bar pelayar.",
   "Install": "Pasang",

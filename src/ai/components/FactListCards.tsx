@@ -8,7 +8,17 @@ const STATUS_STYLE: Record<string, string> = {
   VERIFIED: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300',
   SUSPENDED: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
   REJECTED: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
+  // Project needs matched to the owner's assets (labels come from the server in the question's language).
+  Match: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300',
+  Sepadan: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300',
+  'Verify your asset first': 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
+  'Sahkan aset dahulu': 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
+  'Already offered': 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300',
+  'Sudah ditawarkan': 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300',
 };
+
+/** For asset owners: the open project needs matched to their assets (answered from the database, no credits). */
+export const ASSET_MATCH_STARTER = 'Which projects need my assets?';
 
 /** The question about the asker's own income (profit distributed, rent received, or project results), for the roles that have one. */
 export function earningsStarter(role: string): string | null {

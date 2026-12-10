@@ -21,9 +21,10 @@ import { AiDecisionDto, ChatDto, PrepareAnswerDto, ContractAdvisorDto, ContractD
 import { scopeOf } from './ai.types';
 import { DECIDING_REVIEW_STAGE, EVIDENCE_NOTIFY_ROLES, EVIDENCE_VERIFIER_ROLES, FEASIBILITY_REVIEW_STAGES, FEASIBILITY_REVIEWER_ROLES, FEASIBILITY_STAGE_LABELS, FeasibilityReviewStage } from './project-feasibility.dto';
 import { NotificationService } from '../notifications/notification.service';
-import { ASSET_OWNER_ROLES, assetsAnswer, detectFactListIntent, detectLanguage, FactAnswer, FactLanguage, FactListKind, openPoolsAnswer, projectsAnswer } from './ai-fact-lists';
+import { ASSET_OWNER_ROLES, assetMatchesAnswer, assetsAnswer, detectFactListIntent, detectLanguage, FactAnswer, FactLanguage, FactListKind, openPoolsAnswer, projectsAnswer } from './ai-fact-lists';
 import { AssetRent, EarningsFacts, earningsAnswer, PoolEarning, ProjectEarning } from './ai-earnings';
 import { INVESTOR_ROLES } from '../pools/pool-access';
+import { CLOSED_PROJECT_STATUSES } from '../asset-partnerships/asset-partnership-rules';
 import { EARNED_DISTRIBUTION_STATUSES } from '../investments/positions';
 import { GroundedAnswer, groundAnswer, labelSources, noSourcesAnswer } from './ai-citations';
 import { chunkPages, chunkText, cleanPages, expandQuery, extractPdfPages, MIN_KEYWORD_SCORE, queryVariants, RagChunkInput, scoreChunk } from './rag-text';
@@ -254,6 +255,28 @@ export class AiService {
 
   private async loadFactList(actor: AuthenticatedUser, kind: FactListKind, language: FactLanguage): Promise<FactAnswer> {
     if (kind === 'MY_EARNINGS') return earningsAnswer(await this.loadEarnings(actor), language);
+    if (kind === 'ASSET_MATCHES') {
+      // The needs an owner may answer (as in Asset Partnerships): open, in their country, of another organisation's
+      // project that is still running; matched to the assets they hold (an asset manager: their organisation's).
+      const owner = actor.role === 'Asset Owner' ? { ownerUserId: actor.userId } : { organisationId: actor.organisationId };
+      const [needs, assets] = await Promise.all([
+        this.prisma.projectAssetNeed.findMany({
+          where: { countryNodeId: actor.countryNodeId, status: 'OPEN', organisationId: { not: actor.organisationId }, project: { archivedAt: null, status: { notIn: CLOSED_PROJECT_STATUSES } } },
+          orderBy: { createdAt: 'desc' },
+          take: 30,
+          select: {
+            id: true, title: true, assetType: true, quantity: true, startDate: true, endDate: true, location: true, preferredAkad: true,
+            project: { select: { projectName: true, organisation: { select: { name: true } } } },
+            engagements: { where: { ownerOrganisationId: actor.organisationId, status: { notIn: ['DECLINED', 'WITHDRAWN', 'REJECTED'] } }, orderBy: { updatedAt: 'desc' }, take: 1, select: { status: true } },
+          },
+        }),
+        this.prisma.asset.findMany({ where: { ...owner, countryNodeId: actor.countryNodeId }, take: 100, select: { id: true, name: true, assetType: true, status: true, intendedUse: true } }),
+      ]);
+      return assetMatchesAnswer(needs.map((need) => ({
+        id: need.id, title: need.title, projectName: need.project.projectName, pdpName: need.project.organisation.name, assetType: need.assetType, quantity: need.quantity,
+        startDate: need.startDate, endDate: need.endDate, location: need.location, preferredAkad: need.preferredAkad, myOfferStatus: need.engagements[0]?.status ?? null,
+      })), assets, language);
+    }
     if (kind === 'OPEN_POOLS') {
       // The pools an investor can invest in: OPEN, in their country, project neither archived nor suspended.
       const pools = await this.prisma.wealthPool.findMany({

@@ -281,6 +281,7 @@ Bila sistem luar perlu membaca data platform, bina kunci API (disimpan selamat, 
 4. **Fasa 3, perbandingan dan pautan terus:** bandingkan dua pool sebelah-menyebelah. Butang di kad membuka terus butiran pool, projek atau aset itu, bukan hanya tab. Web chat belum ada butang buka.
 5. **Demo statik (how.alhidayahgroup.com.my):** chat AI tidak berfungsi dalam demo statik kerana permintaan POST disekat. Jika perlu untuk demo, rakam jawapan contoh atau jawab senarai fakta di pelayar daripada data yang dirakam.
 6. **Peranan lain:** Organization Admin, Country Admin dan pegawai (contohnya senarai projek menunggu semakan) belum ada senarai fakta.
+7. **Padanan aset di mini-app:** chat menjawab "projek mana yang perlukan aset saya" (10 Disember 2026), tetapi mini-app belum ada skrin keperluan projek atau tawaran aset; pemilik perlu ke web (Asset Partnerships). Padanan juga ikut jenis aset sahaja, belum ikut lokasi atau tempoh.
 
 ## 27. Jawapan siap (FAQ) dalam chat AI
 

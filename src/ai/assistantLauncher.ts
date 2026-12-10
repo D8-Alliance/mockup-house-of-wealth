@@ -1,6 +1,6 @@
 import { useRBAC } from '../rbac/RBACContext';
 import { IS_STATIC_DEMO } from '../services/apiFetch';
-import { earningsStarter, factListStarter } from './components/FactListCards';
+import { earningsStarter, factListStarter, ASSET_MATCH_STARTER } from './components/FactListCards';
 
 /** Fired by openAssistant(); the floating AssistantLauncher listens for it. */
 export const OPEN_ASSISTANT_EVENT = 'how:open-assistant';
@@ -22,6 +22,8 @@ export function assistantQuestions(role: string): string[] {
       ? ['What is Ijarah?', 'What makes an investment Shariah-compliant?']
       : ['What makes an investment Shariah-compliant?', 'What is Ijarah?'];
   const earnings = earningsStarter(role);
+  // Owners: their assets, the projects that need them, and their rent.
+  if (own === 'List my assets' && earnings) return [own, ASSET_MATCH_STARTER, earnings];
   return own && earnings ? [own, earnings, knowledge[0]] : knowledge;
 }
 

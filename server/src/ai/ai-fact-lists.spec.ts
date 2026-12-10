@@ -69,3 +69,52 @@ describe('fact answers', () => {
     expect(detectLanguage('Which pools are open?')).toBe('en');
   });
 });
+
+describe('asset matches for owners', () => {
+  const { assetMatchesAnswer, detectFactListIntent } = jest.requireActual('./ai-fact-lists') as typeof import('./ai-fact-lists');
+
+  it.each([
+    'padankan aset saya dengan projek yang open',
+    'match my asset with open projects',
+    'projek mana yang sesuai untuk aset saya?',
+    'aset saya sesuai untuk projek apa',
+    'which projects need my assets?',
+    'senaraikan projek yang perlukan aset',
+  ])('an owner asking "%s" gets project needs, not their asset list', (question) => {
+    expect(detectFactListIntent(question, 'Asset Owner')).toBe('ASSET_MATCHES');
+  });
+
+  it('still lists the owner\'s own assets when no project is mentioned', () => {
+    expect(detectFactListIntent('senaraikan aset saya', 'Asset Owner')).toBe('MY_ASSETS');
+    expect(detectFactListIntent('padankan aset dengan projek', 'Retail Investor')).not.toBe('ASSET_MATCHES');
+  });
+
+  const need = (id: string, assetType: string, extra: Partial<import('./ai-fact-lists').NeedFact> = {}) => ({ id, title: `Need ${id}`, projectName: 'Ladang', pdpName: 'FELCRA', assetType, quantity: 1, startDate: null, endDate: null, location: '', preferredAkad: 'EITHER', myOfferStatus: null, ...extra });
+
+  it('puts needs a verified asset can answer first, then those needing verification, offered, and unmatched', () => {
+    const result = assetMatchesAnswer(
+      [need('N1', 'VEHICLE'), need('N2', 'LAND'), need('N3', 'EQUIPMENT'), need('N4', 'BUILDING', { myOfferStatus: 'PROPOSED' })],
+      [
+        { id: 'A1', name: 'Tanah Lot 5', assetType: 'LAND', status: 'VERIFIED', intendedUse: 'IJARAH' },
+        { id: 'A2', name: 'Excavator', assetType: 'MACHINERY', status: 'SUBMITTED', intendedUse: 'UNDECIDED' },
+        { id: 'A3', name: 'Rumah kedai', assetType: 'BUILDING', status: 'VERIFIED', intendedUse: 'IJARAH' },
+        { id: 'A4', name: 'Lori lama', assetType: 'VEHICLE', status: 'REJECTED', intendedUse: 'IJARAH' },
+      ],
+      'ms',
+    );
+    expect(result.facts.items.map((item) => [item.id, item.status])).toEqual([
+      ['N2', 'Sepadan'], ['N3', 'Sahkan aset dahulu'], ['N4', 'Sudah ditawarkan'], ['N1', 'Tiada aset sepadan'],
+    ]);
+    expect(result.answer).toContain('1 sepadan dengan aset anda yang sudah disahkan');
+    expect(result.facts.items[1].fields).toContainEqual({ label: 'Aset anda yang sepadan', value: 'Excavator (menunggu pengesahan)' });
+  });
+
+  it('notes a verified asset marked for another contract than the project prefers', () => {
+    const result = assetMatchesAnswer([need('N1', 'LAND', { preferredAkad: 'MUSHARAKAH' })], [{ id: 'A1', name: 'Tanah', assetType: 'LAND', status: 'VERIFIED', intendedUse: 'IJARAH' }], 'en');
+    expect(result.facts.items[0].fields).toContainEqual({ label: 'Contract note', value: 'Tanah is marked for IJARAH' });
+  });
+
+  it('says when no project is looking for assets', () => {
+    expect(assetMatchesAnswer([], [], 'ms').answer).toMatch(/Tiada projek yang sedang mencari aset/);
+  });
+});

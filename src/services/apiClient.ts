@@ -1643,8 +1643,8 @@ export interface BackendAiCitation {
   createdAt: string;
 }
 
-export interface AiFactItem { id: string; kind: 'POOL' | 'PROJECT' | 'ASSET' | 'SUMMARY'; title: string; subtitle?: string; status: string; fields: { label: string; value: string }[] }
-export interface AiFactList { kind: 'OPEN_POOLS' | 'MY_PROJECTS' | 'MY_ASSETS' | 'MY_EARNINGS'; items: AiFactItem[]; asOf: string }
+export interface AiFactItem { id: string; kind: 'POOL' | 'PROJECT' | 'ASSET' | 'SUMMARY' | 'NEED'; title: string; subtitle?: string; status: string; fields: { label: string; value: string }[] }
+export interface AiFactList { kind: 'OPEN_POOLS' | 'MY_PROJECTS' | 'MY_ASSETS' | 'MY_EARNINGS' | 'ASSET_MATCHES'; items: AiFactItem[]; asOf: string }
 
 export interface BackendAiMessage {
   id: string;
