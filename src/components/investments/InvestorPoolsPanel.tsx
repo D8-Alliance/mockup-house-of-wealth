@@ -84,6 +84,7 @@ export const InvestorPoolsPanel: React.FC = () => {
     setError('');
     try {
       await apiClient.cancelInvestmentOrder(order.id, 'Cancelled by the investor before payment was confirmed');
+      if (placed?.id === order.id) setPlaced(null);
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The order was not cancelled.');
@@ -111,8 +112,13 @@ export const InvestorPoolsPanel: React.FC = () => {
         {placed && (
           <div className="rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 p-3 text-emerald-800 dark:text-emerald-200">
             <p className="font-black flex items-center gap-1"><CheckCircle2 className="w-4 h-4" />Order {placed.orderNumber} placed.</p>
-            <p className="mt-1">Finance confirms your transfer against the bank; your investment then counts in the pool.</p>
+            <p className="mt-1">Transfer the amount below with the payment reference; there is nothing else to upload. Finance matches your transfer to the bank by that reference, and your investment then counts in the pool.</p>
             <div className="mt-2 text-slate-900 dark:text-white"><PaymentInstructionsCard orderId={placed.id} notSetUpText={NOT_SET_UP} /></div>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <button type="button" disabled={busy === placed.id} onClick={() => void cancel(placed)} className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-1.5 font-bold text-slate-700 dark:text-slate-200 cursor-pointer disabled:opacity-50">{busy === placed.id ? 'Cancelling…' : 'Cancel this order'}</button>
+              <button type="button" onClick={() => document.getElementById('my-investment-orders')?.scrollIntoView({ behavior: 'smooth' })} className="font-bold underline cursor-pointer">See it in My investment orders</button>
+              <span>You can cancel until Finance confirms your transfer.</span>
+            </div>
           </div>
         )}
         {!loaded && <p className="text-slate-500">Loading…</p>}
@@ -155,7 +161,7 @@ export const InvestorPoolsPanel: React.FC = () => {
       </section>
 
       <section className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 p-5 space-y-3">
-        <h3 className="font-black text-sm text-slate-900 dark:text-white">My investment orders ({orders.length})</h3>
+        <h3 id="my-investment-orders" className="font-black text-sm text-slate-900 dark:text-white">My investment orders ({orders.length})</h3>
         {loaded && orders.length === 0 && <p className="text-slate-500">No orders yet.</p>}
         {orders.map((order) => {
           const status = ORDER_STATUS[order.status] ?? { label: order.status, className: 'bg-slate-500/10 text-slate-600' };
