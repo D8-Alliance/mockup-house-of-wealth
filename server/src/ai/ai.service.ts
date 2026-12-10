@@ -22,6 +22,7 @@ import { scopeOf } from './ai.types';
 import { DECIDING_REVIEW_STAGE, EVIDENCE_NOTIFY_ROLES, EVIDENCE_VERIFIER_ROLES, FEASIBILITY_REVIEW_STAGES, FEASIBILITY_REVIEWER_ROLES, FEASIBILITY_STAGE_LABELS, FeasibilityReviewStage } from './project-feasibility.dto';
 import { NotificationService } from '../notifications/notification.service';
 import { ASSET_OWNER_ROLES, assetMatchesAnswer, assetsAnswer, detectFactListIntent, detectLanguage, FactAnswer, FactLanguage, FactListKind, openPoolsAnswer, projectsAnswer } from './ai-fact-lists';
+import { membershipAnswer } from './ai-membership';
 import { AssetRent, EarningsFacts, earningsAnswer, PoolEarning, ProjectEarning } from './ai-earnings';
 import { INVESTOR_ROLES } from '../pools/pool-access';
 import { CLOSED_PROJECT_STATUSES } from '../asset-partnerships/asset-partnership-rules';
@@ -255,6 +256,16 @@ export class AiService {
 
   private async loadFactList(actor: AuthenticatedUser, kind: FactListKind, language: FactLanguage): Promise<FactAnswer> {
     if (kind === 'MY_EARNINGS') return earningsAnswer(await this.loadEarnings(actor), language);
+    if (kind === 'MY_MEMBERSHIP') {
+      const status = await this.membership.getMembershipStatus(actor);
+      const credits = await this.membership.getCreditSummary(actor);
+      return membershipAnswer({
+        planName: status.planName, lifecycleStatus: status.lifecycleStatus, billingInterval: status.billingInterval,
+        currentPeriodEnd: status.currentPeriodEnd, daysRemaining: status.daysRemaining, graceEndsAt: status.graceEndsAt,
+        pendingPayments: status.pendingMembershipPayments, creditExempt: credits.creditExempt, availableCredits: credits.availableBalance,
+        allowanceRemaining: credits.allowanceRemaining, paidCredits: credits.additionalCredits, resetDate: credits.resetDate,
+      }, language);
+    }
     if (kind === 'ASSET_MATCHES') {
       // The needs an owner may answer (as in Asset Partnerships): open, in their country, of another organisation's
       // project that is still running; matched to the assets they hold (an asset manager: their organisation's).

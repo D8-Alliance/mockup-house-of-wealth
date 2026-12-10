@@ -1,5 +1,6 @@
 import { INVESTOR_ROLES } from '../pools/pool-access';
 import { typesMatch } from '../asset-partnerships/asset-partnership-rules';
+import { isMembershipQuestion } from './ai-membership';
 
 /**
  * Fact lists: questions such as "list the open pools" or "senaraikan projek saya" are answered from the
@@ -7,7 +8,7 @@ import { typesMatch } from '../asset-partnerships/asset-partnership-rules';
  * states facts only: it never ranks pools as "profitable" or recommends one, and says an indicative return
  * is not guaranteed.
  */
-export type FactListKind = 'OPEN_POOLS' | 'MY_PROJECTS' | 'MY_ASSETS' | 'MY_EARNINGS' | 'ASSET_MATCHES';
+export type FactListKind = 'OPEN_POOLS' | 'MY_PROJECTS' | 'MY_ASSETS' | 'MY_EARNINGS' | 'ASSET_MATCHES' | 'MY_MEMBERSHIP';
 export type FactLanguage = 'ms' | 'en';
 
 export interface FactField { label: string; value: string }
@@ -43,6 +44,8 @@ const SHORT_PHRASE_WORDS = 8;
 export function detectFactListIntent(message: string, role: string): FactListKind | null {
   const text = message.trim();
   if (!text || text.length > 300) return null;
+  // Membership and AI credits: every signed-in role has them.
+  if (isMembershipQuestion(text)) return 'MY_MEMBERSHIP';
   const investor = INVESTOR_ROLES.has(role);
   const [kind, records]: [FactListKind, RegExp] | [null, null] = investor ? ['OPEN_POOLS', POOL_WORDS]
     : SPONSOR_ROLES.has(role) ? ['MY_PROJECTS', PROJECT_WORDS]

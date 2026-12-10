@@ -1,4 +1,5 @@
 import { assetsAnswer, detectFactListIntent, detectLanguage, openPoolsAnswer, projectsAnswer } from './ai-fact-lists';
+import { membershipAnswer } from './ai-membership';
 
 describe('detectFactListIntent', () => {
   it('sends an investor asking for available pools to the open-pool list', () => {
@@ -116,5 +117,40 @@ describe('asset matches for owners', () => {
 
   it('says when no project is looking for assets', () => {
     expect(assetMatchesAnswer([], [], 'ms').answer).toMatch(/Tiada projek yang sedang mencari aset/);
+  });
+});
+
+describe('membership and AI credits', () => {
+  const facts = {
+    planName: 'Professional', lifecycleStatus: 'ACTIVE', billingInterval: 'monthly', currentPeriodEnd: new Date('2027-01-09T00:00:00Z'), daysRemaining: 30,
+    graceEndsAt: new Date('2027-01-16T00:00:00Z'), pendingPayments: 0, creditExempt: false, availableCredits: 546, allowanceRemaining: 46, paidCredits: 500, resetDate: new Date('2027-01-09T00:00:00Z'),
+  };
+
+  it('answers questions about the asker\'s membership or credits for any role', () => {
+    expect(detectFactListIntent('bila AI membership saya akan expired?', 'Asset Owner')).toBe('MY_MEMBERSHIP');
+    expect(detectFactListIntent('berapa baki kredit AI saya', 'Retail Investor')).toBe('MY_MEMBERSHIP');
+    expect(detectFactListIntent('When does my plan expire?', 'Project Sponsor')).toBe('MY_MEMBERSHIP');
+    expect(detectFactListIntent('how many credits do I have left', 'Country Admin')).toBe('MY_MEMBERSHIP');
+  });
+
+  it('leaves standards questions and project plans alone', () => {
+    expect(detectFactListIntent('when does a partner membership end under FAS 4?', 'Retail Investor')).toBeNull();
+    expect(detectFactListIntent('status pelan projek saya', 'Project Sponsor')).toBe('MY_PROJECTS');
+  });
+
+  it('gives the end date, the grace period and the credits from the database', () => {
+    const { answer, facts: list } = membershipAnswer(facts, 'ms');
+    expect(list.kind).toBe('MY_MEMBERSHIP');
+    expect(answer).toMatch(/Pelan: Professional/);
+    expect(answer).toMatch(/Tempoh semasa tamat: 2027-01-09 \(30 hari lagi\)/);
+    expect(answer).toMatch(/Tempoh tangguh hingga: 2027-01-16/);
+    expect(answer).toMatch(/Kredit AI tersedia: 546/);
+    expect(answer).toMatch(/500 \(tidak luput\)/);
+  });
+
+  it('says the Free plan does not expire', () => {
+    const { answer } = membershipAnswer({ ...facts, planName: 'Free', lifecycleStatus: 'FREE', graceEndsAt: null, paidCredits: 0 }, 'en');
+    expect(answer).not.toMatch(/Current period ends/);
+    expect(answer).toMatch(/does not expire/);
   });
 });
