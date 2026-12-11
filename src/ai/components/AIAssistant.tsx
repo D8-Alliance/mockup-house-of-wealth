@@ -8,7 +8,7 @@ import { AI_NON_ADVICE_DISCLAIMER } from '../monetisation/aiCreditPricingConfig'
 import { useRBAC } from '../../rbac/RBACContext';
 import { roleNeedsKyc } from '../../kyc/kycLabels';
 import type { UserRole } from '../../rbac/types';
-import { commandLanguage, detectPageCommand, KYC_REVIEWER_ROLES, pageReply, requestOpenPage, WEB_PAGE_TAB } from '../pageCommands';
+import { commandLanguage, detectPageCommand, KYC_REVIEWER_ROLES, PageId, pageReply, requestOpenPage, WEB_PAGE_TAB } from '../pageCommands';
 import { detectSmallTalk, smallTalkLanguage, smallTalkReply } from '../smallTalk';
 
 interface AIAssistantProps {
@@ -104,6 +104,11 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
   const [conversationId, setConversationId] = useState<string | undefined>();
   const [messages, setMessages] = useState<BackendAiMessage[]>([]);
   const { canAccessTab } = useRBAC();
+  // A work-queue card's "Open screen": the same check as "buka page", including the KYC queue's roles.
+  const canOpenPage = (page: string) => {
+    const tab = WEB_PAGE_TAB[page as PageId];
+    return !!tab && canAccessTab(tab) && (page !== 'kyc-review' || KYC_REVIEWER_ROLES.includes(userRole));
+  };
   const [conversations, setConversations] = useState<BackendAiConversationSummary[]>([]);
   const [showHistory, setShowHistory] = useState(false);
   const [openSource, setOpenSource] = useState<{ messageId: string; marker: number } | null>(null);
@@ -260,7 +265,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
                 {isUser
                   ? <p className="whitespace-pre-wrap text-xs">{message.content}</p>
                   : meta.kind === 'FACT_LIST' && meta.facts
-                  ? <FactListCards content={message.content} facts={meta.facts} compact />
+                  ? <FactListCards content={message.content} facts={meta.facts} compact canOpenPage={canOpenPage} onOpenPage={(page) => requestOpenPage(page as PageId)} />
                   : <AnswerText text={message.content} citations={message.citations || []} onCite={(marker) => setOpenSource(openMarker === marker ? null : { messageId: message.id, marker })} />}
                 {!isUser && meta.kind === 'PREPARED' && (
                   <div className="mt-2 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1.5 text-[10px] text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200">

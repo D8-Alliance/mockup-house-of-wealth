@@ -5,16 +5,27 @@ import { isWorkQueueQuestion, olderThanDays, requestedSections, workQueueAnswer,
 describe('workSectionsFor', () => {
   it('gives each reviewer the queues they decide', () => {
     expect(workSectionsFor('KYC Officer')).toEqual(['KYC', 'ADDRESS']);
-    expect(workSectionsFor('Legal Officer')).toEqual(['ASSETS', 'PARTNERSHIPS', 'AGREEMENTS']);
+    expect(workSectionsFor('Legal Officer')).toEqual(['ASSETS', 'PARTNERSHIPS', 'AGREEMENTS', 'LEASES']);
     expect(workSectionsFor('Finance Officer')).toEqual(['FEASIBILITY', 'CAPITAL', 'TRANCHES', 'ORDERS']);
     expect(workSectionsFor('Risk Officer')).toEqual(['FEASIBILITY', 'TAKAFUL']);
-    expect(workSectionsFor('Shariah Reviewer')).toEqual(['FEASIBILITY', 'PARTNERSHIPS', 'AGREEMENTS']);
-    expect(workSectionsFor('Shariah Committee')).toEqual(['FEASIBILITY', 'PARTNERSHIPS', 'AGREEMENTS']);
+    expect(workSectionsFor('Shariah Reviewer')).toEqual(['FEASIBILITY', 'PARTNERSHIPS', 'AGREEMENTS', 'SHARIAH_BOARD', 'LEASES']);
+    expect(workSectionsFor('Shariah Committee')).toEqual(['FEASIBILITY', 'PARTNERSHIPS', 'AGREEMENTS', 'SHARIAH_BOARD', 'LEASES']);
     expect(workSectionsFor('KYB Officer')).toEqual(['KYB']);
     expect(workSectionsFor('Auditor')).toEqual(['REPORTS']);
     expect(workSectionsFor('Settlement Officer')).toEqual(['ORDERS', 'PAYOUT_ACCOUNTS', 'DISTRIBUTIONS', 'PAYOUTS']);
-    expect(workSectionsFor('Country Admin')).toEqual(['FEASIBILITY', 'KYC', 'ADDRESS', 'KYB', 'ASSETS', 'PARTNERSHIPS', 'CAPITAL', 'TAKAFUL', 'TRANCHES']);
+    expect(workSectionsFor('Country Admin')).toEqual(['FEASIBILITY', 'KYC', 'ADDRESS', 'KYB', 'ASSETS', 'PARTNERSHIPS', 'CAPITAL', 'TAKAFUL', 'TRANCHES', 'LEASES']);
+    expect(workSectionsFor('Asset Owner')).toEqual(['COLLECTIONS']);
     expect(workSectionsFor('Retail Investor')).toEqual([]);
+  });
+});
+
+describe('asset owners: rent collection only when named', () => {
+  it.each(['Ada kes kutipan sewa yang menunggu?', 'Show my rent collection cases', 'Senaraikan sewa tertunggak'])('"%s" lists their collection cases', (question) => {
+    expect(detectFactListIntent(question, 'Asset Owner')).toBe('MY_WORK_QUEUE');
+  });
+
+  it.each(['senarai aset saya', 'Ada aset saya yang menunggu pengesahan?', 'Which projects need my assets?'])('"%s" keeps its earlier answer', (question) => {
+    expect(detectFactListIntent(question, 'Asset Owner')).not.toBe('MY_WORK_QUEUE');
   });
 });
 
@@ -61,7 +72,9 @@ describe('requestedSections and olderThanDays', () => {
   it('keeps the queues named, and reports those outside the role', () => {
     expect(requestedSections('Ada apa dalam Capital and Takaful?', 'Finance Officer')).toEqual({ sections: ['CAPITAL'], notMine: ['TAKAFUL'] });
     expect(requestedSections('tugas settlement apa yang ada', 'Settlement Officer').sections).toEqual(['ORDERS', 'PAYOUT_ACCOUNTS', 'DISTRIBUTIONS', 'PAYOUTS']);
-    expect(requestedSections('what is waiting for me?', 'Legal Officer')).toEqual({ sections: ['ASSETS', 'PARTNERSHIPS', 'AGREEMENTS'], notMine: [] });
+    expect(requestedSections('what is waiting for me?', 'Legal Officer')).toEqual({ sections: ['ASSETS', 'PARTNERSHIPS', 'AGREEMENTS', 'LEASES'], notMine: [] });
+    expect(requestedSections('ada sewaan untuk diluluskan?', 'Shariah Reviewer').sections).toEqual(['LEASES']);
+    expect(requestedSections('Shariah board reviews pending', 'Shariah Committee').sections).toEqual(['SHARIAH_BOARD']);
     expect(requestedSections('Ada perkongsian aset untuk diluluskan?', 'Legal Officer').sections).toEqual(['PARTNERSHIPS']);
     expect(requestedSections('asset partnerships pending', 'Shariah Reviewer').sections).toEqual(['PARTNERSHIPS']);
     expect(requestedSections('ada tranche untuk diluluskan', 'Country Admin').sections).toEqual(['TRANCHES']);
@@ -86,6 +99,8 @@ describe('workQueueAnswer', () => {
     expect(answer.facts.items.map((item) => item.id)).toEqual(['k1', 'KYC-more']);
     expect(answer.facts.items[0]).toMatchObject({ kind: 'TASK', title: 'KYC-2026-AAAA', status: '3 days' });
     expect(answer.facts.items[0].fields).toContainEqual({ label: 'Where', value: 'Admin Center › KYC Verification' });
+    // Each card, and the "more" card, opens the KYC queue on the website.
+    expect(answer.facts.items.map((item) => item.open)).toEqual([{ page: 'kyc-review', label: 'Open screen' }, { page: 'kyc-review', label: 'Open screen' }]);
     expect(answer.facts.items[1].title).toContain('and 5 more');
     expect(answer.answer).toContain('Work waiting for your decision (6)');
     expect(answer.answer).toContain('Nothing is waiting for your decision in: Address changes to review.');

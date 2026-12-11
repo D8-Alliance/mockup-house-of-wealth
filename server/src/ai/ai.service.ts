@@ -468,6 +468,42 @@ export class AiService {
       const projects = new Map((await this.prisma.project.findMany({ where: { projectId: { in: [...new Set(found.map((row) => row.projectId))] } }, select: { projectId: true, projectName: true } })).map((project) => [project.projectId, project.projectName]));
       return done(narrow(found, (row) => projects.get(row.projectId) ?? ''), (row) => ({ id: row.id, ref: projects.get(row.projectId) ?? row.projectId, since: row.submittedAt, state: `Q${row.quarter} ${row.year}`, fields: [] }));
     }
+    if (section === 'SHARIAH_BOARD') {
+      // As ShariahService.centralMalaysia: the Malaysia node's reviews; only a PROPOSED review takes a decision.
+      if (actor.role !== 'Super Admin' && actor.countryNodeId !== 'CN-MYS') return { section, total: 0, tasks: [] };
+      const found = await this.prisma.shariahReview.findMany({ where: { countryNodeId: 'CN-MYS', status: 'PROPOSED', ...notOwnOrganisation, ...until('createdAt') }, orderBy: { createdAt: 'asc' }, take: 200, select: { id: true, projectId: true, proposedContract: true, createdAt: true } });
+      const projects = new Map((await this.prisma.project.findMany({ where: { projectId: { in: [...new Set(found.map((row) => row.projectId))] } }, select: { projectId: true, projectName: true } })).map((project) => [project.projectId, project.projectName]));
+      return done(narrow(found, (row) => projects.get(row.projectId) ?? ''), (row) => ({ id: row.id, ref: projects.get(row.projectId) ?? row.projectId, since: row.createdAt, fields: [[ms ? 'Akad dicadangkan' : 'Proposed contract', row.proposedContract]] }));
+    }
+    if (section === 'LEASES') {
+      // As LeasingService.review: accepted leases of other organisations, at the approval this reviewer gives; the
+      // Legal and Shariah approvals come from different people. The Super Admin may give either.
+      const legal = LEGAL_REVIEWERS.has(actor.role) && (actor.role === 'Super Admin' || !SHARIAH_REVIEWERS.has(actor.role));
+      const shariah = SHARIAH_REVIEWERS.has(actor.role);
+      const tracks = [
+        ...(legal ? [{ legalApprovedBy: null, OR: [{ shariahApprovedBy: null }, { shariahApprovedBy: { not: actor.userId } }] }] : []),
+        ...(shariah ? [{ shariahApprovedBy: null, OR: [{ legalApprovedBy: null }, { legalApprovedBy: { not: actor.userId } }] }] : []),
+      ];
+      if (!tracks.length) return { section, total: 0, tasks: [] };
+      const found = await this.prisma.assetLease.findMany({ where: { ...country, status: 'ACCEPTED', ownerOrganisationId: { not: actor.organisationId }, tenantOrganisationId: { not: actor.organisationId }, OR: tracks, ...until('updatedAt') }, orderBy: { updatedAt: 'asc' }, take: 200, select: { id: true, monthlyRent: true, intendedUse: true, legalApprovedBy: true, shariahApprovedBy: true, updatedAt: true, unit: { select: { label: true, asset: { select: { name: true, currency: true } } } } } });
+      return done(narrow(found, (row) => row.unit.asset.name), (row) => ({
+        id: row.id, ref: `${row.unit.label}, ${row.unit.asset.name}`, since: row.updatedAt,
+        state: row.legalApprovedBy ? (ms ? 'Kelulusan Shariah' : 'Shariah approval') : row.shariahApprovedBy ? (ms ? 'Kelulusan Legal' : 'Legal approval') : (ms ? 'Legal dan Shariah' : 'Legal and Shariah'),
+        fields: [[ms ? 'Sewa bulanan' : 'Monthly rent', money(row.unit.asset.currency, Number(row.monthlyRent))], [ms ? 'Kegunaan' : 'Use', row.intendedUse || '-']],
+      }));
+    }
+    if (section === 'COLLECTIONS') {
+      // The owner's team (RentCollectionService): the Asset Owner acts on any case; others on the cases of their duty
+      // (COLLECTION before the Legal stage, LEGAL after it) or assigned to them.
+      const duties = new Set((await this.prisma.organisationDuty.findMany({ where: { organisationId: actor.organisationId, userId: actor.userId }, select: { duty: true } })).map((row) => String(row.duty)));
+      const mine = actor.role === 'Asset Owner' ? {} : { OR: [{ assignedUserId: actor.userId }, ...(duties.has('LEGAL') ? [{ stage: 'LEGAL' }] : []), ...(duties.has('COLLECTION') ? [{ stage: { in: ['OPEN', 'REMINDER_1', 'REMINDER_2', 'REMINDER_3'] } }] : [])] };
+      const found = await this.prisma.rentCollectionCase.findMany({ where: { ownerOrganisationId: actor.organisationId, countryNodeId: actor.countryNodeId, stage: { in: ['OPEN', 'REMINDER_1', 'REMINDER_2', 'REMINDER_3', 'LEGAL'] }, ...mine, ...until('createdAt') }, orderBy: { actionDueAt: 'asc' }, take: 300, select: { id: true, leaseId: true, period: true, amount: true, currency: true, stage: true, actionDueAt: true, createdAt: true, itemKind: true } });
+      const leases = new Map((await this.prisma.assetLease.findMany({ where: { id: { in: [...new Set(found.map((row) => row.leaseId))] } }, select: { id: true, unit: { select: { label: true, asset: { select: { name: true } } } } } })).map((lease) => [lease.id, `${lease.unit.label}, ${lease.unit.asset.name}`]));
+      return done(narrow(found, (row) => leases.get(row.leaseId) ?? ''), (row) => ({
+        id: row.id, ref: `${leases.get(row.leaseId) ?? row.leaseId} · ${row.period}`, since: row.createdAt, state: row.stage === 'LEGAL' ? 'Legal' : row.stage.replace('_', ' ').toLowerCase(),
+        fields: [[ms ? 'Tertunggak' : 'Unpaid', `${money(row.currency, Number(row.amount))}${row.itemKind === 'RENT' ? '' : ` (${row.itemKind.toLowerCase()})`}`], [ms ? 'Tindakan seterusnya' : 'Next action due', row.actionDueAt.toISOString().slice(0, 10)]],
+      }));
+    }
     if (section === 'KYC') {
       const rows = await this.prisma.kycApplication.findMany({ where: { status: 'SUBMITTED', ...kycReviewScope(actor), userId: { not: actor.userId }, ...until('submittedAt') }, orderBy: [{ submittedAt: 'asc' }, { createdAt: 'asc' }], take: 200, select: { id: true, applicationNumber: true, submittedAt: true, createdAt: true, kycLevel: true, idDocumentType: true, checkRecommendation: true } });
       // Identity data stays on the review screen: the chat shows the application number, not the applicant.

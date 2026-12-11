@@ -13,7 +13,9 @@ export type FactListKind = 'OPEN_POOLS' | 'MY_PROJECTS' | 'MY_ASSETS' | 'MY_EARN
 export type FactLanguage = 'ms' | 'en';
 
 export interface FactField { label: string; value: string }
-export interface FactItem { id: string; kind: 'POOL' | 'PROJECT' | 'ASSET' | 'SUMMARY' | 'NEED' | 'TASK'; title: string; subtitle?: string; status: string; fields: FactField[] }
+/** The website screen a card opens: a page id of src/ai/pageCommands.ts, with the button's label. */
+export interface FactOpen { page: string; label: string }
+export interface FactItem { id: string; kind: 'POOL' | 'PROJECT' | 'ASSET' | 'SUMMARY' | 'NEED' | 'TASK'; title: string; subtitle?: string; status: string; fields: FactField[]; open?: FactOpen }
 export interface FactList { kind: FactListKind; items: FactItem[]; asOf: string }
 
 export const SPONSOR_ROLES: ReadonlySet<string> = new Set(['Project Sponsor', 'Project Manager']);
