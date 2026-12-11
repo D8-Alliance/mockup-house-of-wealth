@@ -578,7 +578,7 @@ export const apiClient = {
     method: 'PUT',
     body: JSON.stringify({ key }),
   }),
-  aiChat: (input: { message: string; conversationId?: string; projectId?: string; skipPrepared?: boolean }) => request<BackendAiChatResponse>('/ai/chat', {
+  aiChat: (input: { message: string; conversationId?: string; projectId?: string; page?: string; skipPrepared?: boolean }) => request<BackendAiChatResponse>('/ai/chat', {
     method: 'POST',
     body: JSON.stringify(input),
   }),

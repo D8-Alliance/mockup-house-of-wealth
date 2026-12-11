@@ -9,7 +9,7 @@ import { AiMark } from './AiMark';
  * assistant. Other screens open it with openAssistant(question), e.g. the dashboard's Ask AI card.
  * Hidden on AI Wealth Engine, which has its own chat button in the same corner.
  */
-export const AssistantLauncher: React.FC<{ hidden?: boolean }> = ({ hidden }) => {
+export const AssistantLauncher: React.FC<{ hidden?: boolean; currentPage?: string }> = ({ hidden, currentPage }) => {
   const { activeUser, currentRole } = useRBAC();
   const available = useAssistantAvailable();
   const [open, setOpen] = useState(false);
@@ -59,6 +59,7 @@ export const AssistantLauncher: React.FC<{ hidden?: boolean }> = ({ hidden }) =>
         userName={activeUser.name}
         userId={activeUser.id}
         currentContext="Floating assistant"
+        currentPage={currentPage}
         onClose={() => setOpen(false)}
       />
     </div>

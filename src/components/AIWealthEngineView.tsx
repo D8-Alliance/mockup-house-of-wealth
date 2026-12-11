@@ -455,6 +455,7 @@ export const AIWealthEngineView: React.FC<AIWealthEngineViewProps> = ({ onNaviga
             userName={activeUser.name}
             userId={activeUser.id || 'USR-8821'}
             currentContext="AI Decision Engine View"
+            currentPage="ai-engine"
             onClose={() => setChatOpen(false)}
           />
         </div>

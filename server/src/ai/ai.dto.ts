@@ -1,4 +1,5 @@
 import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { WEB_PAGES, type WebPage } from './ai-page-summary';
 import { RAG_REVIEW_DECISIONS, RAG_SCOPES, RagReviewDecision, RagScope } from './rag-scope';
 import { PREPARED_DECISIONS, PREPARED_STATUSES, PreparedDecision, PreparedStatus } from './ai-prepared-answers';
 import { CITATION_REVIEW_STATUSES, CitationReviewStatus, GROUNDING_STATUSES } from './citation-audit';
@@ -16,6 +17,11 @@ export class ChatDto {
   @IsOptional()
   @IsString()
   projectId?: string;
+
+  // The website page the chat was opened on, for "summarize this page" (ai-page-summary.ts).
+  @IsOptional()
+  @IsIn(WEB_PAGES)
+  page?: WebPage;
 
   // "Not my question": skip prepared answers and ask the model.
   @IsOptional()

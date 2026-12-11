@@ -16,6 +16,8 @@ interface AIAssistantProps {
   userName: string;
   userId?: string;
   currentContext?: string;
+  /** The website page (navigation tab) the chat is open on, for "summarize this page". */
+  currentPage?: string;
   /** Adds this project's approved documents to the knowledge the assistant can cite. */
   projectId?: string;
   /** Asked as soon as the chat opens, e.g. from the dashboard's Ask AI card. */
@@ -99,7 +101,7 @@ const SourceList: React.FC<{ message: BackendAiMessage; openMarker: number | nul
   );
 };
 
-export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, projectId, initialQuestion, onClose }) => {
+export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, projectId, currentPage, initialQuestion, onClose }) => {
   const [credits, setCredits] = useState<number | null>(null);
   const [conversationId, setConversationId] = useState<string | undefined>();
   const [messages, setMessages] = useState<BackendAiMessage[]>([]);
@@ -190,7 +192,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
     setIsSending(true);
     try {
       // Credits are charged by the server, and only when a sourced answer is generated.
-      const response = await apiClient.aiChat({ message: text, conversationId, projectId, ...(skipPrepared ? { skipPrepared: true } : {}) });
+      const response = await apiClient.aiChat({ message: text, conversationId, projectId, ...(currentPage ? { page: currentPage } : {}), ...(skipPrepared ? { skipPrepared: true } : {}) });
       setConversationId(response.conversationId);
       setMessages((current) => [...current, response.message]);
       refreshConversations();

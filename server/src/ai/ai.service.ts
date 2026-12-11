@@ -24,6 +24,7 @@ import { DECIDING_REVIEW_STAGE, EVIDENCE_NOTIFY_ROLES, EVIDENCE_VERIFIER_ROLES, 
 import { NotificationService } from '../notifications/notification.service';
 import { ASSET_OWNER_ROLES, assetMatchesAnswer, assetsAnswer, detectFactListIntent, detectLanguage, FactAnswer, FactLanguage, FactListKind, money, openPoolsAnswer, projectsAnswer } from './ai-fact-lists';
 import type { AgreementGenerationService } from '../contract-intelligence/agreement-generation.service';
+import { isPageSummaryQuestion, pageSummaryAnswer, pageWorkSections } from './ai-page-summary';
 import { AGREEMENT_QUEUE, olderThanDays, requestedSections, WorkQueueSection, workQueueAnswer, WorkSection, WorkTask } from './ai-work-queue';
 import { kycReviewScope } from '../kyc/kyc-workflow';
 import { LEGAL_REVIEWERS, SHARIAH_REVIEWERS } from '../asset-partnerships/asset-partnerships.service';
@@ -120,6 +121,14 @@ export class AiService {
       if (!project) throw new NotFoundException('Project not found in the current tenant');
       assertTenantScope(actor, project, 'Project');
       this.assertProjectSponsorScope(actor, project.projectSponsorId);
+    }
+    // "Summarize this page": the page's purpose and the asker's work waiting on it, from the database; the model cannot see the screen.
+    if (!input.projectId && isPageSummaryQuestion(input.message)) {
+      const language = detectLanguage(input.message);
+      const page = input.page ?? null;
+      const sections = page ? pageWorkSections(page, actor.role) : [];
+      const queue = sections.length ? workQueueAnswer(await Promise.all(sections.map((section) => this.loadWorkSection(actor, section, null, input.message, language))), [], language) : null;
+      return this.factListAnswer(actor, input, existing?.id ?? null, conversationId, 'PAGE_SUMMARY', pageSummaryAnswer(page, queue, language));
     }
     // "List the open pools" / "senaraikan projek saya": answered from the database, no model and no credits.
     const factKind = input.projectId ? null : detectFactListIntent(input.message, actor.role);
@@ -291,8 +300,8 @@ export class AiService {
   }
 
   /** Answers a fact-list question from the database and saves it in the conversation; nothing is charged. */
-  private async factListAnswer(actor: AuthenticatedUser, input: ChatDto, existingId: string | null, conversationId: string, kind: FactListKind) {
-    const result = await this.loadFactList(actor, kind, detectLanguage(input.message), input.message);
+  private async factListAnswer(actor: AuthenticatedUser, input: ChatDto, existingId: string | null, conversationId: string, kind: FactListKind | 'PAGE_SUMMARY', answered?: FactAnswer) {
+    const result = answered ?? await this.loadFactList(actor, kind as FactListKind, detectLanguage(input.message), input.message);
     const askedAt = new Date();
     const message = await this.prisma.$transaction(async (tx) => {
       if (existingId) await tx.aiConversation.update({ where: { id: conversationId }, data: { updatedAt: askedAt } });
