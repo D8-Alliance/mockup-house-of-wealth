@@ -21,7 +21,10 @@ import { AiDecisionDto, ChatDto, PrepareAnswerDto, ContractAdvisorDto, ContractD
 import { scopeOf } from './ai.types';
 import { DECIDING_REVIEW_STAGE, EVIDENCE_NOTIFY_ROLES, EVIDENCE_VERIFIER_ROLES, FEASIBILITY_REVIEW_STAGES, FEASIBILITY_REVIEWER_ROLES, FEASIBILITY_STAGE_LABELS, FeasibilityReviewStage } from './project-feasibility.dto';
 import { NotificationService } from '../notifications/notification.service';
-import { ASSET_OWNER_ROLES, assetMatchesAnswer, assetsAnswer, detectFactListIntent, detectLanguage, FactAnswer, FactLanguage, FactListKind, openPoolsAnswer, projectsAnswer } from './ai-fact-lists';
+import { ASSET_OWNER_ROLES, assetMatchesAnswer, assetsAnswer, detectFactListIntent, detectLanguage, FactAnswer, FactLanguage, FactListKind, money, openPoolsAnswer, projectsAnswer } from './ai-fact-lists';
+import { olderThanDays, requestedSections, WorkQueueSection, workQueueAnswer, WorkSection, WorkTask } from './ai-work-queue';
+import { kycReviewScope } from '../kyc/kyc-workflow';
+import { settlementScopeFilter } from '../distribution/distribution.service';
 import { membershipAnswer } from './ai-membership';
 import { localisedNoSources, namedStandards, questionLanguage, sourceIsStandard, standardsMissingAnswer } from './ai-chat-language';
 import { guideForRole, isPlatformQuestion, namedGuides, PLATFORM_GUIDE_CATEGORY, platformGuideMissingAnswer, rankGuideSources } from './ai-platform-guide';
@@ -291,6 +294,11 @@ export class AiService {
   private async loadFactList(actor: AuthenticatedUser, kind: FactListKind, language: FactLanguage, message = ''): Promise<FactAnswer> {
     // A named asset, project or pool narrows the figures to it.
     if (kind === 'MY_EARNINGS') return earningsAnswer(focusEarnings(await this.loadEarnings(actor), message), language);
+    if (kind === 'MY_WORK_QUEUE') {
+      const { sections, notMine } = requestedSections(message, actor.role);
+      const olderThan = olderThanDays(message);
+      return workQueueAnswer(await Promise.all(sections.map((section) => this.loadWorkSection(actor, section, olderThan, message, language))), notMine, language, olderThan);
+    }
     if (kind === 'MY_MEMBERSHIP') {
       const status = await this.membership.getMembershipStatus(actor);
       const credits = await this.membership.getCreditSummary(actor);
@@ -370,6 +378,65 @@ export class AiService {
       income.set(lease.assetId, entry);
     }
     return assetsAnswer(assets.map((asset) => ({ ...asset, estimatedValue: Number(asset.estimatedValue), ...(income.get(asset.id) ?? { activeLeases: 0, monthlyRent: 0, rentReceived: 0 }) })), language, new Date(), filterLabel(statusFilter, language));
+  }
+
+  /**
+   * One work queue of a reviewer, with the scope and the "not your own" rules of the screen that decides it:
+   * the total waiting and the oldest few. A project, pool or asset named in the question narrows the list to it.
+   */
+  private async loadWorkSection(actor: AuthenticatedUser, section: WorkSection, olderThan: number | null, message: string, language: FactLanguage): Promise<WorkQueueSection> {
+    const SHOWN = 5;
+    const before = olderThan !== null ? new Date(Date.now() - olderThan * 24 * 60 * 60 * 1000) : null;
+    const until = (field: string) => (before ? { [field]: { lte: before } } : {});
+    const ms = language === 'ms';
+    const country = actor.role === 'Super Admin' ? {} : { countryNodeId: actor.countryNodeId };
+    const notOwnOrganisation = actor.role === 'Super Admin' ? {} : { organisationId: { not: actor.organisationId } };
+    const narrow = <T>(rows: T[], name: (row: T) => string) => (namedRows(message, rows, name) ?? rows);
+    const done = <T>(rows: T[], task: (row: T) => WorkTask): WorkQueueSection => ({ section, total: rows.length, tasks: rows.slice(0, SHOWN).map(task) });
+
+    if (section === 'KYC') {
+      const rows = await this.prisma.kycApplication.findMany({ where: { status: 'SUBMITTED', ...kycReviewScope(actor), userId: { not: actor.userId }, ...until('submittedAt') }, orderBy: [{ submittedAt: 'asc' }, { createdAt: 'asc' }], take: 200, select: { id: true, applicationNumber: true, submittedAt: true, createdAt: true, kycLevel: true, idDocumentType: true, checkRecommendation: true } });
+      // Identity data stays on the review screen: the chat shows the application number, not the applicant.
+      return done(rows, (row) => ({ id: row.id, ref: row.applicationNumber, since: row.submittedAt ?? row.createdAt, fields: [[ms ? 'Dokumen' : 'Document', row.idDocumentType], [ms ? 'Tahap' : 'Level', row.kycLevel ?? '-'], [ms ? 'Cadangan semakan' : 'Check result', row.checkRecommendation ?? '-']] }));
+    }
+    if (section === 'ADDRESS') {
+      const rows = await this.prisma.kycAddressChange.findMany({ where: { status: 'PENDING', ...kycReviewScope(actor), userId: { not: actor.userId }, ...until('createdAt') }, orderBy: { createdAt: 'asc' }, take: 200, select: { id: true, requestNumber: true, createdAt: true, application: { select: { applicationNumber: true } } } });
+      return done(rows, (row) => ({ id: row.id, ref: row.requestNumber, since: row.createdAt, fields: [['KYC', row.application.applicationNumber]] }));
+    }
+    if (section === 'ASSETS') {
+      const found = await this.prisma.asset.findMany({ where: { status: 'SUBMITTED', ...country, organisationId: { not: actor.organisationId }, ownerUserId: { not: actor.userId }, ...until('submittedAt') }, orderBy: [{ submittedAt: 'asc' }, { createdAt: 'asc' }], take: 200, select: { id: true, name: true, assetType: true, location: true, estimatedValue: true, currency: true, submittedAt: true, createdAt: true } });
+      return done(narrow(found, (row) => row.name), (row) => ({ id: row.id, ref: row.name, since: row.submittedAt ?? row.createdAt, fields: [[ms ? 'Jenis' : 'Type', row.assetType], [ms ? 'Lokasi' : 'Location', row.location || '-'], [ms ? 'Nilai anggaran' : 'Estimated value', money(row.currency, Number(row.estimatedValue))]] }));
+    }
+    if (section === 'CAPITAL') {
+      // As CapitalTakafulService.queue: proof to check (EVIDENCE_SUBMITTED), then the deposit to record (EVIDENCED).
+      const found = await this.prisma.projectCapitalCommitment.findMany({ where: { ...country, ...notOwnOrganisation, status: { in: ['EVIDENCE_SUBMITTED', 'EVIDENCED'] }, ...until('updatedAt') }, orderBy: { updatedAt: 'asc' }, take: 200, select: { id: true, partyName: true, amount: true, currency: true, status: true, updatedAt: true, project: { select: { projectName: true } } } });
+      return done(narrow(found, (row) => row.project.projectName), (row) => ({ id: row.id, ref: row.project.projectName, since: row.updatedAt, state: row.status === 'EVIDENCED' ? (ms ? 'Rekod setoran' : 'Record the deposit') : (ms ? 'Semak bukti' : 'Check the proof'), fields: [[ms ? 'Penaja' : 'Sponsor', row.partyName], [ms ? 'Jumlah' : 'Amount', money(row.currency, Number(row.amount))]] }));
+    }
+    if (section === 'TAKAFUL') {
+      const found = await this.prisma.takafulPolicy.findMany({ where: { ...country, ...notOwnOrganisation, status: 'SUBMITTED', ...until('createdAt') }, orderBy: { createdAt: 'asc' }, take: 200, select: { id: true, coverType: true, provider: true, policyNumber: true, sumCovered: true, currency: true, conventional: true, createdAt: true, project: { select: { projectName: true } } } });
+      return done(narrow(found, (row) => row.project.projectName), (row) => ({ id: row.id, ref: row.project.projectName, since: row.createdAt, fields: [[ms ? 'Perlindungan' : 'Cover', `${row.coverType}${row.conventional ? (ms ? ' (insurans konvensional)' : ' (conventional insurance)') : ''}`], [ms ? 'Penyedia' : 'Provider', `${row.provider} ${row.policyNumber}`.trim()], [ms ? 'Jumlah dilindungi' : 'Sum covered', money(row.currency, Number(row.sumCovered))]] }));
+    }
+    if (section === 'ORDERS') {
+      // As InvestmentsService.settlementQueue: Finance works across its country, other settlement staff in their organisation.
+      const scope = actor.role === 'Super Admin' ? {} : actor.role === 'Finance Officer' ? { countryNodeId: actor.countryNodeId } : tenantScopeFilter(actor);
+      const found = await this.prisma.investmentOrder.findMany({ where: { ...scope, status: 'PENDING', investorUserId: { not: actor.userId }, ...until('createdAt') }, orderBy: { createdAt: 'asc' }, take: 200, select: { id: true, orderNumber: true, amount: true, currency: true, createdAt: true, pool: { select: { poolName: true } } } });
+      return done(narrow(found, (row) => row.pool.poolName), (row) => ({ id: row.id, ref: row.orderNumber, since: row.createdAt, fields: [['Pool', row.pool.poolName], [ms ? 'Jumlah' : 'Amount', money(row.currency, Number(row.amount))]] }));
+    }
+    if (section === 'PAYOUT_ACCOUNTS') {
+      const rows = await this.prisma.payoutDestination.findMany({ where: { ...settlementScopeFilter(actor), status: 'PENDING_VERIFICATION', ownerUserId: { not: actor.userId }, ...until('createdAt') }, orderBy: { createdAt: 'asc' }, take: 200, select: { id: true, provider: true, maskedReference: true, createdAt: true } });
+      return done(rows, (row) => ({ id: row.id, ref: `${row.provider} ${row.maskedReference ?? ''}`.trim(), since: row.createdAt, fields: [] }));
+    }
+    if (section === 'DISTRIBUTIONS') {
+      // Calculated (to submit), pending approval by someone other than its creator, approved (to pay out).
+      const rows = await this.prisma.distribution.findMany({ where: { ...settlementScopeFilter(actor), OR: [{ status: 'CALCULATED' }, { status: 'PENDING_APPROVAL', createdBy: { not: actor.userId } }, { status: 'APPROVED', kind: 'PROFIT' }], ...until('createdAt') }, orderBy: { createdAt: 'asc' }, take: 200, select: { id: true, poolId: true, periodName: true, totalAmount: true, currency: true, status: true, createdAt: true } });
+      const pools = await this.prisma.wealthPool.findMany({ where: { poolId: { in: [...new Set(rows.map((row) => row.poolId).filter((id): id is string => !!id))] } }, select: { poolId: true, poolName: true } });
+      const poolName = new Map(pools.map((pool) => [pool.poolId, pool.poolName]));
+      const state = { CALCULATED: ms ? 'Hantar untuk kelulusan' : 'Submit for approval', PENDING_APPROVAL: ms ? 'Luluskan' : 'Approve', APPROVED: ms ? 'Bayar' : 'Pay out' } as Record<string, string>;
+      return done(narrow(rows, (row) => (row.poolId && poolName.get(row.poolId)) || ''), (row) => ({ id: row.id, ref: `${(row.poolId && poolName.get(row.poolId)) || row.poolId || '-'} · ${row.periodName}`, since: row.createdAt, state: state[row.status], fields: [[ms ? 'Jumlah' : 'Amount', money(row.currency, Number(row.totalAmount))]] }));
+    }
+    // Payouts: queued to send to the bank, or sent and waiting to be confirmed against the bank statement.
+    const rows = await this.prisma.payoutInstruction.findMany({ where: { status: { in: ['QUEUED', 'SUBMITTED'] }, allocation: { distribution: settlementScopeFilter(actor) }, ...until('createdAt') }, orderBy: { createdAt: 'asc' }, take: 200, select: { id: true, amount: true, currency: true, status: true, createdAt: true, submittedAt: true, allocation: { select: { distribution: { select: { periodName: true } } } } } });
+    return done(rows, (row) => ({ id: row.id, ref: `${money(row.currency, Number(row.amount))} · ${row.allocation.distribution.periodName}`, since: row.submittedAt ?? row.createdAt, state: row.status === 'QUEUED' ? (ms ? 'Hantar ke bank' : 'Send to bank') : (ms ? 'Sahkan dengan penyata' : 'Confirm against statement'), fields: [] }));
   }
 
   /** The asker's own income: profit distributed to them, rent from their assets, or their projects' results. */

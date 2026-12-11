@@ -1,0 +1,157 @@
+/**
+ * "Ada aset yang perlu disahkan?", "paparkan permohonan KYC", "what is waiting in Capital and Takaful?": a reviewer
+ * asking what waits for them is answered from the work queues in the database, with the same roles and scope as
+ * the screens, without the model or credits (role-based test of 11 December 2026, phase 4).
+ */
+import { ASSET_REVIEWER_ROLES } from '../assets/assets.service';
+import { CAPITAL_REVIEWER_ROLES, TAKAFUL_REVIEWER_ROLES } from '../capital-takaful/capital-takaful.service';
+import { OPERATORS } from '../distribution/distribution.service';
+import { SETTLEMENT_ROLES } from '../investments/investments.service';
+import { KYC_REVIEWER_ROLES } from '../kyc/kyc-workflow';
+import type { FactAnswer, FactItem, FactLanguage } from './ai-fact-lists';
+
+export type WorkSection = 'KYC' | 'ADDRESS' | 'ASSETS' | 'CAPITAL' | 'TAKAFUL' | 'ORDERS' | 'PAYOUT_ACCOUNTS' | 'DISTRIBUTIONS' | 'PAYOUTS';
+
+/** Who decides each queue: the same role lists the services check. */
+const SECTION_ROLES: Record<WorkSection, ReadonlySet<string>> = {
+  KYC: new Set<string>(KYC_REVIEWER_ROLES),
+  ADDRESS: new Set<string>(KYC_REVIEWER_ROLES),
+  ASSETS: ASSET_REVIEWER_ROLES,
+  CAPITAL: new Set(CAPITAL_REVIEWER_ROLES),
+  TAKAFUL: new Set(TAKAFUL_REVIEWER_ROLES),
+  ORDERS: SETTLEMENT_ROLES,
+  PAYOUT_ACCOUNTS: OPERATORS,
+  DISTRIBUTIONS: OPERATORS,
+  PAYOUTS: OPERATORS,
+};
+const SECTIONS = Object.keys(SECTION_ROLES) as WorkSection[];
+
+/** How a question names each queue (English or Malay). "Settlement" names all four settlement queues. */
+const SECTION_WORDS: Record<WorkSection, RegExp> = {
+  KYC: /\bkyc\b|\bidenti(ty|ti)\b/i,
+  ADDRESS: /\b(alamat|address)\b/i,
+  ASSETS: /\b(aset|asset|assets)\b/i,
+  CAPITAL: /\b(capital|modal)\b/i,
+  TAKAFUL: /\b(takaful|insurans|insurance)\b/i,
+  ORDERS: /\b(orders?|pesanan|settlement|settle\w*|investor\s+payments?|bayaran\s+pelabur|transfers?|pindahan)\b/i,
+  PAYOUT_ACCOUNTS: /\b(settlement|payout\s+accounts?|akaun\s+(bayaran|bank)|bank\s+accounts?)\b/i,
+  DISTRIBUTIONS: /\b(settlement|distributions?|agihan|profit\s+distribution)\b/i,
+  PAYOUTS: /\b(settlement|payouts?|bayaran\s+keluar)\b/i,
+};
+
+// Something waiting for a decision.
+const QUEUE_STATE = /\b(pending|menunggu|awaiting|waiting|outstanding|queue|barisan|inbox|belum\s+(di)?(semak|sahkan|luluskan|proses)|perlu\s+(di)?(semak|sahkan|luluskan|proses|bayar)|perlu\s+(saya|kami)\s+(semak|sahkan|luluskan|proses)|untuk\s+(di)?(semak|sahkan|luluskan|proses|bayar)|to\s+(review|verify|check|approve|confirm|settle|process|pay|decide))\b/i;
+// "Tugas settlement apa yang ada?": tasks the asker has now, not the duties of a role.
+const TASK_WORDS = /\b(tugas|tasks?|kerja|work)\b/i;
+const ANY_WORDS = /\b(ada|any|berapa|how\s+many|apa\s+(sahaja|saja)|what('?s|\s+is)?|my|saya|i|me|today|hari\s+ini)\b/i;
+const LIST_WORDS = /\b(senarai\w*|list|show|tunjuk\w*|papar\w*|lihat|view)\b/i;
+// Guidance about the work, answered from the platform guides: "what should I check before approving KYC?"
+const GUIDE_WORDS = /\b(responsibilit\w*|tanggungjawab|peranan|role|duties|should|patut\w*|harus|bagaimana|macam\s+mana|cara|langkah|steps?|why|kenapa|mengapa|explain|terangkan|jelaskan|sebelum|before|apakah\s+maklumat|what\s+information)\b|\bhow\b(?!\s+many)/i;
+
+/** The queues a role decides. */
+export function workSectionsFor(role: string): WorkSection[] {
+  return SECTIONS.filter((section) => SECTION_ROLES[section].has(role));
+}
+
+/** Whether a reviewer asks what waits for them. */
+export function isWorkQueueQuestion(message: string, role: string): boolean {
+  if (!workSectionsFor(role).length) return false;
+  const text = message.trim();
+  if (!text || GUIDE_WORDS.test(text)) return false;
+  const subject = SECTIONS.some((section) => SECTION_WORDS[section].test(text));
+  if (QUEUE_STATE.test(text) && (subject || ANY_WORDS.test(text))) return true;
+  if (TASK_WORDS.test(text) && ANY_WORDS.test(text)) return true;
+  return LIST_WORDS.test(text) && subject && text.split(/\s+/).length <= 10;
+}
+
+/** The queues a question asks about: those it names, or every queue of the role; and those it names outside the role. */
+export function requestedSections(message: string, role: string): { sections: WorkSection[]; notMine: WorkSection[] } {
+  const mine = workSectionsFor(role);
+  const named = SECTIONS.filter((section) => SECTION_WORDS[section].test(message));
+  if (!named.length) return { sections: mine, notMine: [] };
+  return { sections: named.filter((section) => mine.includes(section)), notMine: named.filter((section) => !mine.includes(section)) };
+}
+
+/** "Menunggu lebih 3 hari", "waiting more than 5 days": only older items. */
+export function olderThanDays(message: string): number | null {
+  const match = message.match(/\b(?:lebih(?:\s+dari(?:pada)?)?|more\s+than|over|exceeding|melebihi)\s+(\d{1,3})\s*(?:hari|days?)\b/i);
+  return match ? Number(match[1]) : null;
+}
+
+export interface WorkTask { id: string; ref: string; since: Date | null; fields: Array<[string, string]>; state?: string }
+export interface WorkQueueSection { section: WorkSection; total: number; tasks: WorkTask[] }
+
+const TEXT = {
+  en: {
+    title: (n: number) => `Work waiting for your decision (${n}), oldest first:`,
+    nothing: 'Nothing is waiting for your decision in',
+    notMine: (names: string) => `${names}: not decided by your role, so not listed.`,
+    more: (n: number) => `and ${n} more`,
+    where: 'Where',
+    waiting: (days: number) => (days < 1 ? 'today' : days === 1 ? '1 day' : `${days} days`),
+    olderThan: (days: number) => ` (waiting more than ${days} days)`,
+    note: 'From the system\'s queues at the time of this answer. Only items you may decide are listed: never your own, nor your own organisation\'s where the rule forbids it. Decide each one on its screen.',
+    section: {
+      KYC: ['KYC applications to review', 'Admin Center › KYC Verification'],
+      ADDRESS: ['Address changes to review', 'Admin Center › KYC Verification › Address Changes'],
+      ASSETS: ['Assets to verify', 'Assets (status Submitted)'],
+      CAPITAL: ['Sponsor capital to check', 'Dashboard › Capital and takaful to check'],
+      TAKAFUL: ['Takaful policies to verify', 'Dashboard › Capital and takaful to check'],
+      ORDERS: ['Investor payments to confirm', 'Financials › Settlement'],
+      PAYOUT_ACCOUNTS: ['Payout accounts to verify', 'Admin Center › Payout Account Verification'],
+      DISTRIBUTIONS: ['Profit distributions to move on', 'Financials › Profit distribution'],
+      PAYOUTS: ['Payouts to send or confirm', 'Financials › Profit distribution › Pay out / Bank statement'],
+    } as Record<WorkSection, [string, string]>,
+  },
+  ms: {
+    title: (n: number) => `Kerja yang menunggu keputusan anda (${n}), yang paling lama dahulu:`,
+    nothing: 'Tiada apa yang menunggu keputusan anda dalam',
+    notMine: (names: string) => `${names}: bukan diputuskan oleh peranan anda, jadi tidak disenaraikan.`,
+    more: (n: number) => `dan ${n} lagi`,
+    where: 'Di mana',
+    waiting: (days: number) => (days < 1 ? 'hari ini' : `${days} hari`),
+    olderThan: (days: number) => ` (menunggu lebih ${days} hari)`,
+    note: 'Daripada barisan kerja dalam sistem pada masa jawapan ini. Hanya item yang boleh anda putuskan disenaraikan: bukan milik anda sendiri, dan bukan milik organisasi anda jika peraturan melarangnya. Putuskan setiap satu di skrinnya.',
+    section: {
+      KYC: ['Permohonan KYC untuk disemak', 'Admin Center › KYC Verification'],
+      ADDRESS: ['Permintaan tukar alamat untuk disemak', 'Admin Center › KYC Verification › Address Changes'],
+      ASSETS: ['Aset untuk disahkan', 'Assets (status Submitted)'],
+      CAPITAL: ['Modal penaja untuk disemak', 'Dashboard › Capital and takaful to check'],
+      TAKAFUL: ['Polisi takaful untuk disahkan', 'Dashboard › Capital and takaful to check'],
+      ORDERS: ['Bayaran pelabur untuk disahkan', 'Financials › Settlement'],
+      PAYOUT_ACCOUNTS: ['Akaun bayaran untuk disahkan', 'Admin Center › Payout Account Verification'],
+      DISTRIBUTIONS: ['Agihan untung untuk diteruskan', 'Financials › Profit distribution'],
+      PAYOUTS: ['Bayaran keluar untuk dihantar atau disahkan', 'Financials › Profit distribution › Pay out / Bank statement'],
+    } as Record<WorkSection, [string, string]>,
+  },
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The answer: one card per item (oldest first, a few per queue), a card for the rest, and the empty queues named. */
+export function workQueueAnswer(queues: WorkQueueSection[], notMine: WorkSection[], language: FactLanguage, olderThan: number | null = null, asOf = new Date()): FactAnswer {
+  const text = TEXT[language];
+  const items: FactItem[] = [];
+  for (const queue of queues) {
+    const [name, where] = text.section[queue.section];
+    for (const task of queue.tasks) {
+      const days = task.since ? Math.floor((asOf.getTime() - task.since.getTime()) / DAY_MS) : null;
+      items.push({
+        id: task.id, kind: 'TASK', title: task.ref, subtitle: name, status: task.state ?? (days === null ? '' : text.waiting(days)),
+        fields: [...task.fields.map(([label, value]) => ({ label, value })), ...(task.state && days !== null ? [{ label: language === 'ms' ? 'Menunggu' : 'Waiting', value: text.waiting(days) }] : []), { label: text.where, value: where }],
+      });
+    }
+    if (queue.total > queue.tasks.length) items.push({ id: `${queue.section}-more`, kind: 'SUMMARY', title: `${name}: ${text.more(queue.total - queue.tasks.length)}`, status: String(queue.total), fields: [{ label: text.where, value: where }] });
+  }
+  const total = queues.reduce((sum, queue) => sum + queue.total, 0);
+  const empty = queues.filter((queue) => !queue.total).map((queue) => text.section[queue.section][0]);
+  const lines: string[] = [];
+  if (empty.length) lines.push(`${text.nothing}: ${empty.join('; ')}${olderThan !== null ? text.olderThan(olderThan) : ''}.`);
+  if (notMine.length) lines.push(text.notMine(notMine.map((section) => text.section[section][0]).join('; ')));
+  lines.push(text.note);
+  const note = lines.join(' ');
+  const heading = `${text.title(total)}${olderThan !== null ? text.olderThan(olderThan) : ''}`;
+  const body = items.map((item, index) => [`${index + 1}. ${item.title}${item.subtitle ? ` — ${item.subtitle}` : ''}${item.status ? ` (${item.status})` : ''}`, ...item.fields.map((field) => `   ${field.label}: ${field.value}`)].join('\n'));
+  const answer = total ? [heading, '', ...body, '', note].join('\n') : note;
+  return { answer, facts: { kind: 'MY_WORK_QUEUE', items, asOf: asOf.toISOString() } };
+}

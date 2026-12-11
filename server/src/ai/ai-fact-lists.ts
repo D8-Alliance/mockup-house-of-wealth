@@ -1,6 +1,7 @@
 import { INVESTOR_ROLES } from '../pools/pool-access';
 import { typesMatch } from '../asset-partnerships/asset-partnership-rules';
 import { isMembershipQuestion } from './ai-membership';
+import { isWorkQueueQuestion } from './ai-work-queue';
 
 /**
  * Fact lists: questions such as "list the open pools" or "senaraikan projek saya" are answered from the
@@ -8,11 +9,11 @@ import { isMembershipQuestion } from './ai-membership';
  * states facts only: it never ranks pools as "profitable" or recommends one, and says an indicative return
  * is not guaranteed.
  */
-export type FactListKind = 'OPEN_POOLS' | 'MY_PROJECTS' | 'MY_ASSETS' | 'MY_EARNINGS' | 'ASSET_MATCHES' | 'MY_MEMBERSHIP';
+export type FactListKind = 'OPEN_POOLS' | 'MY_PROJECTS' | 'MY_ASSETS' | 'MY_EARNINGS' | 'ASSET_MATCHES' | 'MY_MEMBERSHIP' | 'MY_WORK_QUEUE';
 export type FactLanguage = 'ms' | 'en';
 
 export interface FactField { label: string; value: string }
-export interface FactItem { id: string; kind: 'POOL' | 'PROJECT' | 'ASSET' | 'SUMMARY' | 'NEED'; title: string; subtitle?: string; status: string; fields: FactField[] }
+export interface FactItem { id: string; kind: 'POOL' | 'PROJECT' | 'ASSET' | 'SUMMARY' | 'NEED' | 'TASK'; title: string; subtitle?: string; status: string; fields: FactField[] }
 export interface FactList { kind: FactListKind; items: FactItem[]; asOf: string }
 
 export const SPONSOR_ROLES: ReadonlySet<string> = new Set(['Project Sponsor', 'Project Manager']);
@@ -50,6 +51,8 @@ export function detectFactListIntent(message: string, role: string): FactListKin
   if (!text || text.length > 300) return null;
   // Membership and AI credits: every signed-in role has them.
   if (isMembershipQuestion(text)) return 'MY_MEMBERSHIP';
+  // A reviewer asking what waits for them: their work queues.
+  if (isWorkQueueQuestion(text, role)) return 'MY_WORK_QUEUE';
   const investor = INVESTOR_ROLES.has(role);
   const [kind, records]: [FactListKind, RegExp] | [null, null] = investor ? ['OPEN_POOLS', POOL_WORDS]
     : SPONSOR_ROLES.has(role) ? ['MY_PROJECTS', PROJECT_WORDS]
