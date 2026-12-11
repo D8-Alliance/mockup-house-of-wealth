@@ -13,12 +13,14 @@ import { proRataShares } from '../capital-takaful/safeguard-rules';
 
 /** Approvers who check releases for every organisation of their country, never their own organisation's projects. */
 const COUNTRY_APPROVER_ROLES = ['Finance Officer'];
+/** Who approves a release (Finance); the Country Admin releases it and so never approves it too. */
+const TRANCHE_APPROVER_ROLES = ['Finance Officer', 'Super Admin'];
 /** Requests still to be decided or paid out; a tranche has at most one. */
 const OPEN_REQUEST_STATUSES = ['PENDING', 'APPROVED'];
 
 /**
  * Investors' money reaches the project tranche by tranche. The project side asks for one tranche once
- * the pool has raised the funding; Finance (or the Country Admin) approves it; another person, the
+ * the pool has raised the funding; Finance approves it; another person, the
  * Country Admin, releases it, and only while the sponsor capital is deposited and the cover is in force.
  */
 @Injectable()
@@ -76,9 +78,9 @@ export class FundingService {
     return { requestId: request.fundingRequestId, status: request.status };
   }
 
-  /** What the approver has to act on: Finance approves new requests, the Country Admin also releases approved ones. */
+  /** What each person has to act on: Finance approves new requests, the Country Admin releases approved ones. */
   async queue(user: AuthenticatedUser) {
-    const statuses = COUNTRY_APPROVER_ROLES.includes(user.role) ? ['PENDING'] : OPEN_REQUEST_STATUSES;
+    const statuses = user.role === 'Super Admin' ? OPEN_REQUEST_STATUSES : TRANCHE_APPROVER_ROLES.includes(user.role) ? ['PENDING'] : ['APPROVED'];
     const where = user.role === 'Super Admin' ? {} : { countryNodeId: user.countryNodeId, organisationId: { not: user.organisationId } };
     return this.prisma.fundingRequest.findMany({
       where: { ...where, status: { in: statuses } },
@@ -98,6 +100,7 @@ export class FundingService {
     if (!this.policy.can(user.role, 'approvals', 'approve')) {
       throw new ForbiddenException(this.policy.evaluate(user.role, 'approvals', 'approve').reason);
     }
+    if (!TRANCHE_APPROVER_ROLES.includes(user.role)) throw new ForbiddenException('Finance approves tranche releases; the Country Admin then releases the money.');
     // Segregation of duties: the person who asked for the money cannot approve it.
     if (request.requestedBy === user.userId) throw new ForbiddenException('You submitted this funding request, so another person must approve it.');
 
