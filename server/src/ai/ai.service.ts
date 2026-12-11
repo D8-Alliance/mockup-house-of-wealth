@@ -24,6 +24,7 @@ import { NotificationService } from '../notifications/notification.service';
 import { ASSET_OWNER_ROLES, assetMatchesAnswer, assetsAnswer, detectFactListIntent, detectLanguage, FactAnswer, FactLanguage, FactListKind, openPoolsAnswer, projectsAnswer } from './ai-fact-lists';
 import { membershipAnswer } from './ai-membership';
 import { localisedNoSources, namedStandards, questionLanguage, sourceIsStandard, standardsMissingAnswer } from './ai-chat-language';
+import { guideForRole, isPlatformQuestion, namedGuides, PLATFORM_GUIDE_CATEGORY, platformGuideMissingAnswer, rankGuideSources } from './ai-platform-guide';
 import { AssetRent, EarningsFacts, earningsAnswer, focusEarnings, PoolEarning, ProjectEarning } from './ai-earnings';
 import { assetStatusFilter, filterLabel, namedRows } from './ai-fact-filters';
 import { INVESTOR_ROLES } from '../pools/pool-access';
@@ -128,11 +129,23 @@ export class AiService {
 
     const language = questionLanguage(input.message);
     const sourceLimit = Number(process.env.AI_CHAT_MAX_SOURCES) || 4;
-    let found = await this.searchDocuments(actor, { query: input.message, projectId: input.projectId, limit: sourceLimit, ...(queryVector ? { embedding: queryVector } : {}) }).catch(() => [] as RagSearchResult[]);
     // "According to FAS 16...": answer from FAS 16 only. When the search did not bring it, look for it by name; when the
     // knowledge base has none of the standards named, say so rather than answer from another standard.
     const standards = namedStandards(input.message);
     let missingStandards: string[] = [];
+    const platformQuestion = !standards.length && !input.projectId && isPlatformQuestion(input.message);
+    let found = platformQuestion ? [] : await this.searchDocuments(actor, { query: input.message, projectId: input.projectId, limit: sourceLimit, ...(queryVector ? { embedding: queryVector } : {}) }).catch(() => [] as RagSearchResult[]);
+    // "What does a Finance Officer do?" / "Di mana saya semak KYC?": answered from the platform guides only, never
+    // from the AAOIFI standards. The guide of the role named comes first, else the asker's own.
+    let platformGuideMissing = false;
+    if (platformQuestion) {
+      const named = namedGuides(input.message);
+      const ownGuide = guideForRole(actor.role);
+      const roleQueries = (named.length ? named : ownGuide ? [ownGuide] : []).map((guide) => `${guide} ${input.message}`);
+      const searches = await Promise.all([input.message, ...roleQueries].map((query, index) => this.searchDocuments(actor, { query, documentCategory: PLATFORM_GUIDE_CATEGORY, limit: sourceLimit * 2, ...(index === 0 && queryVector ? { embedding: queryVector } : {}) }).catch(() => [] as RagSearchResult[])));
+      found = rankGuideSources(searches.flat(), named, ownGuide, sourceLimit);
+      platformGuideMissing = !found.length;
+    }
     if (standards.length) {
       const isNamed = (result: RagSearchResult) => standards.some((standard) => sourceIsStandard(result, standard));
       if (!found.some(isNamed)) {
@@ -155,7 +168,7 @@ export class AiService {
     let grounded: GroundedAnswer;
     let runId: string | null = null;
     if (!sources.length) {
-      grounded = missingStandards.length ? standardsMissingAnswer(missingStandards, language) : localisedNoSources(language);
+      grounded = missingStandards.length ? standardsMissingAnswer(missingStandards, language) : platformGuideMissing ? platformGuideMissingAnswer(language) : localisedNoSources(language);
     } else {
       // The model answers one question at a time: say so now rather than wait minutes in its queue and time out.
       if (modelBusy()) throw new HttpException(MODEL_BUSY_MESSAGE, HttpStatus.TOO_MANY_REQUESTS);
