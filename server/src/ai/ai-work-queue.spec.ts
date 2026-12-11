@@ -5,11 +5,15 @@ import { isWorkQueueQuestion, olderThanDays, requestedSections, workQueueAnswer,
 describe('workSectionsFor', () => {
   it('gives each reviewer the queues they decide', () => {
     expect(workSectionsFor('KYC Officer')).toEqual(['KYC', 'ADDRESS']);
-    expect(workSectionsFor('Legal Officer')).toEqual(['ASSETS']);
-    expect(workSectionsFor('Finance Officer')).toEqual(['CAPITAL', 'ORDERS']);
-    expect(workSectionsFor('Risk Officer')).toEqual(['TAKAFUL']);
+    expect(workSectionsFor('Legal Officer')).toEqual(['ASSETS', 'PARTNERSHIPS', 'AGREEMENTS']);
+    expect(workSectionsFor('Finance Officer')).toEqual(['FEASIBILITY', 'CAPITAL', 'TRANCHES', 'ORDERS']);
+    expect(workSectionsFor('Risk Officer')).toEqual(['FEASIBILITY', 'TAKAFUL']);
+    expect(workSectionsFor('Shariah Reviewer')).toEqual(['FEASIBILITY', 'PARTNERSHIPS', 'AGREEMENTS']);
+    expect(workSectionsFor('Shariah Committee')).toEqual(['FEASIBILITY', 'PARTNERSHIPS', 'AGREEMENTS']);
+    expect(workSectionsFor('KYB Officer')).toEqual(['KYB']);
+    expect(workSectionsFor('Auditor')).toEqual(['REPORTS']);
     expect(workSectionsFor('Settlement Officer')).toEqual(['ORDERS', 'PAYOUT_ACCOUNTS', 'DISTRIBUTIONS', 'PAYOUTS']);
-    expect(workSectionsFor('Country Admin')).toEqual(['KYC', 'ADDRESS', 'ASSETS', 'CAPITAL', 'TAKAFUL']);
+    expect(workSectionsFor('Country Admin')).toEqual(['FEASIBILITY', 'KYC', 'ADDRESS', 'KYB', 'ASSETS', 'PARTNERSHIPS', 'CAPITAL', 'TAKAFUL', 'TRANCHES']);
     expect(workSectionsFor('Retail Investor')).toEqual([]);
   });
 });
@@ -25,6 +29,13 @@ describe('isWorkQueueQuestion', () => {
     ['Super Admin', 'What do I need to review?'],
     ['Country Admin', 'apa yang perlu saya semak hari ini?'],
     ['KYC Officer', 'Ada KYC yang menunggu lebih 3 hari?'],
+    ['Shariah Reviewer', 'Ada apa untuk disemak?'],
+    ['Shariah Committee', 'Investment Committee review apa yang menunggu saya?'],
+    ['Legal Officer', 'Ada perkongsian aset untuk diluluskan?'],
+    ['Legal Officer', 'Show agreements waiting for legal review'],
+    ['Finance Officer', 'Ada tranche untuk diluluskan?'],
+    ['Auditor', 'Laporan prestasi yang menunggu'],
+    ['KYB Officer', 'Senaraikan permohonan PDP'],
   ])('%s: "%s" is answered from the queues', (role, question) => {
     expect(isWorkQueueQuestion(question, role)).toBe(true);
     expect(detectFactListIntent(question, role)).toBe('MY_WORK_QUEUE');
@@ -35,7 +46,6 @@ describe('isWorkQueueQuestion', () => {
     ['Finance Officer', 'How do I review proof of the sponsor capital pledge?'],
     ['KYC Officer', 'Apakah maklumat yang perlu disemak sebelum meluluskan KYC?'],
     ['Risk Officer', 'As a Risk Officer, what happens if a takaful policy is missing?'],
-    ['Shariah Reviewer', 'Ada apa untuk disemak?'],
     ['Retail Investor', 'Ada pesanan saya yang menunggu?'],
     ['Legal Officer', 'What is Ijarah?'],
   ])('%s: "%s" is not a queue question', (role, question) => {
@@ -51,7 +61,10 @@ describe('requestedSections and olderThanDays', () => {
   it('keeps the queues named, and reports those outside the role', () => {
     expect(requestedSections('Ada apa dalam Capital and Takaful?', 'Finance Officer')).toEqual({ sections: ['CAPITAL'], notMine: ['TAKAFUL'] });
     expect(requestedSections('tugas settlement apa yang ada', 'Settlement Officer').sections).toEqual(['ORDERS', 'PAYOUT_ACCOUNTS', 'DISTRIBUTIONS', 'PAYOUTS']);
-    expect(requestedSections('what is waiting for me?', 'Legal Officer')).toEqual({ sections: ['ASSETS'], notMine: [] });
+    expect(requestedSections('what is waiting for me?', 'Legal Officer')).toEqual({ sections: ['ASSETS', 'PARTNERSHIPS', 'AGREEMENTS'], notMine: [] });
+    expect(requestedSections('Ada perkongsian aset untuk diluluskan?', 'Legal Officer').sections).toEqual(['PARTNERSHIPS']);
+    expect(requestedSections('asset partnerships pending', 'Shariah Reviewer').sections).toEqual(['PARTNERSHIPS']);
+    expect(requestedSections('ada tranche untuk diluluskan', 'Country Admin').sections).toEqual(['TRANCHES']);
   });
 
   it('reads an age limit', () => {

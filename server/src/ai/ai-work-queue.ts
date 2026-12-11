@@ -3,41 +3,68 @@
  * asking what waits for them is answered from the work queues in the database, with the same roles and scope as
  * the screens, without the model or credits (role-based test of 11 December 2026, phase 4).
  */
+import { LEGAL_REVIEWERS, SHARIAH_REVIEWERS } from '../asset-partnerships/asset-partnerships.service';
 import { ASSET_REVIEWER_ROLES } from '../assets/assets.service';
 import { CAPITAL_REVIEWER_ROLES, TAKAFUL_REVIEWER_ROLES } from '../capital-takaful/capital-takaful.service';
+import { LEGAL_ROLES, SHARIAH_ROLES } from '../contract-intelligence/agreement-review-rules';
 import { OPERATORS } from '../distribution/distribution.service';
 import { SETTLEMENT_ROLES } from '../investments/investments.service';
+import { APPROVERS as TRANCHE_QUEUE_ROLES } from '../funding/funding.controller';
 import { KYC_REVIEWER_ROLES } from '../kyc/kyc-workflow';
+import { KYB_REVIEWER_ROLES } from '../organisation-kyb/organisation-kyb.service';
+import { REPORT_VERIFIER_ROLES } from '../performance-reports/performance-reports.service';
+import { EVIDENCE_VERIFIER_ROLES, FEASIBILITY_REVIEWER_ROLES } from './project-feasibility.dto';
 import type { FactAnswer, FactItem, FactLanguage } from './ai-fact-lists';
 
-export type WorkSection = 'KYC' | 'ADDRESS' | 'ASSETS' | 'CAPITAL' | 'TAKAFUL' | 'ORDERS' | 'PAYOUT_ACCOUNTS' | 'DISTRIBUTIONS' | 'PAYOUTS';
+/** Injection token of the agreement service, registered by the contract-intelligence module. */
+export const AGREEMENT_QUEUE = 'AGREEMENT_QUEUE';
+
+export type WorkSection = 'FEASIBILITY' | 'KYC' | 'ADDRESS' | 'KYB' | 'ASSETS' | 'PARTNERSHIPS' | 'AGREEMENTS' | 'CAPITAL' | 'TAKAFUL' | 'TRANCHES' | 'ORDERS' | 'PAYOUT_ACCOUNTS' | 'DISTRIBUTIONS' | 'PAYOUTS' | 'REPORTS';
+
+// Feasibility stages (not the sponsor's DRAFT) and evidence verification; the Super Admin has no stage of its own.
+const FEASIBILITY_ROLES = new Set([...Object.entries(FEASIBILITY_REVIEWER_ROLES).filter(([stage]) => stage !== 'DRAFT').flatMap(([, roles]) => roles), ...EVIDENCE_VERIFIER_ROLES.filter((role) => role !== 'Super Admin')]);
 
 /** Who decides each queue: the same role lists the services check. */
 const SECTION_ROLES: Record<WorkSection, ReadonlySet<string>> = {
+  FEASIBILITY: FEASIBILITY_ROLES,
   KYC: new Set<string>(KYC_REVIEWER_ROLES),
   ADDRESS: new Set<string>(KYC_REVIEWER_ROLES),
+  KYB: new Set(KYB_REVIEWER_ROLES),
   ASSETS: ASSET_REVIEWER_ROLES,
+  PARTNERSHIPS: new Set([...LEGAL_REVIEWERS, ...SHARIAH_REVIEWERS]),
+  AGREEMENTS: new Set<string>([...LEGAL_ROLES, ...SHARIAH_ROLES]),
   CAPITAL: new Set(CAPITAL_REVIEWER_ROLES),
   TAKAFUL: new Set(TAKAFUL_REVIEWER_ROLES),
+  TRANCHES: new Set<string>(TRANCHE_QUEUE_ROLES),
   ORDERS: SETTLEMENT_ROLES,
   PAYOUT_ACCOUNTS: OPERATORS,
   DISTRIBUTIONS: OPERATORS,
   PAYOUTS: OPERATORS,
+  REPORTS: new Set(REPORT_VERIFIER_ROLES),
 };
 const SECTIONS = Object.keys(SECTION_ROLES) as WorkSection[];
 
 /** How a question names each queue (English or Malay). "Settlement" names all four settlement queues. */
 const SECTION_WORDS: Record<WorkSection, RegExp> = {
+  FEASIBILITY: /\b(feasibility|kebolehlaksanaan|projek|project|projects|investment\s+committee|final\s+decision|keputusan\s+akhir|evidence|bukti\s+projek)\b/i,
   KYC: /\bkyc\b|\bidenti(ty|ti)\b/i,
   ADDRESS: /\b(alamat|address)\b/i,
+  KYB: /\b(kyb|pdp|organisasi|organi[sz]ations?|syarikat|compan(y|ies))\b/i,
   ASSETS: /\b(aset|asset|assets)\b/i,
+  PARTNERSHIPS: /\b(partnerships?|perkongsian|engagements?)\b/i,
+  AGREEMENTS: /\b(agreements?|perjanjian|kontrak|contracts?)\b/i,
   CAPITAL: /\b(capital|modal)\b/i,
   TAKAFUL: /\b(takaful|insurans|insurance)\b/i,
+  TRANCHES: /\b(tranches?|fund(ing)?\s+release|release\s+of\s+funds|pengeluaran\s+dana|keluarkan\s+dana|funding\s+requests?)\b/i,
   ORDERS: /\b(orders?|pesanan|settlement|settle\w*|investor\s+payments?|bayaran\s+pelabur|transfers?|pindahan)\b/i,
   PAYOUT_ACCOUNTS: /\b(settlement|payout\s+accounts?|akaun\s+(bayaran|bank)|bank\s+accounts?)\b/i,
   DISTRIBUTIONS: /\b(settlement|distributions?|agihan|profit\s+distribution)\b/i,
   PAYOUTS: /\b(settlement|payouts?|bayaran\s+keluar)\b/i,
+  REPORTS: /\b(reports?|laporan|prestasi|performance)\b/i,
 };
+
+// "Asset partnership" names the partnership queue, not asset verification.
+const subjectText = (message: string) => message.replace(/\basset\s+partnerships?\b|\bperkongsian\s+aset\b/gi, ' partnership ');
 
 // Something waiting for a decision.
 const QUEUE_STATE = /\b(pending|menunggu|awaiting|waiting|outstanding|queue|barisan|inbox|belum\s+(di)?(semak|sahkan|luluskan|proses)|perlu\s+(di)?(semak|sahkan|luluskan|proses|bayar)|perlu\s+(saya|kami)\s+(semak|sahkan|luluskan|proses)|untuk\s+(di)?(semak|sahkan|luluskan|proses|bayar)|to\s+(review|verify|check|approve|confirm|settle|process|pay|decide))\b/i;
@@ -58,16 +85,18 @@ export function isWorkQueueQuestion(message: string, role: string): boolean {
   if (!workSectionsFor(role).length) return false;
   const text = message.trim();
   if (!text || GUIDE_WORDS.test(text)) return false;
-  const subject = SECTIONS.some((section) => SECTION_WORDS[section].test(text));
+  const subject = SECTIONS.some((section) => SECTION_WORDS[section].test(subjectText(text)));
   if (QUEUE_STATE.test(text) && (subject || ANY_WORDS.test(text))) return true;
   if (TASK_WORDS.test(text) && ANY_WORDS.test(text)) return true;
-  return LIST_WORDS.test(text) && subject && text.split(/\s+/).length <= 10;
+  // A bare list request needs a queue named by more than "project": "senaraikan projek yang dibuka" is not a queue.
+  const queueNamed = SECTIONS.some((section) => SECTION_WORDS[section].test(subjectText(text).replace(/\b(projek|project|projects)\b/gi, ' ')));
+  return LIST_WORDS.test(text) && queueNamed && text.split(/\s+/).length <= 10;
 }
 
 /** The queues a question asks about: those it names, or every queue of the role; and those it names outside the role. */
 export function requestedSections(message: string, role: string): { sections: WorkSection[]; notMine: WorkSection[] } {
   const mine = workSectionsFor(role);
-  const named = SECTIONS.filter((section) => SECTION_WORDS[section].test(message));
+  const named = SECTIONS.filter((section) => SECTION_WORDS[section].test(subjectText(message)));
   if (!named.length) return { sections: mine, notMine: [] };
   return { sections: named.filter((section) => mine.includes(section)), notMine: named.filter((section) => !mine.includes(section)) };
 }
@@ -92,7 +121,13 @@ const TEXT = {
     olderThan: (days: number) => ` (waiting more than ${days} days)`,
     note: 'From the system\'s queues at the time of this answer. Only items you may decide are listed: never your own, nor your own organisation\'s where the rule forbids it. Decide each one on its screen.',
     section: {
+      FEASIBILITY: ['Project reviews to decide', 'AI Wealth Engine › Project Feasibility'],
       KYC: ['KYC applications to review', 'Admin Center › KYC Verification'],
+      KYB: ['Organisations to verify (KYB, PDP)', 'Admin Center › Organisation Verification'],
+      PARTNERSHIPS: ['Asset partnerships to approve', 'Asset Partnerships'],
+      AGREEMENTS: ['Agreements to review', 'Contracts'],
+      TRANCHES: ['Tranche releases', 'Dashboard › Funding requests (or Admin Center › Settlement Clearing)'],
+      REPORTS: ['Performance reports to verify', 'Documents'],
       ADDRESS: ['Address changes to review', 'Admin Center › KYC Verification › Address Changes'],
       ASSETS: ['Assets to verify', 'Assets (status Submitted)'],
       CAPITAL: ['Sponsor capital to check', 'Dashboard › Capital and takaful to check'],
@@ -113,7 +148,13 @@ const TEXT = {
     olderThan: (days: number) => ` (menunggu lebih ${days} hari)`,
     note: 'Daripada barisan kerja dalam sistem pada masa jawapan ini. Hanya item yang boleh anda putuskan disenaraikan: bukan milik anda sendiri, dan bukan milik organisasi anda jika peraturan melarangnya. Putuskan setiap satu di skrinnya.',
     section: {
+      FEASIBILITY: ['Semakan projek untuk diputuskan', 'AI Wealth Engine › Project Feasibility'],
       KYC: ['Permohonan KYC untuk disemak', 'Admin Center › KYC Verification'],
+      KYB: ['Organisasi untuk disahkan (KYB, PDP)', 'Admin Center › Organisation Verification'],
+      PARTNERSHIPS: ['Perkongsian aset untuk diluluskan', 'Asset Partnerships'],
+      AGREEMENTS: ['Perjanjian untuk disemak', 'Contracts'],
+      TRANCHES: ['Pengeluaran tranche', 'Dashboard › Funding requests (atau Admin Center › Settlement Clearing)'],
+      REPORTS: ['Laporan prestasi untuk disahkan', 'Documents'],
       ADDRESS: ['Permintaan tukar alamat untuk disemak', 'Admin Center › KYC Verification › Address Changes'],
       ASSETS: ['Aset untuk disahkan', 'Assets (status Submitted)'],
       CAPITAL: ['Modal penaja untuk disemak', 'Dashboard › Capital and takaful to check'],

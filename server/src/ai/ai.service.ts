@@ -1,3 +1,4 @@
+import { ModuleRef } from '@nestjs/core';
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Inject, Injectable, Logger, NotFoundException, ServiceUnavailableException, Optional } from '@nestjs/common';
 import { extractFinancialFacts, missingFeasibilityEvidence } from './financial-facts';
 import { AiProviderResponse } from './ai.types';
@@ -22,8 +23,10 @@ import { scopeOf } from './ai.types';
 import { DECIDING_REVIEW_STAGE, EVIDENCE_NOTIFY_ROLES, EVIDENCE_VERIFIER_ROLES, FEASIBILITY_REVIEW_STAGES, FEASIBILITY_REVIEWER_ROLES, FEASIBILITY_STAGE_LABELS, FeasibilityReviewStage } from './project-feasibility.dto';
 import { NotificationService } from '../notifications/notification.service';
 import { ASSET_OWNER_ROLES, assetMatchesAnswer, assetsAnswer, detectFactListIntent, detectLanguage, FactAnswer, FactLanguage, FactListKind, money, openPoolsAnswer, projectsAnswer } from './ai-fact-lists';
-import { olderThanDays, requestedSections, WorkQueueSection, workQueueAnswer, WorkSection, WorkTask } from './ai-work-queue';
+import type { AgreementGenerationService } from '../contract-intelligence/agreement-generation.service';
+import { AGREEMENT_QUEUE, olderThanDays, requestedSections, WorkQueueSection, workQueueAnswer, WorkSection, WorkTask } from './ai-work-queue';
 import { kycReviewScope } from '../kyc/kyc-workflow';
+import { LEGAL_REVIEWERS, SHARIAH_REVIEWERS } from '../asset-partnerships/asset-partnerships.service';
 import { settlementScopeFilter } from '../distribution/distribution.service';
 import { membershipAnswer } from './ai-membership';
 import { localisedNoSources, namedStandards, questionLanguage, sourceIsStandard, standardsMissingAnswer } from './ai-chat-language';
@@ -91,6 +94,8 @@ export class AiService {
     @Optional() private readonly partnerships?: AssetPartnershipsService,
     @Optional() private readonly preparedAnswers?: PreparedAnswersService,
     @Optional() private readonly notifications?: NotificationService,
+    // Services of modules that themselves depend on the AI module (agreements) are looked up when needed.
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
   /**
@@ -394,6 +399,75 @@ export class AiService {
     const narrow = <T>(rows: T[], name: (row: T) => string) => (namedRows(message, rows, name) ?? rows);
     const done = <T>(rows: T[], task: (row: T) => WorkTask): WorkQueueSection => ({ section, total: rows.length, tasks: rows.slice(0, SHOWN).map(task) });
 
+    if (section === 'FEASIBILITY') {
+      // The same queue as My reviews: the stage waiting for this reviewer, and evidence files to verify.
+      const queue = await this.feasibilityReviewQueue(actor);
+      const reviews = narrow(queue.reviews, (row) => row.projectName).filter((row) => !before || new Date(row.since) <= before);
+      const evidence = !before ? narrow(queue.evidence, (row) => row.projectName) : [];
+      const tasks: WorkTask[] = [
+        ...reviews.sort((a, b) => a.since.localeCompare(b.since)).map((row) => ({ id: row.runId, ref: `${row.projectName} (${row.projectCode})`, since: new Date(row.since), state: row.stageLabel, fields: [] as Array<[string, string]> })),
+        ...evidence.map((row) => ({ id: `evidence-${row.projectId}`, ref: `${row.projectName} (${row.projectCode})`, since: null, state: ms ? 'Sahkan bukti' : 'Verify evidence', fields: [[ms ? 'Fail' : 'Files', row.items.map((item) => item.fileName ?? item.evidenceType.replaceAll('_', ' ')).join(', ')]] as Array<[string, string]> })),
+      ];
+      return { section, total: tasks.length, tasks: tasks.slice(0, SHOWN) };
+    }
+    if (section === 'PARTNERSHIPS') {
+      // Accepted partnerships of other organisations, at the step this reviewer gives: Legal, then Shariah.
+      const legal = LEGAL_REVIEWERS.has(actor.role);
+      const shariah = SHARIAH_REVIEWERS.has(actor.role);
+      const rows = (await this.partnerships?.listEngagements(actor) ?? [])
+        .filter((row) => row.canReview && ((legal && !row.legalApprovedAt) || (shariah && !row.shariahApprovedAt)))
+        .filter((row) => !before || new Date(row.updatedAt) <= before)
+        .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
+      return done(narrow(rows, (row) => `${row.asset.name} ${row.project.projectName}`), (row) => ({
+        id: row.id, ref: `${row.asset.name} → ${row.project.projectName}`, since: new Date(row.updatedAt),
+        state: row.legalApprovedAt ? (ms ? 'Kelulusan Shariah' : 'Shariah approval') : row.shariahApprovedAt ? (ms ? 'Kelulusan Legal' : 'Legal approval') : (ms ? 'Legal dan Shariah' : 'Legal and Shariah'),
+        fields: [[ms ? 'Akad' : 'Contract', row.akad === 'IJARAH' ? 'Ijarah' : 'Musharakah']],
+      }));
+    }
+    if (section === 'AGREEMENTS') {
+      // As My reviews: agreements with an action open to this reviewer, or signed copies to check.
+      const service = this.agreementService();
+      const rows = (service ? await service.list(actor) : [])
+        .filter((row) => row.availableActions.length > 0 || row.signedCopyToCheck)
+        .filter((row) => !before || row.updatedAt <= before)
+        .sort((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime());
+      return done(narrow(rows, (row) => `${row.title ?? ''} ${row.subject?.asset ?? ''} ${row.subject?.context ?? ''}`), (row) => ({
+        id: row.id, ref: `${row.title ?? row.contractType} ${row.contractNumber}`, since: row.updatedAt,
+        state: [...row.availableActions.map((action) => action.label), ...(row.signedCopyToCheck ? [ms ? 'Semak salinan bertandatangan' : 'Check the signed copies'] : [])].join(' / '),
+        fields: [],
+      }));
+    }
+    if (section === 'KYB') {
+      // Organisation KYB and PDP applications of the reviewer's country, never their own organisation or application.
+      const [organisations, applications] = await Promise.all([
+        this.prisma.organisation.findMany({ where: { ...country, kybStatus: 'SUBMITTED', id: { not: actor.organisationId }, ...until('kybSubmittedAt') }, orderBy: { kybSubmittedAt: 'asc' }, take: 200, select: { id: true, name: true, registrationNumber: true, kybSubmittedAt: true } }),
+        this.prisma.pdpApplication.findMany({ where: { ...(actor.role === 'Super Admin' ? {} : { countryCode: actor.countryNodeId.replace(/^CN-/, '') }), status: 'SUBMITTED', userId: { not: actor.userId }, ...until('submittedAt') }, orderBy: { submittedAt: 'asc' }, take: 200, select: { id: true, applicationNumber: true, organisationName: true, pdpType: true, submittedAt: true } }),
+      ]);
+      const tasks: WorkTask[] = [
+        ...narrow(organisations, (row) => row.name).map((row) => ({ id: row.id, ref: row.name, since: row.kybSubmittedAt, state: 'KYB', fields: [[ms ? 'No. pendaftaran' : 'Registration no.', row.registrationNumber ?? '-']] as Array<[string, string]> })),
+        ...narrow(applications, (row) => row.organisationName).map((row) => ({ id: row.id, ref: row.organisationName, since: row.submittedAt, state: 'PDP', fields: [[ms ? 'Permohonan' : 'Application', `${row.applicationNumber} · ${row.pdpType}`]] as Array<[string, string]> })),
+      ].sort((a, b) => (a.since?.getTime() ?? 0) - (b.since?.getTime() ?? 0));
+      return { section, total: tasks.length, tasks: tasks.slice(0, SHOWN) };
+    }
+    if (section === 'TRANCHES') {
+      // As FundingService.queue: Finance approves (PENDING), the Country Admin releases (APPROVED), the Super Admin both;
+      // never a request the asker made, nor one they approved themselves.
+      const statuses = actor.role === 'Super Admin' ? ['PENDING', 'APPROVED'] : actor.role === 'Finance Officer' ? ['PENDING'] : ['APPROVED'];
+      const found = await this.prisma.fundingRequest.findMany({ where: { ...country, ...notOwnOrganisation, status: { in: statuses }, requestedBy: { not: actor.userId }, OR: [{ approvedBy: null }, { approvedBy: { not: actor.userId } }], ...until('requestedAt') }, orderBy: { requestedAt: 'asc' }, take: 200, select: { fundingRequestId: true, projectId: true, requestedAmount: true, currency: true, status: true, requestedAt: true, approvedAt: true, milestoneId: true } });
+      const projects = new Map((await this.prisma.project.findMany({ where: { projectId: { in: [...new Set(found.map((row) => row.projectId))] } }, select: { projectId: true, projectName: true } })).map((project) => [project.projectId, project.projectName]));
+      const milestones = new Map((await this.prisma.projectMilestone.findMany({ where: { id: { in: found.map((row) => row.milestoneId).filter((id): id is string => !!id) } }, select: { id: true, title: true } })).map((milestone) => [milestone.id, milestone.title]));
+      return done(narrow(found, (row) => projects.get(row.projectId) ?? ''), (row) => ({
+        id: row.fundingRequestId, ref: projects.get(row.projectId) ?? row.projectId, since: row.approvedAt ?? row.requestedAt,
+        state: row.status === 'PENDING' ? (ms ? 'Luluskan' : 'Approve') : (ms ? 'Keluarkan dana' : 'Release the funds'),
+        fields: [[ms ? 'Jumlah' : 'Amount', money(row.currency, Number(row.requestedAmount))], ...(row.milestoneId && milestones.get(row.milestoneId) ? [['Tranche', milestones.get(row.milestoneId)!] as [string, string]] : [])],
+      }));
+    }
+    if (section === 'REPORTS') {
+      // As PerformanceReportsService.queue: submitted reports of other organisations in the auditor's country.
+      const found = await this.prisma.projectPerformanceReport.findMany({ where: { status: 'SUBMITTED', organisationId: { not: actor.organisationId }, ...country, ...until('submittedAt') }, orderBy: { submittedAt: 'asc' }, take: 200, select: { id: true, projectId: true, quarter: true, year: true, submittedAt: true } });
+      const projects = new Map((await this.prisma.project.findMany({ where: { projectId: { in: [...new Set(found.map((row) => row.projectId))] } }, select: { projectId: true, projectName: true } })).map((project) => [project.projectId, project.projectName]));
+      return done(narrow(found, (row) => projects.get(row.projectId) ?? ''), (row) => ({ id: row.id, ref: projects.get(row.projectId) ?? row.projectId, since: row.submittedAt, state: `Q${row.quarter} ${row.year}`, fields: [] }));
+    }
     if (section === 'KYC') {
       const rows = await this.prisma.kycApplication.findMany({ where: { status: 'SUBMITTED', ...kycReviewScope(actor), userId: { not: actor.userId }, ...until('submittedAt') }, orderBy: [{ submittedAt: 'asc' }, { createdAt: 'asc' }], take: 200, select: { id: true, applicationNumber: true, submittedAt: true, createdAt: true, kycLevel: true, idDocumentType: true, checkRecommendation: true } });
       // Identity data stays on the review screen: the chat shows the application number, not the applicant.
@@ -437,6 +511,15 @@ export class AiService {
     // Payouts: queued to send to the bank, or sent and waiting to be confirmed against the bank statement.
     const rows = await this.prisma.payoutInstruction.findMany({ where: { status: { in: ['QUEUED', 'SUBMITTED'] }, allocation: { distribution: settlementScopeFilter(actor) }, ...until('createdAt') }, orderBy: { createdAt: 'asc' }, take: 200, select: { id: true, amount: true, currency: true, status: true, createdAt: true, submittedAt: true, allocation: { select: { distribution: { select: { periodName: true } } } } } });
     return done(rows, (row) => ({ id: row.id, ref: `${money(row.currency, Number(row.amount))} · ${row.allocation.distribution.periodName}`, since: row.submittedAt ?? row.createdAt, state: row.status === 'QUEUED' ? (ms ? 'Hantar ke bank' : 'Send to bank') : (ms ? 'Sahkan dengan penyata' : 'Confirm against statement'), fields: [] }));
+  }
+
+  /** The agreement service, when its module is loaded (not in tests or the worker). */
+  private agreementService(): AgreementGenerationService | null {
+    try {
+      return this.moduleRef?.get<AgreementGenerationService>(AGREEMENT_QUEUE, { strict: false }) ?? null;
+    } catch {
+      return null;
+    }
   }
 
   /** The asker's own income: profit distributed to them, rent from their assets, or their projects' results. */
