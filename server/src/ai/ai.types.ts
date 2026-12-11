@@ -39,6 +39,8 @@ export interface AiChatRequest {
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
   /** The language to answer in (ai-chat-language.ts); the sources are in English. */
   language?: 'ms' | 'en';
+  /** When the answer must be ready (ms since epoch), counting the wait for the model; see chatDeadline(). */
+  deadline?: number;
 }
 
 export interface AiChatResponse {

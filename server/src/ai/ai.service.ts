@@ -15,9 +15,9 @@ import { formatLocalDateTime } from '../tenancy/country-time';
 import { inspectDocument, withStoredChecks } from '../projects/document-integrity';
 import { readPdfPageItems } from '../documents/pdf-reader';
 import * as XLSX from 'xlsx';
-import { AiProvider } from './ai.provider';
+import { AiProvider, chatDeadline } from './ai.provider';
 import { PreparedAnswersService } from './prepared-answers.service';
-import { MODEL_BUSY_MESSAGE, modelBusy } from './model-gate';
+import { MODEL_BUSY_MESSAGE, ModelBusyError, chatQueueFull } from './model-gate';
 import { AiDecisionDto, ChatDto, PrepareAnswerDto, ContractAdvisorDto, ContractDraftDto, ContractRetrievalDto, DueDiligenceDto, RagDocumentDto, RagReviewDto, RagSearchDto, RagSupersedeDto, RagUploadMetadataDto, ShariahAnalyzeDto, ShariahValidationDto } from './ai.dto';
 import { scopeOf } from './ai.types';
 import { DECIDING_REVIEW_STAGE, EVIDENCE_NOTIFY_ROLES, EVIDENCE_VERIFIER_ROLES, FEASIBILITY_REVIEW_STAGES, FEASIBILITY_REVIEWER_ROLES, FEASIBILITY_STAGE_LABELS, FeasibilityReviewStage } from './project-feasibility.dto';
@@ -107,6 +107,8 @@ export class AiService {
    * answer exists, so a failed request leaves no orphan question behind.
    */
   async chat(actor: AuthenticatedUser, input: ChatDto) {
+    // The whole question, searching and waiting for the model included, must be answered before the browser gives up.
+    const deadline = chatDeadline();
     const scope = scopeOf(actor);
     const existing = input.conversationId ? await this.prisma.aiConversation.findFirst({ where: { id: input.conversationId, ...scope } }) : null;
     if (input.conversationId && !existing) throw new NotFoundException('AI conversation not found in the current tenant');
@@ -178,8 +180,8 @@ export class AiService {
     if (!sources.length) {
       grounded = missingStandards.length ? standardsMissingAnswer(missingStandards, language) : platformGuideMissing ? platformGuideMissingAnswer(language) : localisedNoSources(language);
     } else {
-      // The model answers one question at a time: say so now rather than wait minutes in its queue and time out.
-      if (modelBusy()) throw new HttpException(MODEL_BUSY_MESSAGE, HttpStatus.TOO_MANY_REQUESTS);
+      // The model answers one question at a time and a few more wait their turn (model-gate.ts); past that, say so now.
+      if (chatQueueFull()) throw new HttpException(MODEL_BUSY_MESSAGE, HttpStatus.TOO_MANY_REQUESTS);
       // Reject unentitled or empty wallets up front; the charge itself happens only after a successful answer.
       await this.membership.assertCanConsume(actor, 'SIMPLE_QUERY');
       // A new conversation does not exist yet; the run is linked when the answer is saved.
@@ -191,11 +193,16 @@ export class AiService {
           question: input.message,
           history,
           language,
+          deadline,
           sources: sources.map(({ label, result }) => ({ label, title: result.title, scope: result.scope, sourceType: result.sourceType, pages: this.pageRange(result), paragraphRefs: result.paragraphRefs ?? [], effectiveFrom: result.effectiveFrom ?? null, text: result.content })),
         });
         grounded = groundAnswer(raw, sources);
         await this.prisma.aiRun.update({ where: { id: run.id }, data: { status: 'COMPLETED', completedAt: new Date(), output: { raw, groundingStatus: grounded.groundingStatus, confidence: grounded.confidence, citedLabels: grounded.citations.map((citation) => citation.label), droppedLabels: grounded.droppedLabels, unsupportedSentences: grounded.unsupportedSentences } as unknown as Prisma.InputJsonValue } });
       } catch (error) {
+        if (error instanceof ModelBusyError) {
+          await this.prisma.aiRun.update({ where: { id: run.id }, data: { status: 'FAILED', output: { error: 'AI model busy', reason: 'Waited too long for the model' } } });
+          throw new HttpException(MODEL_BUSY_MESSAGE, HttpStatus.TOO_MANY_REQUESTS);
+        }
         const reason = error instanceof Error ? error.message.slice(0, 300) : 'unknown error';
         this.logger.warn(`AI chat run ${run.id} failed: ${reason}`);
         await this.prisma.aiRun.update({ where: { id: run.id }, data: { status: 'FAILED', output: { error: 'AI provider failed', reason } } });
@@ -258,7 +265,7 @@ export class AiService {
     const question = input.question.trim();
     const sources = labelSources(await this.searchDocuments(actor, { query: question, limit: Number(process.env.AI_CHAT_MAX_SOURCES) || 4 }));
     if (!sources.length) throw new BadRequestException('No approved knowledge-base document matches this question. Add and approve the document that answers it, then prepare the answer again.');
-    if (modelBusy()) throw new HttpException(MODEL_BUSY_MESSAGE, HttpStatus.TOO_MANY_REQUESTS);
+    if (chatQueueFull()) throw new HttpException(MODEL_BUSY_MESSAGE, HttpStatus.TOO_MANY_REQUESTS);
     const run = await this.prisma.aiRun.create({ data: { requestId: randomUUID(), featureKey: 'prepared_answer', action: 'GROUNDED_ANSWER', userId: actor.userId, organisationId: actor.organisationId, countryNodeId: actor.countryNodeId, input: { question, sources: sources.map(({ label, result }) => ({ label, chunkId: result.id, documentId: result.documentId, title: result.title, scope: result.scope, retrieval: result.retrieval ?? null, score: result.score ?? null })) }, status: 'RUNNING', provider: this.provider.providerName, model: this.provider.modelName } });
     let grounded: GroundedAnswer;
     try {
@@ -271,6 +278,10 @@ export class AiService {
       grounded = groundAnswer(raw, sources);
       await this.prisma.aiRun.update({ where: { id: run.id }, data: { status: 'COMPLETED', completedAt: new Date(), output: { raw, groundingStatus: grounded.groundingStatus, citedLabels: grounded.citations.map((citation) => citation.label) } as unknown as Prisma.InputJsonValue } });
     } catch (error) {
+      if (error instanceof ModelBusyError) {
+        await this.prisma.aiRun.update({ where: { id: run.id }, data: { status: 'FAILED', output: { error: 'AI model busy', reason: 'Waited too long for the model' } } });
+        throw new HttpException(MODEL_BUSY_MESSAGE, HttpStatus.TOO_MANY_REQUESTS);
+      }
       const reason = error instanceof Error ? error.message.slice(0, 300) : 'unknown error';
       this.logger.warn(`Prepared answer run ${run.id} failed: ${reason}`);
       await this.prisma.aiRun.update({ where: { id: run.id }, data: { status: 'FAILED', output: { error: 'AI provider failed', reason } } });

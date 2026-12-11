@@ -289,7 +289,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
         {isSending && (
           <div className="flex items-center gap-2 text-[10px] italic text-slate-400">
             <Sparkles className="h-3 w-3 animate-spin text-purple-500" />
-            Searching the approved knowledge base and preparing a sourced answer...
+            Searching the approved knowledge base and preparing a sourced answer. If others are asking too, your question waits its turn...
           </div>
         )}
         {error && <p role="alert" className="flex items-start gap-1.5 rounded-xl bg-rose-50 p-2.5 text-[11px] font-semibold text-rose-700"><AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{error}</p>}
@@ -297,10 +297,11 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
       </div>
 
       {/* Sample questions */}
-      <div className="scrollbar-none flex shrink-0 items-center gap-1.5 overflow-x-auto border-t border-slate-200/80 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-800/60">
+      {/* The chips wrap onto more lines, so none is cut off at the edge; a long list scrolls up and down within a capped height. */}
+      <div className="flex max-h-24 shrink-0 flex-wrap items-center gap-1.5 overflow-y-auto border-t border-slate-200/80 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-800/60">
         <span className="flex shrink-0 items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-slate-400"><HelpCircle className="h-3 w-3" /> Try:</span>
         {[factListStarter(userRole), ...SAMPLE_QUESTIONS].filter((question): question is string => !!question).map((question) => (
-          <button key={question} type="button" onClick={() => void handleSend(question)} disabled={isSending} className="shrink-0 whitespace-nowrap rounded-xl border border-slate-200/80 bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-600 hover:bg-emerald-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600">
+          <button key={question} type="button" onClick={() => void handleSend(question)} disabled={isSending} className="max-w-full rounded-xl text-left border border-slate-200/80 bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-600 hover:bg-emerald-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600">
             {question}
           </button>
         ))}
