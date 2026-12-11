@@ -19,6 +19,9 @@ export const MS_NOTICE_TITLES: Record<string, string> = {
   'Order received: transfer to complete it': 'Pesanan diterima: buat pindahan untuk melengkapkannya',
   'Money returned': 'Wang dipulangkan',
   'Investment confirmed': 'Pelaburan disahkan',
+  'Investment agreement to check': 'Perjanjian pelaburan untuk disemak',
+  'Investment agreement accepted': 'Perjanjian pelaburan diterima',
+  'Signed agreement not accepted': 'Perjanjian bertandatangan tidak diterima',
   'Investment order cancelled': 'Pesanan pelaburan dibatalkan',
   'Pool open to investors': 'Pool dibuka kepada pelabur',
   'Pool did not reach its minimum': 'Pool tidak mencapai jumlah minimum',
@@ -104,6 +107,12 @@ const STAGE_MS: Record<string, string> = {
 const OUTCOME_MS: Record<string, string> = { approved: 'diluluskan', 'approved with conditions': 'diluluskan dengan syarat', rejected: 'ditolak', 'changes requested': 'perubahan diminta' };
 
 export const MS_NOTICE_PATTERNS: Array<[RegExp, string | ((match: RegExpExecArray) => string)]> = [
+  // Investment agreements signed on paper (InvestmentsService.createOrder, InvestmentAgreementsService).
+  [/^Print your investment agreement for (.+?), sign it before a witness and upload the scan\. Transfer (.+?)(?: to (.+?))? with reference (\S+)\. It counts in your portfolio once Legal accepts the agreement and Finance confirms the money arrived\.$/, (m) => `Cetak perjanjian pelaburan anda untuk ${m[1]}, tandatangan di hadapan saksi dan muat naik imbasannya. Pindahkan ${m[2]}${m[3] ? ` ke ${m[3]}` : ''} dengan rujukan ${m[4]}. Ia dikira dalam portfolio anda sebaik sahaja Legal menerima perjanjian dan Kewangan mengesahkan wang telah diterima.`],
+  [/^An investor uploaded the signed agreement for order (\S+) \((.+)\)\. Check it against the agreement for the order\.$/, 'Seorang pelabur memuat naik perjanjian bertandatangan bagi pesanan $1 ($2). Semak dengan perjanjian bagi pesanan itu.'],
+  [/^Legal accepted your signed agreement for order (\S+) \((.+)\)\. Your investment counts once Finance confirms your transfer\.$/, 'Legal menerima perjanjian bertandatangan anda bagi pesanan $1 ($2). Pelaburan anda dikira sebaik sahaja Kewangan mengesahkan pindahan anda.'],
+  [/^Legal could not accept your signed agreement for order (\S+): (.+)\. Sign it again if needed and upload the new scan\.$/s, 'Legal tidak dapat menerima perjanjian bertandatangan anda bagi pesanan $1: $2. Tandatangan semula jika perlu dan muat naik imbasan baharu.'],
+  [/^Order (\S+) \((.+)\) has its signed agreement accepted\. Confirm the payment once the transfer is in the trust account\.$/, 'Perjanjian bertandatangan bagi pesanan $1 ($2) telah diterima. Sahkan bayaran sebaik sahaja pindahan masuk ke akaun amanah.'],
   // Agreements signed on paper: each side uploads its copy, then Legal checks them
   [/^(\S+) \((.+?), version (\d+)\) was signed on paper and every side uploaded its copy\. Check the signed copies against the approved version\.$/, '$1 ($2, versi $3) telah ditandatangani di atas kertas dan setiap pihak telah memuat naik salinannya. Semak salinan bertandatangan dengan versi yang diluluskan.'],
   [/^Every side uploaded its signed copy of (\S+)\. A Legal Officer checks them; the agreement is then executed\.$/, 'Setiap pihak telah memuat naik salinan bertandatangan $1. Pegawai Legal akan menyemaknya; kemudian perjanjian dilaksanakan.'],

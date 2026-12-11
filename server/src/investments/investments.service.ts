@@ -12,6 +12,10 @@ import { advanceProjectStatus, RAISING_PROJECT_STATUSES } from '../projects/proj
 import { CreateInvestmentOrderDto } from './investments.dto';
 import { assertCanViewPool, INVESTOR_ROLES } from '../pools/pool-access';
 import { buildPositions, EARNED_DISTRIBUTION_STATUSES, InvestorPosition } from './positions';
+import { agreementStatus } from './investment-agreement';
+
+/** An order's signed agreements, newest first, without the files: enough to say where the agreement stands. */
+const AGREEMENT_COPIES = { orderBy: { uploadedAt: 'desc' as const }, select: { id: true, status: true, uploadedAt: true, reviewedAt: true, reviewNote: true } };
 
 export interface PaymentInstructions {
   orderId: string;
@@ -110,7 +114,7 @@ export class InvestmentsService {
           throw new ForbiddenException(`Your KYC level allows up to ${formatAmount(cap, currency)} invested; you already have ${formatAmount(usedAmount, currency)}. Ask for a higher KYC level to invest more.`);
         }
       }
-      const created = await tx.investmentOrder.create({ data: { akadTermsId: terms.id, akadTermsHash: terms.termsHash, akadAcceptedAt: new Date(), orderNumber: `HOW-INV-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`, poolId: pool.poolId, projectId: pool.projectId, investorUserId: actor.userId, organisationId: pool.organisationId, countryNodeId: pool.countryNodeId, amount: new Prisma.Decimal(input.amount), currency: input.currency.toUpperCase(), status: 'PENDING', idempotencyKey: input.idempotencyKey, relatedParty } });
+      const created = await tx.investmentOrder.create({ data: { akadTermsId: terms.id, akadTermsHash: terms.termsHash, akadAcceptedAt: new Date(), orderNumber: `HOW-INV-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`, poolId: pool.poolId, projectId: pool.projectId, investorUserId: actor.userId, organisationId: pool.organisationId, countryNodeId: pool.countryNodeId, amount: new Prisma.Decimal(input.amount), currency: input.currency.toUpperCase(), status: 'PENDING', idempotencyKey: input.idempotencyKey, relatedParty, agreementRequired: true } });
       await this.audit.recordActor(actor, { action: 'investment.order.create', resourceType: 'InvestmentOrder', resourceId: created.id, organisationId: created.organisationId, countryNodeId: created.countryNodeId, metadata: { poolId: created.poolId, amount: input.amount, currency: created.currency, akadTermsId: terms.id, akadTermsVersion: terms.version, akadType: terms.akadType, akadTermsHash: terms.termsHash, relatedParty } }, tx);
       return created;
     });
@@ -118,7 +122,7 @@ export class InvestmentsService {
     const where = account ? ` to ${account.bankName} ${account.accountNumber} (${account.accountName})` : '';
     await this.notifications?.notifyUsers([order.investorUserId], {
       type: 'INVESTMENT', title: 'Order received: transfer to complete it',
-      message: `Transfer ${formatAmount(order.amount, order.currency)} for ${pool.poolName}${where} with reference ${order.orderNumber}. It counts in your portfolio once Finance confirms the money arrived.`,
+      message: `Print your investment agreement for ${pool.poolName}, sign it before a witness and upload the scan. Transfer ${formatAmount(order.amount, order.currency)}${where} with reference ${order.orderNumber}. It counts in your portfolio once Legal accepts the agreement and Finance confirms the money arrived.`,
       resourceType: 'InvestmentOrder', resourceId: order.id, dedupeKey: `investment-order-created:${order.id}`,
     });
     return order;
@@ -179,7 +183,8 @@ export class InvestmentsService {
     // An investor also gets the akad terms they accepted with each order (ijab and qabul): a pool that has
     // filled up is no longer listed to them, but the agreement they made stays readable.
     const akadTerms = investor ? { select: { id: true, version: true, akadType: true, investorProfitSharePct: true, termsText: true, termsHash: true } } : false;
-    return this.prisma.investmentOrder.findMany({ where, orderBy: { createdAt: 'desc' }, include: { contribution: true, pool: { select: { poolName: true } }, akadTerms }, take: 100 });
+    const orders = await this.prisma.investmentOrder.findMany({ where, orderBy: { createdAt: 'desc' }, include: { contribution: true, pool: { select: { poolName: true } }, akadTerms, agreementCopies: AGREEMENT_COPIES }, take: 100 });
+    return orders.map(({ agreementCopies, ...order }) => ({ ...order, agreementStatus: agreementStatus(order, agreementCopies ?? []), agreementNote: agreementCopies?.[0]?.status === 'REJECTED' ? agreementCopies[0].reviewNote : null }));
   }
 
   /** The signed-in investor's holding in each pool: capital, pool share and profit (see positions.ts). */
@@ -275,10 +280,10 @@ export class InvestmentsService {
   async settlementQueue(actor: AuthenticatedUser) {
     if (!SETTLEMENT_ROLES.has(actor.role)) throw new ForbiddenException('Only settlement staff confirm investor payments.');
     const scope = actor.role === 'Super Admin' ? {} : COUNTRY_SETTLEMENT_ROLES.has(actor.role) ? { countryNodeId: actor.countryNodeId } : tenantScopeFilter(actor);
-    const orders = await this.prisma.investmentOrder.findMany({ where: { ...scope, status: 'PENDING' }, orderBy: { createdAt: 'asc' }, take: 100, include: { pool: { select: { poolName: true, project: { select: { projectName: true } } } } } });
+    const orders = await this.prisma.investmentOrder.findMany({ where: { ...scope, status: 'PENDING' }, orderBy: { createdAt: 'asc' }, take: 100, include: { pool: { select: { poolName: true, project: { select: { projectName: true } } } }, agreementCopies: AGREEMENT_COPIES } });
     const investors = await this.prisma.user.findMany({ where: { id: { in: [...new Set(orders.map((order) => order.investorUserId))] } }, select: { id: true, name: true } });
     const names = new Map(investors.map((investor) => [investor.id, investor.name]));
-    return orders.map((order) => ({ ...order, investorName: names.get(order.investorUserId) ?? null }));
+    return orders.map(({ agreementCopies, ...order }) => ({ ...order, investorName: names.get(order.investorUserId) ?? null, agreementStatus: agreementStatus(order, agreementCopies ?? []) }));
   }
 
   /**
@@ -293,6 +298,10 @@ export class InvestmentsService {
     if (order.status !== 'PENDING') throw new BadRequestException(`Cannot settle an order in state ${order.status}.`);
     const reference = paymentReference?.trim() ?? '';
     if (reference.length < 4) throw new BadRequestException("Enter the bank reference of the investor's transfer (at least 4 characters).");
+    // The investor's signed agreement comes first: no money counts in the pool without it.
+    if (order.agreementRequired && !(await this.prisma.investmentAgreementCopy.count({ where: { orderId: order.id, status: 'ACCEPTED' } }))) {
+      throw new BadRequestException("The investor's signed agreement has not been accepted by Legal yet. Confirm the payment after that.");
+    }
     const pool = await this.prisma.wealthPool.findUnique({ where: { poolId: order.poolId }, include: { project: { select: { fundingRequired: true, projectSponsorId: true } } } });
     if (!pool || pool.status !== 'OPEN') throw new BadRequestException('Only OPEN pools can receive settlement.');
     // Finance confirms for any organisation of its country; the money sits in the pool organisation's books.

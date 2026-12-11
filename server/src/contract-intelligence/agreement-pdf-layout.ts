@@ -5,7 +5,7 @@ import { AgreementFront, Section } from './agreement-document';
  * How each party's execution block reads. `signed`: how it was signed, once it is. Otherwise space to sign on paper
  * (signature, company stamp, witness), with the name and designation filled in from `signatory` when known.
  */
-export interface ExecutionBlock { defined: string; name: string; registration: string; signatory?: { name: string; designation: string }; signed?: string }
+export interface ExecutionBlock { defined: string; name: string; registration: string; signatory?: { name: string; designation: string }; signed?: string; /** A person signing for themselves: "SIGNED by", no designation or company stamp. */ individual?: boolean }
 
 export interface AgreementLayout {
   contractNumber: string;
@@ -143,13 +143,13 @@ export function drawAgreement(doc: PDFKit.PDFDocument, layout: AgreementLayout):
     // A party's block (signature, stamp and witness) stays on one page.
     if (!block.signed && doc.y > doc.page.height - doc.page.margins.bottom - 300) doc.addPage();
     doc.moveDown(1.5);
-    doc.font(SERIF_BOLD).fontSize(11).fillColor(INK).text(`SIGNED for and on behalf of ${block.name.toUpperCase()}`, left, doc.y, { width });
+    doc.font(SERIF_BOLD).fontSize(11).fillColor(INK).text(`${block.individual ? 'SIGNED by' : 'SIGNED for and on behalf of'} ${block.name.toUpperCase()}`, left, doc.y, { width });
     doc.font(SERIF).text(`(${/^\d|^\[/.test(block.registration) ? `Company No.: ${block.registration}` : block.registration}), as ${block.defined}`, { width });
     doc.moveDown(0.5);
     if (block.signed) {
       doc.font(SERIF_ITALIC).text(block.signed, { width, align: 'justify' });
     } else {
-      drawSignatureSpace(doc, left, width, block.signatory);
+      drawSignatureSpace(doc, left, width, block.signatory, block.individual);
     }
   }
 }
@@ -158,7 +158,7 @@ export function drawAgreement(doc: PDFKit.PDFDocument, layout: AgreementLayout):
  * Space to sign on paper: a box for the signature and one for the company stamp, the signatory's details
  * (filled in when the Platform knows who signs for the party) and the witness's.
  */
-function drawSignatureSpace(doc: PDFKit.PDFDocument, left: number, width: number, signatory?: { name: string; designation: string }): void {
+function drawSignatureSpace(doc: PDFKit.PDFDocument, left: number, width: number, signatory?: { name: string; designation: string }, individual = false): void {
   const top = doc.y + 4;
   const signWidth = width * 0.55;
   const stampLeft = left + width * 0.62;
@@ -166,10 +166,10 @@ function drawSignatureSpace(doc: PDFKit.PDFDocument, left: number, width: number
   const label = (text: string, x: number, y: number, w: number) => doc.font('Helvetica').fontSize(7.5).fillColor(GREY).text(text, x + 4, y + 3, { width: w - 8, lineBreak: false });
   doc.save().lineWidth(0.7).strokeColor(GREY);
   doc.rect(left, top, signWidth, 62).stroke();
-  doc.rect(stampLeft, top, stampWidth, 120).stroke();
+  if (!individual) doc.rect(stampLeft, top, stampWidth, 120).stroke();
   doc.restore();
   label('Signature', left, top, signWidth);
-  label('Company stamp', stampLeft, top, stampWidth);
+  if (!individual) label('Company stamp', stampLeft, top, stampWidth);
 
   // "Label: value", or the label and a ruled line to the end of the column to write on.
   const line = (name: string, value: string | undefined, y: number) => {
@@ -181,7 +181,7 @@ function drawSignatureSpace(doc: PDFKit.PDFDocument, left: number, width: number
   };
   let y = top + 72;
   line('Name', signatory?.name, y); y += 16;
-  line('Designation', signatory?.designation, y); y += 16;
+  if (!individual) { line('Designation', signatory?.designation, y); y += 16; }
   line('NRIC / Passport No.', undefined, y); y += 16;
   line('Date', undefined, y);
 

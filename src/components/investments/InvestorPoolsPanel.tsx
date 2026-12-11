@@ -6,11 +6,12 @@ import { KYC_STATUS_LABELS } from '../../kyc/kycLabels';
 import { formatProjectMoney } from '../sponsor/sponsorMoney';
 import { PaymentInstructionsCard } from '../../mobile/PaymentInstructionsCard';
 import { PREFERRED_CONTRACT_COUNT } from '../../profile/FinancialPreferencesPanel';
+import { InvestmentAgreementStep } from './InvestmentAgreementStep';
 
 const NOT_SET_UP = "The platform's bank account for your country is not set up yet, so do not transfer money now. Open \"How to pay\" on this order later in My investment orders to see the account, or cancel the order there.";
 
 const ORDER_STATUS: Record<string, { label: string; className: string }> = {
-  PENDING: { label: 'Waiting for your transfer to be confirmed', className: 'bg-amber-500/10 text-amber-700 dark:text-amber-300' },
+  PENDING: { label: 'Waiting for confirmation', className: 'bg-amber-500/10 text-amber-700 dark:text-amber-300' },
   SETTLED: { label: 'Confirmed: counts in the pool', className: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' },
   CANCELLED: { label: 'Cancelled', className: 'bg-slate-500/10 text-slate-600' },
 };
@@ -19,7 +20,8 @@ const newKey = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? 
 
 /**
  * Investors: the open pools of their country, each with its akad terms to read and accept (ijab and
- * qabul), and their own orders. An order counts once Finance has matched the transfer to the bank.
+ * qabul), and their own orders. Each order has an investment agreement the investor signs on paper and
+ * uploads; it counts once Legal has accepted that and Finance has matched the transfer to the bank.
  */
 export const InvestorPoolsPanel: React.FC = () => {
   const [pools, setPools] = useState<BackendPoolDetail[]>([]);
@@ -112,12 +114,13 @@ export const InvestorPoolsPanel: React.FC = () => {
         {placed && (
           <div className="rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 p-3 text-emerald-800 dark:text-emerald-200">
             <p className="font-black flex items-center gap-1"><CheckCircle2 className="w-4 h-4" />Order {placed.orderNumber} placed.</p>
-            <p className="mt-1">Transfer the amount below with the payment reference; there is nothing else to upload. Finance matches your transfer to the bank by that reference, and your investment then counts in the pool.</p>
+            <p className="mt-1">Two steps: (1) open your investment agreement, print and sign it before a witness, and upload the scan; (2) transfer the amount below with the payment reference. Legal checks the signed agreement and Finance matches your transfer to the bank; your investment then counts in the pool.</p>
+            <div className="mt-2"><InvestmentAgreementStep order={orders.find((order) => order.id === placed.id) ?? placed} onChanged={() => void load()} /></div>
             <div className="mt-2 text-slate-900 dark:text-white"><PaymentInstructionsCard orderId={placed.id} notSetUpText={NOT_SET_UP} /></div>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <button type="button" disabled={busy === placed.id} onClick={() => void cancel(placed)} className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-1.5 font-bold text-slate-700 dark:text-slate-200 cursor-pointer disabled:opacity-50">{busy === placed.id ? 'Cancelling…' : 'Cancel this order'}</button>
               <button type="button" onClick={() => document.getElementById('my-investment-orders')?.scrollIntoView({ behavior: 'smooth' })} className="font-bold underline cursor-pointer">See it in My investment orders</button>
-              <span>You can cancel until Finance confirms your transfer.</span>
+              <span>You can cancel until Finance confirms your transfer; do not transfer for a cancelled order.</span>
             </div>
           </div>
         )}
@@ -177,6 +180,7 @@ export const InvestorPoolsPanel: React.FC = () => {
                 {order.status === 'PENDING' && <button type="button" onClick={() => setPayFor(payFor === order.id ? null : order.id)} className="rounded-lg border border-emerald-300 dark:border-emerald-600 px-2 py-1 font-bold text-emerald-700 dark:text-emerald-300 cursor-pointer">{payFor === order.id ? 'Hide' : 'How to pay'}</button>}
                 {order.status === 'PENDING' && <button type="button" disabled={busy === order.id} onClick={() => void cancel(order)} className="rounded-lg border border-slate-300 dark:border-slate-600 px-2 py-1 font-bold cursor-pointer disabled:opacity-50">Cancel</button>}
               </div>
+              {order.id !== placed?.id && <InvestmentAgreementStep order={order} onChanged={() => void load()} />}
               {payFor === order.id && order.status === 'PENDING' && <div className="w-full"><PaymentInstructionsCard orderId={order.id} notSetUpText={NOT_SET_UP} /></div>}
             </div>
           );

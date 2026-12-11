@@ -44,3 +44,11 @@ export class InvestmentOrderStatusDto {
   @IsIn(['PENDING', 'SETTLED', 'CANCELLED'])
   status!: string;
 }
+
+export class InvestmentAgreementDecisionDto {
+  @IsIn(['ACCEPT', 'REJECT']) decision!: 'ACCEPT' | 'REJECT';
+  /** Required when rejecting: what is wrong with the signed agreement. */
+  @IsOptional() @IsString() @MaxLength(1000) note?: string;
+  /** Accepting: the officer confirms every page is there, matches the order's agreement and is signed and witnessed. */
+  @IsOptional() @IsBoolean() confirmed?: boolean;
+}

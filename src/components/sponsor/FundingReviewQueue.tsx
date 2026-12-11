@@ -4,6 +4,13 @@ import { apiClient, BackendFundingRequest, SettlementQueueOrder } from '../../se
 import { formatProjectMoney } from './sponsorMoney';
 
 const SETTLES = ['Super Admin', 'Finance Officer'];
+/** Where the investor's signed agreement stands; the payment is confirmed only once Legal accepted it. */
+const AGREEMENT: Record<string, string> = {
+  TO_UPLOAD: 'Waiting for the investor to upload the signed agreement',
+  WITH_LEGAL: 'Signed agreement with Legal to check',
+  REJECTED: 'Signed agreement not accepted: waiting for the investor to upload again',
+};
+
 /** Finance approves a tranche release; the Country Admin only releases it. */
 const APPROVES_TRANCHES = ['Super Admin', 'Finance Officer'];
 
@@ -68,9 +75,11 @@ export const FundingReviewQueue: React.FC<FundingReviewQueueProps> = ({ role }) 
             <span className="font-bold text-blue-700 dark:text-blue-300">Payment to confirm</span>
           </div>
           <p className="text-slate-500">Order {order.orderNumber} · {order.pool.poolName} · placed {order.createdAt.slice(0, 10)}. Confirm only once the transfer is in the platform's trust account for this country.</p>
+          {order.agreementStatus === 'ACCEPTED' && <p className="font-bold text-emerald-700 dark:text-emerald-300">Signed agreement accepted by Legal. <button type="button" onClick={() => void apiClient.openInvestmentAgreement(order.id).catch((cause) => setError(cause instanceof Error ? cause.message : 'The agreement could not be opened.'))} className="underline cursor-pointer">Open the agreement</button></p>}
+          {order.agreementStatus && AGREEMENT[order.agreementStatus] && <p className="font-bold text-amber-700 dark:text-amber-300">{AGREEMENT[order.agreementStatus]}. Confirm the payment after Legal accepts it.</p>}
           <div className="flex flex-col gap-2 sm:flex-row">
             <input value={references[order.id] ?? ''} onChange={(event) => setReferences({ ...references, [order.id]: event.target.value })} placeholder="Bank reference of the transfer" className="flex-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2" />
-            <button type="button" disabled={busy === order.id || (references[order.id] ?? '').trim().length < 4} onClick={() => void act(order.id, () => apiClient.settleInvestmentOrder(order.id, references[order.id].trim()))} className="rounded-lg bg-emerald-600 px-3 py-2 font-black text-white disabled:opacity-50 cursor-pointer">{busy === order.id ? 'Saving…' : 'Confirm payment received'}</button>
+            <button type="button" disabled={busy === order.id || (references[order.id] ?? '').trim().length < 4 || Boolean(order.agreementStatus && AGREEMENT[order.agreementStatus])} onClick={() => void act(order.id, () => apiClient.settleInvestmentOrder(order.id, references[order.id].trim()))} className="rounded-lg bg-emerald-600 px-3 py-2 font-black text-white disabled:opacity-50 cursor-pointer">{busy === order.id ? 'Saving…' : 'Confirm payment received'}</button>
           </div>
         </div>
       ))}

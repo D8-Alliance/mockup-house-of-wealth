@@ -87,6 +87,41 @@ export interface BackendInvestmentOrder {
   /** When the investor accepted the akad terms, and the terms themselves (sent with an investor's own orders). */
   akadAcceptedAt?: string | null;
   akadTerms?: { id: string; version: number; akadType: string; investorProfitSharePct: number | string; termsText: string; termsHash: string } | null;
+  /** True for orders placed since investment agreements exist: the investor uploads the signed agreement. */
+  agreementRequired?: boolean;
+  /** The investment agreement the investor signs on paper: NOT_REQUIRED for orders placed before agreements existed. */
+  agreementStatus?: InvestmentAgreementStatus;
+  /** Why Legal did not accept the latest signed copy. */
+  agreementNote?: string | null;
+}
+
+export type InvestmentAgreementStatus = 'NOT_REQUIRED' | 'TO_UPLOAD' | 'WITH_LEGAL' | 'REJECTED' | 'ACCEPTED';
+
+export interface InvestmentAgreementCopy {
+  id: string;
+  orderId: string;
+  fileName: string;
+  sha256: string;
+  uploadedAt: string;
+  status: 'PENDING' | 'ACCEPTED' | 'REJECTED';
+  reviewedByName?: string | null;
+  reviewedAt?: string | null;
+  reviewNote?: string | null;
+}
+
+export interface InvestmentAgreementCopies {
+  orderId: string;
+  agreementNumber: string;
+  status: InvestmentAgreementStatus;
+  canCheck: boolean;
+  copies: InvestmentAgreementCopy[];
+}
+
+/** A signed investment agreement waiting for a Legal Officer. */
+export interface InvestmentAgreementQueueItem extends InvestmentAgreementCopy {
+  agreementNumber: string;
+  investorName: string | null;
+  order: { id: string; orderNumber: string; amount: number | string; currency: string; createdAt: string; pool: { poolName: string; project: { projectName: string } } };
 }
 
 /** A beneficiary as the server keeps it; the identity number comes back masked only. */
@@ -252,6 +287,16 @@ export const apiClient = {
   refundInvestmentOrder: (id: string, paymentReference: string) => request<BackendInvestmentOrder>(`/investments/orders/${encodeURIComponent(id)}/refund`, { method: 'POST', body: JSON.stringify({ paymentReference }) }),
   settleInvestmentOrder: (id: string, paymentReference: string) => request<BackendInvestmentOrder>(`/investments/orders/${encodeURIComponent(id)}/settle`, { method: 'POST', body: JSON.stringify({ paymentReference }) }),
   cancelInvestmentOrder: (id: string, reason?: string) => request<BackendInvestmentOrder>(`/investments/orders/${encodeURIComponent(id)}/cancel`, { method: 'PATCH', body: JSON.stringify({ reason }) }),
+  /** Opens the order's investment agreement (PDF) to print and sign. */
+  openInvestmentAgreement: (orderId: string) => openAuthenticatedFile(`/investments/orders/${encodeURIComponent(orderId)}/agreement`),
+  getInvestmentAgreementCopies: (orderId: string) => request<InvestmentAgreementCopies>(`/investments/orders/${encodeURIComponent(orderId)}/agreement/copies`),
+  uploadInvestmentAgreement: (orderId: string, file: File) => { const body = new FormData(); body.append('file', file, file.name); return request<InvestmentAgreementCopies>(`/investments/orders/${encodeURIComponent(orderId)}/agreement/copies`, { method: 'POST', body }); },
+  openInvestmentAgreementCopy: (orderId: string, copyId: string) => openAuthenticatedFile(`/investments/orders/${encodeURIComponent(orderId)}/agreement/copies/${encodeURIComponent(copyId)}/file`),
+  /** Legal Officer: signed investment agreements to check, and the files to compare. */
+  getInvestmentAgreementQueue: () => request<InvestmentAgreementQueueItem[]>('/investment-agreements/queue'),
+  openInvestmentAgreementForCheck: (orderId: string) => openAuthenticatedFile(`/investment-agreements/orders/${encodeURIComponent(orderId)}/agreement`),
+  openInvestmentAgreementCopyForCheck: (orderId: string, copyId: string) => openAuthenticatedFile(`/investment-agreements/orders/${encodeURIComponent(orderId)}/copies/${encodeURIComponent(copyId)}/file`),
+  decideInvestmentAgreement: (copyId: string, input: { decision: 'ACCEPT' | 'REJECT'; note?: string; confirmed?: boolean }) => request<InvestmentAgreementCopies>(`/investment-agreements/${encodeURIComponent(copyId)}/decision`, { method: 'POST', body: JSON.stringify(input) }),
   getNotifications: () => request<BackendNotification[]>('/notifications'),
   /** The server answers with a bare number; older builds answered { count }. */
   getUnreadNotificationCount: async () => { const result = await request<number | { count: number }>('/notifications/unread-count'); return { count: typeof result === 'number' ? result : Number(result?.count ?? 0) }; },
