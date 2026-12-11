@@ -16,6 +16,7 @@ describe('InvestmentsService.settle', () => {
   const prisma = {
     investmentOrder: { findUnique: jest.fn().mockResolvedValue(order) },
     wealthPool: { findUnique: jest.fn().mockResolvedValue(null) },
+    investmentAgreementCopy: { count: jest.fn().mockResolvedValue(0) },
     $transaction: jest.fn(),
   };
   const service = new InvestmentsService(prisma as unknown as PrismaService, {} as FinancialLedgerService, {} as AuditService);
@@ -40,6 +41,15 @@ describe('InvestmentsService.settle', () => {
 
   it('needs the bank reference of the transfer', async () => {
     await expect(service.settle(actor('Settlement Officer', 'USR-OFFICER'), 'ORD-1', ' ')).rejects.toThrow(/bank reference/);
+  });
+
+  it('waits for Legal to accept the signed agreement before the payment is confirmed', async () => {
+    prisma.investmentOrder.findUnique.mockResolvedValueOnce({ ...order, agreementRequired: true });
+    await expect(service.settle(actor('Settlement Officer', 'USR-OFFICER'), 'ORD-1', 'BANK-REF-1')).rejects.toThrow(/signed agreement has not been accepted/);
+    prisma.investmentOrder.findUnique.mockResolvedValueOnce({ ...order, agreementRequired: true });
+    prisma.investmentAgreementCopy.count.mockResolvedValueOnce(1);
+    await expect(service.settle(actor('Settlement Officer', 'USR-OFFICER'), 'ORD-1', 'BANK-REF-1')).rejects.toThrow(/Only OPEN pools/);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it('lets Finance settle an order of any organisation in its own country, and no other country', async () => {

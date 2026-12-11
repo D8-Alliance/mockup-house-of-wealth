@@ -85,6 +85,7 @@ Gambar wajah dan dokumen KYC kini disimpan tanpa had masa. **Perlu diputuskan:**
 **Belum siap:**
 1. Pindaan sekarang memuatkan teks perjanjian penuh dengan tajuk "Amendment to ...". Perlu templat pindaan yang hanya menyatakan perubahan, disediakan oleh peguam.
 2. Perjanjian yang tidak diisi daripada projek (bermula kosong) masih berdiri sendiri, tanpa versi.
+3. **Perjanjian pelaburan (pelabur dengan pengurus pool):** templat platform (`server/src/investments/investment-agreement.ts`) perlu disemak oleh peguam dan penasihat Shariah. Perkara untuk disahkan: (a) pengurus menerima semua pelabur terlebih dahulu melalui terma akad, tanpa menandatangani setiap perjanjian; (b) duti setem bagi setiap perjanjian; (c) adakah tandatangan di atas kertas dan saksi masih perlu bagi ramai pelabur, atau tandatangan elektronik boleh digunakan.
 
 ## 6. Pembayaran ToyyibPay
 

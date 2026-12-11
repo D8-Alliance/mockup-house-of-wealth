@@ -1210,10 +1210,14 @@ model InvestmentOrder {
   relatedParty     Boolean   @default(false)
   /// The estate case that moved this holding: on the deceased's order (status TRANSFERRED) and on each heir's new order.
   estateCaseId     String?
+  /// The investor signs the investment agreement on paper and uploads it; Finance confirms the payment only once a
+  /// Legal Officer accepted the signed copy. False for orders placed before investment agreements existed.
+  agreementRequired Boolean  @default(false)
 
-  pool         WealthPool              @relation(fields: [poolId], references: [poolId], onDelete: Restrict)
-  akadTerms    PoolAkadTerms?          @relation(fields: [akadTermsId], references: [id], onDelete: Restrict)
-  contribution InvestmentContribution?
+  pool            WealthPool                @relation(fields: [poolId], references: [poolId], onDelete: Restrict)
+  akadTerms       PoolAkadTerms?            @relation(fields: [akadTermsId], references: [id], onDelete: Restrict)
+  contribution    InvestmentContribution?
+  agreementCopies InvestmentAgreementCopy[]
 
   @@index([investorUserId, createdAt])
   @@index([organisationId, countryNodeId, createdAt])
@@ -2150,6 +2154,32 @@ model PoolAkadTerms {
   distributions Distribution[]
 
   @@unique([poolId, version])
+}
+
+/// The investor's investment agreement for one order, printed, signed on paper and uploaded as a PDF scan. A Legal
+/// Officer outside the organisation running the project checks it against the agreement the platform generated:
+/// accepted, Finance may confirm the payment; rejected, with the reason, the investor uploads again. Every upload is kept.
+model InvestmentAgreementCopy {
+  id             String    @id @default(cuid())
+  orderId        String
+  countryNodeId  String
+  fileName       String
+  pdf            Bytes
+  sha256         String
+  uploadedBy     String
+  uploadedAt     DateTime  @default(now())
+  /// PENDING, ACCEPTED or REJECTED.
+  status         String    @default("PENDING")
+  reviewedBy     String?
+  reviewedByName String?
+  reviewedAt     DateTime?
+  /// Why it was rejected, or what Legal noted when accepting.
+  reviewNote     String?
+
+  order InvestmentOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, status])
+  @@index([countryNodeId, status, uploadedAt])
 }
 
 /// A state zakat authority (amil). Users pay zakat through the authority's official channel.

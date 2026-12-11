@@ -1,4 +1,6 @@
-import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { RequirePermission, Roles } from '../auth/roles.decorator';
 import { AuthenticatedUser } from '../auth/identity.service';
@@ -6,13 +8,29 @@ import { InvestmentsService } from './investments.service';
 import { FeatureModuleGuard } from '../modules/feature-module.guard';
 import { RequireFeatureModule } from '../modules/feature-module.decorator';
 import { CancelInvestmentOrderDto, CreateInvestmentOrderDto, SettleInvestmentOrderDto } from './investments.dto';
+import { InvestmentAgreementsService, sendPdf as pdf } from './investment-agreements.service';
 
 @Controller('investments')
 @UseGuards(FeatureModuleGuard)
 @RequireFeatureModule('WEALTH_POOLING')
 @RequirePermission('pooling', 'read')
 export class InvestmentsController {
-  constructor(private readonly investments: InvestmentsService) {}
+  constructor(private readonly investments: InvestmentsService, private readonly agreements: InvestmentAgreementsService) {}
+
+  /** The investment agreement for the order, to print and sign on paper. */
+  @Get('orders/:id/agreement')
+  async agreement(@CurrentUser() actor: AuthenticatedUser, @Param('id') id: string, @Res() response: Response) { return pdf(response, await this.agreements.agreementPdf(actor, id)); }
+
+  /** The order's uploaded signed copies and where the agreement stands. */
+  @Get('orders/:id/agreement/copies')
+  agreementCopies(@CurrentUser() actor: AuthenticatedUser, @Param('id') id: string) { return this.agreements.copies(actor, id); }
+
+  @Post('orders/:id/agreement/copies')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 20 * 1024 * 1024 } }))
+  uploadAgreement(@CurrentUser() actor: AuthenticatedUser, @Param('id') id: string, @UploadedFile() file: Express.Multer.File | undefined) { return this.agreements.uploadSignedCopy(actor, id, file); }
+
+  @Get('orders/:id/agreement/copies/:copyId/file')
+  async agreementCopyFile(@CurrentUser() actor: AuthenticatedUser, @Param('id') id: string, @Param('copyId') copyId: string, @Res() response: Response) { return pdf(response, await this.agreements.copyFile(actor, id, copyId)); }
 
   @Post('orders')
   create(@CurrentUser() actor: AuthenticatedUser, @Body() input: CreateInvestmentOrderDto) { return this.investments.createOrder(actor, input); }
