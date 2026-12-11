@@ -315,3 +315,15 @@ Bila sistem luar perlu membaca data platform, bina kunci API (disimpan selamat, 
 1. **Semakan di mini-app:** skrin semakan KYC pegawai di /m (`MobileKycReview`) belum memaparkan permintaan tukar alamat; buat masa ini pegawai perlu guna web.
 2. **Semakan automatik bukti alamat:** bacaan teks (OCR) bil untuk memastikan nama dan alamat sepadan serta tarikh kurang 3 bulan, seperti semakan dokumen KYC sedia ada.
 3. **Butiran lain selepas disahkan:** nama (contohnya selepas berkahwin) dan dokumen identiti yang diperbaharui (pasport baharu) juga belum boleh dikemas kini tanpa permohonan KYC baharu.
+
+## 30. AI ikut peranan: dapatan ujian 11 Disember 2026 (docs/Wealth Pooling AI Role Based Tested 11.12.docx)
+
+- **Siap (11 Disember 2026), fasa 1 dan 2:** arahan buka halaman staf (Admin Center, barisan KYC, Marketplace, Document Vault, Audit Trail, My reviews, Capital and takaful), penapis status dan nama dalam jawapan pangkalan data, soalan nasihat tidak lagi dijawab dengan senarai rekod, bahasa jawapan ikut bahasa soalan, dan piawaian yang disebut (contoh FAS 16) dijawab daripada piawaian itu sahaja. Lihat DOKUMENTASI_SISTEM.md 5.10.
+- **Fail:** `src/ai/pageCommands.ts`, `server/src/ai/ai-fact-filters.ts`, `server/src/ai/ai-chat-language.ts`, `server/src/ai/ai-fact-lists.ts`, `server/src/ai/ai-earnings.ts`
+
+**Belum siap:**
+1. **Fasa 3, panduan platform:** kira-kira separuh soalan dalam ujian ialah soalan tentang sistem ("tanggungjawab Super Admin", "di mana saya semak KYC", "tugas settlement apa yang ada"). Pangkalan pengetahuan hanya ada AAOIFI, jadi AI menjawab dengan piawaian yang tidak berkaitan. Perlu panduan setiap peranan (tanggungjawab, halaman, langkah) sebagai sumber berasingan daripada AAOIFI, disemak dan diluluskan oleh pasukan sebelum masuk, dan soalan tentang sistem dicari di situ dahulu.
+2. **Fasa 4, "apa yang perlu saya semak":** jawapan daripada barisan kerja dalam pangkalan data untuk peranan penyemak (KYC Officer, Legal, Shariah, Risk, Finance, Settlement, Super Admin), contohnya "ada aset yang perlu disahkan?", "paparkan permohonan KYC", "ada apa untuk disemak dalam Capital and Takaful?".
+3. **"Summarize this page":** AI tidak tahu halaman yang sedang dibuka; perlu hantar konteks halaman, atau jawab bahawa ia tidak boleh meringkaskan halaman.
+4. **Peratus keyakinan berubah-ubah** untuk soalan yang sama (10% hingga 30%): datang daripada model; pertimbang mengira keyakinan daripada skor carian dan semakan petikan sahaja.
+5. **Uji semula di staging** dengan dokumen ujian yang sama selepas fasa 1 dan 2 dipasang.

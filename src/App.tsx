@@ -21,7 +21,8 @@ import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { MainTabViews } from './components/MainTabViews';
 import { AssistantLauncher } from './ai/components/AssistantLauncher';
-import { OPEN_PAGE_EVENT, PageId, WEB_PAGE_TAB } from './ai/pageCommands';
+import { OPEN_PAGE_EVENT, PageId, WEB_ADMIN_SECTION, WEB_PAGE_ANCHOR, WEB_PAGE_TAB } from './ai/pageCommands';
+import { openAdminSection } from './components/adminNavigation';
 import { requestProjectRegistration } from './components/sponsor/sponsorNavigation';
 import { requestProfileSection } from './components/profileNavigation';
 
@@ -85,8 +86,19 @@ function MainAppContent({ user, setUser }: { user: UserProfile; setUser: React.D
       if (page === 'register-asset') setAssetRegisterOpen({});
       if (page === 'register-project') requestProjectRegistration();
       if (page === 'kyc') requestProfileSection('kyc');
+      const section = WEB_ADMIN_SECTION[page];
+      if (section) openAdminSection(section);
       setTab(tab);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      const anchor = WEB_PAGE_ANCHOR[page];
+      if (!anchor) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+      // The dashboard boxes load after the tab renders; scroll once the box is there.
+      let tries = 0;
+      const scroll = () => {
+        const box = document.getElementById(anchor);
+        if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        else if (++tries < 20) window.setTimeout(scroll, 150);
+      };
+      window.setTimeout(scroll, 150);
     };
     window.addEventListener(OPEN_PAGE_EVENT, listener);
     return () => window.removeEventListener(OPEN_PAGE_EVENT, listener);

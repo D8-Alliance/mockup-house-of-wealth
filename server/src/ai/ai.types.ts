@@ -37,6 +37,8 @@ export interface AiChatRequest {
   question: string;
   sources: AiChatSource[];
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
+  /** The language to answer in (ai-chat-language.ts); the sources are in English. */
+  language?: 'ms' | 'en';
 }
 
 export interface AiChatResponse {

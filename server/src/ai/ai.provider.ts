@@ -1,4 +1,5 @@
 import { withModelSlot } from './model-gate';
+import { replyLanguageInstruction } from './ai-chat-language';
 import { activeAiServer, AiServer } from './ai-servers';
 import { Injectable, Logger } from '@nestjs/common';
 import { AiChatRequest, AiChatResponse, AiProviderRequest, AiProviderResponse } from './ai.types';
@@ -279,7 +280,9 @@ export class OpenAiProvider implements AiProvider {
         messages: [
           { role: 'system', content: CHAT_SYSTEM_PROMPT },
           ...request.history.map((turn) => ({ role: turn.role, content: turn.content })),
-          { role: 'user', content: JSON.stringify({ question: request.question, sources: request.sources }) },
+          // Last, so it outweighs English sources and earlier turns in another language.
+          ...(request.language ? [{ role: 'system', content: replyLanguageInstruction(request.language) }] : []),
+          { role: 'user', content: JSON.stringify({ question: request.question, ...(request.language && { answer_language: request.language === 'ms' ? 'Bahasa Melayu' : 'English' }), sources: request.sources }) },
         ],
       }),
     });

@@ -33,7 +33,11 @@ const AMOUNT_WORDS = /\b(berapa|jumlah|total|how\s+much|amount)\b/i;
 
 // "Padankan aset saya dengan projek", "which projects need my assets?": an owner asking for projects' asset needs.
 const MATCH_WORDS = /\b(padan\w*|match\w*|sesuai|suitable|fit|cocok|perlu\w*|memerlukan|keperluan|need\w*|cari|mencari|looking|tawar\w*|offer\w*)\b/i;
-const NEED_PROJECT_WORDS = /\b(projek|project|projects|keperluan|needs?|pdp)\b/i;
+// The project side must be named: "if I need to update an asset record" is not about projects' needs.
+const NEED_PROJECT_WORDS = /\b(projek|project|projects|keperluan|pdp)\b/i;
+// Asks what to do or what is required ("what information should I provide", "apakah maklumat yang perlu saya semak"):
+// guidance, not a list of the asker's records, even when it names projects or assets or says "available".
+const ADVICE_WORDS = /\b(should|must|ought|patut\w*|harus|perlu\s+(saya|kami|dibuat|dilakukan|disemak)|what\s+information|apakah\s+maklumat|maklumat\s+apa|what\s+do\s+i\s+need|how\s+(do|can|should)\s+(i|we)|bagaimana(kah)?\s+(saya|kami)|macam\s+mana\s+(saya|nak))\b/i;
 
 // Asks what something means or how it works: left to the knowledge base unless it also asks for a list.
 const CONCEPT_WORDS = /\b(apa|apakah|bagaimana|macam\s+mana|kenapa|mengapa|terangkan|jelaskan|maksud|definisi|beza|perbezaan|what|how|why|explain|meaning|define|difference)\b/i;
@@ -53,6 +57,7 @@ export function detectFactListIntent(message: string, role: string): FactListKin
     : [null, null];
   if (!kind) return null;
   if (EARNING_WORDS.test(text) && (AMOUNT_WORDS.test(text) || /\b(my|saya|aku|kami|i)\b/i.test(text))) return 'MY_EARNINGS';
+  if (ADVICE_WORDS.test(text)) return null;
   // An owner asking which projects need assets (or theirs): the open project needs, matched to their assets.
   if (kind === 'MY_ASSETS' && NEED_PROJECT_WORDS.test(text) && (MATCH_WORDS.test(text) || LIST_WORDS.test(text))) return 'ASSET_MATCHES';
   if (!records.test(text)) return null;
@@ -83,7 +88,8 @@ const TEXT = {
     noProjects: 'Anda belum ada projek dalam sistem.',
     projectsNote: 'Angka ini daripada sistem pada masa jawapan dibuat.',
     noAssets: 'Anda belum mendaftar aset dalam sistem.',
-    assetsTitle: (n: number) => `Aset anda (${n}), yang menerima sewa didahulukan:`,
+    assetsTitle: (n: number, scope?: string | null) => scope ? `Aset anda yang ${scope} (${n}):` : `Aset anda (${n}), yang menerima sewa didahulukan:`,
+    noAssetsInScope: (scope: string) => `Tiada aset anda yang ${scope}.`,
     assetsNote: 'Sewa diterima ialah sewa yang sudah dibayar dan disahkan, sebelum kos; ia bukan untung bersih. Nilai anggaran ialah nilai yang didaftarkan, bukan penilaian semasa.',
     leases: 'Sewaan aktif', monthly: 'sewa bulanan', received: 'Sewa diterima',
     akad: 'Akad', ret: 'Pulangan indikatif', raised: 'Terkumpul', of: 'daripada', closes: 'Tutup', status: 'Status', funding: 'Pembiayaan diperlukan', pools: 'Pool', type: 'Jenis', value: 'Nilai anggaran', use: 'Kegunaan', offered: 'Ditawarkan kepada PDP', yes: 'Ya', no: 'Tidak', suspended: 'DIGANTUNG', none: 'tiada',
@@ -96,7 +102,8 @@ const TEXT = {
     noProjects: 'You have no projects in the system yet.',
     projectsNote: 'Figures are from the system at the time of this answer.',
     noAssets: 'You have not registered any assets yet.',
-    assetsTitle: (n: number) => `Your assets (${n}), those earning rent first:`,
+    assetsTitle: (n: number, scope?: string | null) => scope ? `Your assets that are ${scope} (${n}):` : `Your assets (${n}), those earning rent first:`,
+    noAssetsInScope: (scope: string) => `None of your assets is ${scope}.`,
     assetsNote: 'Rent received is rent paid and confirmed, before costs; it is not net profit. Estimated value is the value registered, not a current valuation.',
     leases: 'Active leases', monthly: 'monthly rent', received: 'Rent received',
     akad: 'Contract', ret: 'Indicative return', raised: 'Raised', of: 'of', closes: 'Closes', status: 'Status', funding: 'Funding required', pools: 'Pools', type: 'Type', value: 'Estimated value', use: 'Intended use', offered: 'Offered to PDPs', yes: 'Yes', no: 'No', suspended: 'SUSPENDED', none: 'none',
@@ -153,7 +160,7 @@ export function projectsAnswer(projects: ProjectFact[], language: FactLanguage, 
   return { answer, facts: { kind: 'MY_PROJECTS', items, asOf: asOf.toISOString() } };
 }
 
-export function assetsAnswer(assets: AssetFact[], language: FactLanguage, asOf = new Date()): FactAnswer {
+export function assetsAnswer(assets: AssetFact[], language: FactLanguage, asOf = new Date(), scope: string | null = null): FactAnswer {
   const t = TEXT[language];
   // Assets that earn rent first, then the rest by name.
   const sorted = [...assets].sort((a, b) => b.rentReceived - a.rentReceived || b.monthlyRent - a.monthlyRent || a.name.localeCompare(b.name));
@@ -172,7 +179,7 @@ export function assetsAnswer(assets: AssetFact[], language: FactLanguage, asOf =
       { label: t.offered, value: asset.offeredToPdp ? t.yes : t.no },
     ],
   }));
-  const answer = items.length ? render(t.assetsTitle(items.length), items, t.assetsNote) : t.noAssets;
+  const answer = items.length ? render(t.assetsTitle(items.length, scope), items, t.assetsNote) : scope ? t.noAssetsInScope(scope) : t.noAssets;
   return { answer, facts: { kind: 'MY_ASSETS', items, asOf: asOf.toISOString() } };
 }
 

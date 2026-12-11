@@ -1,4 +1,5 @@
 import { FactAnswer, FactItem, FactLanguage, money, render } from './ai-fact-lists';
+import { namedRows } from './ai-fact-filters';
 
 /**
  * "Berapa jumlah profit saya?": the asker's own income, from the database. Investors get the profit
@@ -137,4 +138,16 @@ export function earningsAnswer(facts: EarningsFacts, language: FactLanguage, asO
 
   const answer = empty ? `${empty}\n\n${note}` : render(title, items, note);
   return { answer, facts: { kind: 'MY_EARNINGS', items: empty ? [] : items, asOf: asOf.toISOString() } };
+}
+
+/**
+ * "How much has Menara Hidayah earned?", "berapa untung Durian Musang King?": only the assets, projects or pools the
+ * question names, so the total is theirs. When it names none, the facts are returned as they are.
+ */
+export function focusEarnings(facts: EarningsFacts, message: string): EarningsFacts {
+  const rent = namedRows(message, facts.rent, (row) => row.assetName);
+  const projects = namedRows(message, facts.projects, (row) => row.projectName);
+  const distributions = namedRows(message, facts.distributions, (row) => row.poolName);
+  if (!rent && !projects && !distributions) return facts;
+  return { ...facts, rent: rent ?? [], projects: projects ?? [], distributions: distributions ?? [] };
 }

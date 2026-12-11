@@ -23,11 +23,13 @@ import { DECIDING_REVIEW_STAGE, EVIDENCE_NOTIFY_ROLES, EVIDENCE_VERIFIER_ROLES, 
 import { NotificationService } from '../notifications/notification.service';
 import { ASSET_OWNER_ROLES, assetMatchesAnswer, assetsAnswer, detectFactListIntent, detectLanguage, FactAnswer, FactLanguage, FactListKind, openPoolsAnswer, projectsAnswer } from './ai-fact-lists';
 import { membershipAnswer } from './ai-membership';
-import { AssetRent, EarningsFacts, earningsAnswer, PoolEarning, ProjectEarning } from './ai-earnings';
+import { localisedNoSources, namedStandards, questionLanguage, sourceIsStandard, standardsMissingAnswer } from './ai-chat-language';
+import { AssetRent, EarningsFacts, earningsAnswer, focusEarnings, PoolEarning, ProjectEarning } from './ai-earnings';
+import { assetStatusFilter, filterLabel, namedRows } from './ai-fact-filters';
 import { INVESTOR_ROLES } from '../pools/pool-access';
 import { CLOSED_PROJECT_STATUSES } from '../asset-partnerships/asset-partnership-rules';
 import { EARNED_DISTRIBUTION_STATUSES } from '../investments/positions';
-import { GroundedAnswer, groundAnswer, labelSources, noSourcesAnswer } from './ai-citations';
+import { GroundedAnswer, groundAnswer, labelSources } from './ai-citations';
 import { chunkPages, chunkText, cleanPages, expandQuery, extractPdfPages, MIN_KEYWORD_SCORE, queryVariants, RagChunkInput, scoreChunk } from './rag-text';
 import { RAG_EMBEDDING_DIMENSIONS, RagEmbeddingService } from './rag-embedding.service';
 import { assertRagTransition, canManageRagScope, isRagManager, ragManagementWhere, RagScope, ragScopeKey, ragVisibilitySql, ragVisibilityWhere } from './rag-scope';
@@ -124,7 +126,24 @@ export class AiService {
       queryVector = prepared.vector;
     }
 
-    const sources = labelSources(await this.searchDocuments(actor, { query: input.message, projectId: input.projectId, limit: Number(process.env.AI_CHAT_MAX_SOURCES) || 4, ...(queryVector ? { embedding: queryVector } : {}) }).catch(() => [] as RagSearchResult[]));
+    const language = questionLanguage(input.message);
+    const sourceLimit = Number(process.env.AI_CHAT_MAX_SOURCES) || 4;
+    let found = await this.searchDocuments(actor, { query: input.message, projectId: input.projectId, limit: sourceLimit, ...(queryVector ? { embedding: queryVector } : {}) }).catch(() => [] as RagSearchResult[]);
+    // "According to FAS 16...": answer from FAS 16 only. When the search did not bring it, look for it by name; when the
+    // knowledge base has none of the standards named, say so rather than answer from another standard.
+    const standards = namedStandards(input.message);
+    let missingStandards: string[] = [];
+    if (standards.length) {
+      const isNamed = (result: RagSearchResult) => standards.some((standard) => sourceIsStandard(result, standard));
+      if (!found.some(isNamed)) {
+        const byName = await Promise.all(standards.map((standard) => this.searchDocuments(actor, { query: `${standard} ${input.message}`, projectId: input.projectId, limit: sourceLimit }).catch(() => [] as RagSearchResult[])));
+        found = [...new Map(byName.flat().filter(isNamed).map((result) => [result.id, result])).values()].slice(0, sourceLimit);
+        if (!found.length) missingStandards = standards;
+      } else {
+        found = found.filter(isNamed);
+      }
+    }
+    const sources = labelSources(found);
     // Only the last turns, shortened: on a CPU model every token of history costs reading time (about 10 tokens a
     // second), and a long conversation made questions run past the timeout.
     const history = existing
@@ -136,7 +155,7 @@ export class AiService {
     let grounded: GroundedAnswer;
     let runId: string | null = null;
     if (!sources.length) {
-      grounded = noSourcesAnswer();
+      grounded = missingStandards.length ? standardsMissingAnswer(missingStandards, language) : localisedNoSources(language);
     } else {
       // The model answers one question at a time: say so now rather than wait minutes in its queue and time out.
       if (modelBusy()) throw new HttpException(MODEL_BUSY_MESSAGE, HttpStatus.TOO_MANY_REQUESTS);
@@ -150,6 +169,7 @@ export class AiService {
         const raw = await this.provider.chat({
           question: input.message,
           history,
+          language,
           sources: sources.map(({ label, result }) => ({ label, title: result.title, scope: result.scope, sourceType: result.sourceType, pages: this.pageRange(result), paragraphRefs: result.paragraphRefs ?? [], effectiveFrom: result.effectiveFrom ?? null, text: result.content })),
         });
         grounded = groundAnswer(raw, sources);
@@ -224,6 +244,7 @@ export class AiService {
       const raw = await this.provider.chat({
         question,
         history: [],
+        language: questionLanguage(question),
         sources: sources.map(({ label, result }) => ({ label, title: result.title, scope: result.scope, sourceType: result.sourceType, pages: this.pageRange(result), paragraphRefs: result.paragraphRefs ?? [], effectiveFrom: result.effectiveFrom ?? null, text: result.content })),
       });
       grounded = groundAnswer(raw, sources);
@@ -239,7 +260,7 @@ export class AiService {
 
   /** Answers a fact-list question from the database and saves it in the conversation; nothing is charged. */
   private async factListAnswer(actor: AuthenticatedUser, input: ChatDto, existingId: string | null, conversationId: string, kind: FactListKind) {
-    const result = await this.loadFactList(actor, kind, detectLanguage(input.message));
+    const result = await this.loadFactList(actor, kind, detectLanguage(input.message), input.message);
     const askedAt = new Date();
     const message = await this.prisma.$transaction(async (tx) => {
       if (existingId) await tx.aiConversation.update({ where: { id: conversationId }, data: { updatedAt: askedAt } });
@@ -254,8 +275,9 @@ export class AiService {
     return { conversationId, runId: null, message };
   }
 
-  private async loadFactList(actor: AuthenticatedUser, kind: FactListKind, language: FactLanguage): Promise<FactAnswer> {
-    if (kind === 'MY_EARNINGS') return earningsAnswer(await this.loadEarnings(actor), language);
+  private async loadFactList(actor: AuthenticatedUser, kind: FactListKind, language: FactLanguage, message = ''): Promise<FactAnswer> {
+    // A named asset, project or pool narrows the figures to it.
+    if (kind === 'MY_EARNINGS') return earningsAnswer(focusEarnings(await this.loadEarnings(actor), message), language);
     if (kind === 'MY_MEMBERSHIP') {
       const status = await this.membership.getMembershipStatus(actor);
       const credits = await this.membership.getCreditSummary(actor);
@@ -308,16 +330,20 @@ export class AiService {
         select: { projectId: true, projectCode: true, projectName: true, status: true, fundingRequired: true, suspendedAt: true, countryNode: { select: { currency: true } }, pools: { select: { poolId: true, poolName: true, status: true }, orderBy: { createdAt: 'asc' } } },
       });
       const raised = await this.raisedByPool(projects.flatMap((project) => project.pools.map((pool) => pool.poolId)));
-      return projectsAnswer(projects.map((project) => ({ projectId: project.projectId, projectCode: project.projectCode, projectName: project.projectName, status: project.status, fundingRequired: Number(project.fundingRequired), currency: project.countryNode?.currency ?? 'MYR', suspended: !!project.suspendedAt, pools: project.pools.map((pool) => ({ ...pool, raisedAmount: raised.get(pool.poolId) ?? 0 })) })), language);
+      const named = namedRows(message, projects, (project) => project.projectName) ?? projects;
+      return projectsAnswer(named.map((project) => ({ projectId: project.projectId, projectCode: project.projectCode, projectName: project.projectName, status: project.status, fundingRequired: Number(project.fundingRequired), currency: project.countryNode?.currency ?? 'MYR', suspended: !!project.suspendedAt, pools: project.pools.map((pool) => ({ ...pool, raisedAmount: raised.get(pool.poolId) ?? 0 })) })), language);
     }
     // An asset owner sees the assets they own; an asset manager those of their organisation.
     const owner = actor.role === 'Asset Owner' ? { ownerUserId: actor.userId } : { organisationId: actor.organisationId };
-    const assets = await this.prisma.asset.findMany({
-      where: { ...owner, countryNodeId: actor.countryNodeId, status: { not: 'WITHDRAWN' } },
+    // "List only verified assets": the statuses asked for; a named asset narrows the list to it.
+    const statusFilter = assetStatusFilter(message);
+    const found = await this.prisma.asset.findMany({
+      where: { ...owner, countryNodeId: actor.countryNodeId, status: statusFilter ? { in: statusFilter.statuses } : { not: 'WITHDRAWN' } },
       orderBy: { updatedAt: 'desc' },
-      take: 30,
+      take: 100,
       select: { id: true, name: true, assetType: true, status: true, estimatedValue: true, currency: true, intendedUse: true, offeredToPdp: true },
     });
+    const assets = (namedRows(message, found, (asset) => asset.name) ?? found).slice(0, 30);
     // Income per asset: approved leases (count and monthly rent) and rent paid and confirmed (PAID).
     const leases = assets.length ? await this.prisma.assetLease.findMany({
       where: { assetId: { in: assets.map((asset) => asset.id) }, status: { in: ['APPROVED', 'ENDED'] } },
@@ -330,7 +356,7 @@ export class AiService {
       entry.rentReceived += lease.payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
       income.set(lease.assetId, entry);
     }
-    return assetsAnswer(assets.map((asset) => ({ ...asset, estimatedValue: Number(asset.estimatedValue), ...(income.get(asset.id) ?? { activeLeases: 0, monthlyRent: 0, rentReceived: 0 }) })), language);
+    return assetsAnswer(assets.map((asset) => ({ ...asset, estimatedValue: Number(asset.estimatedValue), ...(income.get(asset.id) ?? { activeLeases: 0, monthlyRent: 0, rentReceived: 0 }) })), language, new Date(), filterLabel(statusFilter, language));
   }
 
   /** The asker's own income: profit distributed to them, rent from their assets, or their projects' results. */

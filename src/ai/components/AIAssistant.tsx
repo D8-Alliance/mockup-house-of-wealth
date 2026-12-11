@@ -8,7 +8,7 @@ import { AI_NON_ADVICE_DISCLAIMER } from '../monetisation/aiCreditPricingConfig'
 import { useRBAC } from '../../rbac/RBACContext';
 import { roleNeedsKyc } from '../../kyc/kycLabels';
 import type { UserRole } from '../../rbac/types';
-import { commandLanguage, detectPageCommand, pageReply, requestOpenPage, WEB_PAGE_TAB } from '../pageCommands';
+import { commandLanguage, detectPageCommand, KYC_REVIEWER_ROLES, pageReply, requestOpenPage, WEB_PAGE_TAB } from '../pageCommands';
 import { detectSmallTalk, smallTalkLanguage, smallTalkReply } from '../smallTalk';
 
 interface AIAssistantProps {
@@ -160,11 +160,13 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
       return;
     }
     // "Buka page register asset": open the page here, without the server, the model or credits.
-    const page = skipPrepared ? null : detectPageCommand(text);
+    const detected = skipPrepared ? null : detectPageCommand(text);
+    // KYC is for investors, PDPs and asset owners; for staff "open KYC" means the officers' review queue.
+    const page = detected === 'kyc' && !roleNeedsKyc(userRole as UserRole) ? 'kyc-review' : detected;
     if (page) {
       const tab = WEB_PAGE_TAB[page];
-      // KYC is for investors, PDPs and asset owners; staff have no identity check to open.
-      const opened = !!tab && canAccessTab(tab) && (page !== 'kyc' || roleNeedsKyc(userRole as UserRole));
+      // The KYC queue is for the roles the server lets review KYC (kyc.controller.ts).
+      const opened = !!tab && canAccessTab(tab) && (page !== 'kyc-review' || KYC_REVIEWER_ROLES.includes(userRole));
       const now = Date.now();
       setInputQuery('');
       setError('');
