@@ -19,7 +19,7 @@ export const SafeguardReviewQueue: React.FC = () => {
   const count = (queue?.capital.length ?? 0) + (queue?.policies.length ?? 0);
 
   return (
-    <section id="safeguard-queue" className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 p-5 space-y-3 text-xs">
+    <section id="safeguard-queue" className="scroll-mt-24 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 p-5 space-y-3 text-xs">
       <div className="flex items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 font-black text-sm text-slate-900 dark:text-white"><Landmark className="w-4 h-4 text-emerald-600" />Capital and takaful to check ({count})</h3>
         <button type="button" onClick={load} className="p-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-slate-500 cursor-pointer" title="Refresh"><RefreshCw className="w-3.5 h-3.5" /></button>

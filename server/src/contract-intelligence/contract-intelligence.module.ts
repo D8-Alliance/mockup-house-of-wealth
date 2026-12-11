@@ -9,11 +9,13 @@ import { ContractIntelligenceService } from './contract-intelligence.service';
 import { AgreementGenerationService } from './agreement-generation.service';
 import { AgreementSigningService } from './signing/agreement-signing.service';
 import { AgreementIntegritySweeper } from './signing/agreement-integrity.sweeper';
+import { AGREEMENT_QUEUE } from '../ai/ai-work-queue';
 
 @Module({
   imports: [AuditModule, PolicyModule, AiModule, FeatureModuleModule, NotificationModule],
   controllers: [ContractIntelligenceController],
-  providers: [ContractIntelligenceService, AgreementGenerationService, AgreementSigningService, AgreementIntegritySweeper],
+  // The AI chat reads the agreement queue through a token: the AI module cannot import this module (it imports AI).
+  providers: [ContractIntelligenceService, AgreementGenerationService, AgreementSigningService, AgreementIntegritySweeper, { provide: AGREEMENT_QUEUE, useExisting: AgreementGenerationService }],
   exports: [AgreementGenerationService],
 })
 export class ContractIntelligenceModule {}

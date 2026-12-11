@@ -8,7 +8,7 @@ import { AI_NON_ADVICE_DISCLAIMER } from '../monetisation/aiCreditPricingConfig'
 import { useRBAC } from '../../rbac/RBACContext';
 import { roleNeedsKyc } from '../../kyc/kycLabels';
 import type { UserRole } from '../../rbac/types';
-import { commandLanguage, detectPageCommand, pageReply, requestOpenPage, WEB_PAGE_TAB } from '../pageCommands';
+import { commandLanguage, detectPageCommand, KYC_REVIEWER_ROLES, PageId, pageReply, requestOpenPage, WEB_PAGE_TAB } from '../pageCommands';
 import { detectSmallTalk, smallTalkLanguage, smallTalkReply } from '../smallTalk';
 
 interface AIAssistantProps {
@@ -104,6 +104,11 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
   const [conversationId, setConversationId] = useState<string | undefined>();
   const [messages, setMessages] = useState<BackendAiMessage[]>([]);
   const { canAccessTab } = useRBAC();
+  // A work-queue card's "Open screen": the same check as "buka page", including the KYC queue's roles.
+  const canOpenPage = (page: string) => {
+    const tab = WEB_PAGE_TAB[page as PageId];
+    return !!tab && canAccessTab(tab) && (page !== 'kyc-review' || KYC_REVIEWER_ROLES.includes(userRole));
+  };
   const [conversations, setConversations] = useState<BackendAiConversationSummary[]>([]);
   const [showHistory, setShowHistory] = useState(false);
   const [openSource, setOpenSource] = useState<{ messageId: string; marker: number } | null>(null);
@@ -160,11 +165,13 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
       return;
     }
     // "Buka page register asset": open the page here, without the server, the model or credits.
-    const page = skipPrepared ? null : detectPageCommand(text);
+    const detected = skipPrepared ? null : detectPageCommand(text);
+    // KYC is for investors, PDPs and asset owners; for staff "open KYC" means the officers' review queue.
+    const page = detected === 'kyc' && !roleNeedsKyc(userRole as UserRole) ? 'kyc-review' : detected;
     if (page) {
       const tab = WEB_PAGE_TAB[page];
-      // KYC is for investors, PDPs and asset owners; staff have no identity check to open.
-      const opened = !!tab && canAccessTab(tab) && (page !== 'kyc' || roleNeedsKyc(userRole as UserRole));
+      // The KYC queue is for the roles the server lets review KYC (kyc.controller.ts).
+      const opened = !!tab && canAccessTab(tab) && (page !== 'kyc-review' || KYC_REVIEWER_ROLES.includes(userRole));
       const now = Date.now();
       setInputQuery('');
       setError('');
@@ -258,7 +265,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
                 {isUser
                   ? <p className="whitespace-pre-wrap text-xs">{message.content}</p>
                   : meta.kind === 'FACT_LIST' && meta.facts
-                  ? <FactListCards content={message.content} facts={meta.facts} compact />
+                  ? <FactListCards content={message.content} facts={meta.facts} compact canOpenPage={canOpenPage} onOpenPage={(page) => requestOpenPage(page as PageId)} />
                   : <AnswerText text={message.content} citations={message.citations || []} onCite={(marker) => setOpenSource(openMarker === marker ? null : { messageId: message.id, marker })} />}
                 {!isUser && meta.kind === 'PREPARED' && (
                   <div className="mt-2 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1.5 text-[10px] text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
@@ -282,7 +289,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
         {isSending && (
           <div className="flex items-center gap-2 text-[10px] italic text-slate-400">
             <Sparkles className="h-3 w-3 animate-spin text-purple-500" />
-            Searching the approved knowledge base and preparing a sourced answer...
+            Searching the approved knowledge base and preparing a sourced answer. If others are asking too, your question waits its turn...
           </div>
         )}
         {error && <p role="alert" className="flex items-start gap-1.5 rounded-xl bg-rose-50 p-2.5 text-[11px] font-semibold text-rose-700"><AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{error}</p>}
@@ -290,10 +297,11 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userRole, userName, pr
       </div>
 
       {/* Sample questions */}
-      <div className="scrollbar-none flex shrink-0 items-center gap-1.5 overflow-x-auto border-t border-slate-200/80 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-800/60">
+      {/* The chips wrap onto more lines, so none is cut off at the edge; a long list scrolls up and down within a capped height. */}
+      <div className="flex max-h-24 shrink-0 flex-wrap items-center gap-1.5 overflow-y-auto border-t border-slate-200/80 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-800/60">
         <span className="flex shrink-0 items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-slate-400"><HelpCircle className="h-3 w-3" /> Try:</span>
         {[factListStarter(userRole), ...SAMPLE_QUESTIONS].filter((question): question is string => !!question).map((question) => (
-          <button key={question} type="button" onClick={() => void handleSend(question)} disabled={isSending} className="shrink-0 whitespace-nowrap rounded-xl border border-slate-200/80 bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-600 hover:bg-emerald-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600">
+          <button key={question} type="button" onClick={() => void handleSend(question)} disabled={isSending} className="max-w-full rounded-xl text-left border border-slate-200/80 bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-600 hover:bg-emerald-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600">
             {question}
           </button>
         ))}

@@ -103,7 +103,7 @@ export const MyReviewsPanel: React.FC<{ setTab: (tab: NavTab) => void }> = ({ se
 
   const counts = (items ?? []).reduce<Record<string, number>>((all, item) => ({ ...all, [item.kind]: (all[item.kind] ?? 0) + 1 }), {});
   return (
-    <div className="bg-white dark:bg-slate-800 p-5 rounded-3xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm space-y-3">
+    <div id="my-reviews" className="scroll-mt-24 bg-white dark:bg-slate-800 p-5 rounded-3xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <ClipboardCheck className="w-5 h-5 text-emerald-600" />

@@ -159,3 +159,18 @@ describe('membership and AI credits', () => {
     expect(answer).toMatch(/does not expire/);
   });
 });
+
+describe('fixes from the role-based test of 11 December', () => {
+  it('leaves guidance questions to the knowledge base instead of listing records', () => {
+    expect(detectFactListIntent('What information should I provide if I need to update an asset record?', 'Asset Owner')).toBeNull();
+    expect(detectFactListIntent('What information should be available to the Shariah Committee before we review a project?', 'Project Sponsor')).toBeNull();
+    expect(detectFactListIntent('Apakah maklumat projek yang perlu saya semak sebelum membuat keputusan atau memberikan kelulusan?', 'Project Sponsor')).toBeNull();
+  });
+
+  it('still answers list and earnings questions from the database', () => {
+    expect(detectFactListIntent('List only verified assets', 'Asset Owner')).toBe('MY_ASSETS');
+    expect(detectFactListIntent('How much have rental from menara hidayah earned?', 'Asset Owner')).toBe('MY_EARNINGS');
+    expect(detectFactListIntent('How much have I earned for Durian Musang King?', 'Project Sponsor')).toBe('MY_EARNINGS');
+    expect(detectFactListIntent('which projects need my assets?', 'Asset Owner')).toBe('ASSET_MATCHES');
+  });
+});

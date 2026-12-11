@@ -1721,8 +1721,8 @@ export interface BackendAiCitation {
   createdAt: string;
 }
 
-export interface AiFactItem { id: string; kind: 'POOL' | 'PROJECT' | 'ASSET' | 'SUMMARY' | 'NEED'; title: string; subtitle?: string; status: string; fields: { label: string; value: string }[] }
-export interface AiFactList { kind: 'OPEN_POOLS' | 'MY_PROJECTS' | 'MY_ASSETS' | 'MY_EARNINGS' | 'ASSET_MATCHES' | 'MY_MEMBERSHIP'; items: AiFactItem[]; asOf: string }
+export interface AiFactItem { id: string; kind: 'POOL' | 'PROJECT' | 'ASSET' | 'SUMMARY' | 'NEED' | 'TASK'; title: string; subtitle?: string; status: string; fields: { label: string; value: string }[]; open?: { page: string; label: string } }
+export interface AiFactList { kind: 'OPEN_POOLS' | 'MY_PROJECTS' | 'MY_ASSETS' | 'MY_EARNINGS' | 'ASSET_MATCHES' | 'MY_MEMBERSHIP' | 'MY_WORK_QUEUE'; items: AiFactItem[]; asOf: string }
 
 export interface BackendAiMessage {
   id: string;

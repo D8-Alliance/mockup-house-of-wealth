@@ -37,7 +37,7 @@ export function factListStarter(role: string): string | null {
  * A fact-list answer: the heading and closing note from the server's text, and one card per pool, project or
  * asset. Labels and values come from the server in the language of the question.
  */
-export const FactListCards: React.FC<{ content: string; facts: AiFactList; openLabel?: string; onOpen?: () => void; compact?: boolean }> = ({ content, facts, openLabel, onOpen, compact }) => {
+export const FactListCards: React.FC<{ content: string; facts: AiFactList; openLabel?: string; onOpen?: () => void; compact?: boolean; canOpenPage?: (page: string) => boolean; onOpenPage?: (page: string) => void }> = ({ content, facts, openLabel, onOpen, compact, canOpenPage, onOpenPage }) => {
   const paragraphs = content.split('\n\n');
   const heading = facts.items.length ? paragraphs[0] : '';
   const note = paragraphs[paragraphs.length - 1];
@@ -63,6 +63,10 @@ export const FactListCards: React.FC<{ content: string; facts: AiFactList; openL
               </React.Fragment>
             ))}
           </dl>
+          {/* A work-queue card opens the screen it is decided on, when this role may open it. */}
+          {item.open && onOpenPage && (canOpenPage?.(item.open.page) ?? true) && (
+            <button type="button" onClick={() => onOpenPage(item.open!.page)} className={`${compact ? 'text-[10px]' : 'text-[11px]'} mt-1.5 font-black text-emerald-700 hover:underline dark:text-emerald-400`}>{item.open.label} →</button>
+          )}
         </div>
       ))}
       {paragraphs.length > 1 && <p className="rounded-lg bg-amber-500/10 px-2 py-1.5 text-[10px] text-amber-800 dark:text-amber-300">{note}</p>}

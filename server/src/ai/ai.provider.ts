@@ -1,4 +1,5 @@
 import { withModelSlot } from './model-gate';
+import { replyLanguageInstruction } from './ai-chat-language';
 import { activeAiServer, AiServer } from './ai-servers';
 import { Injectable, Logger } from '@nestjs/common';
 import { AiChatRequest, AiChatResponse, AiProviderRequest, AiProviderResponse } from './ai.types';
@@ -183,6 +184,23 @@ export class SandboxAiProvider implements AiProvider {
   }
 }
 
+/** How long a chat question may take in all, waiting for the model included (AI_CHAT_TIMEOUT_MS, default 240 s, under Node's and nginx's 300 s). */
+export function chatTimeoutMs(): number {
+  const value = Number(process.env.AI_CHAT_TIMEOUT_MS);
+  return Number.isFinite(value) && value > 0 ? value : 240_000;
+}
+
+/** The least time left for the model to answer once a queued chat question reaches it (AI_CHAT_MIN_ANSWER_MS, default 120 s). */
+export function chatMinAnswerMs(): number {
+  const value = Number(process.env.AI_CHAT_MIN_ANSWER_MS);
+  return Number.isFinite(value) && value > 0 ? Math.min(value, chatTimeoutMs()) : Math.min(120_000, chatTimeoutMs());
+}
+
+/** When a chat question asked now must be answered. */
+export function chatDeadline(now = Date.now()): number {
+  return now + chatTimeoutMs();
+}
+
 /** How long to wait for the model (AI_REQUEST_TIMEOUT_MS, default 240 s, like chat: local CPU models are slow) before giving up. */
 export function aiRequestTimeoutMs(): number {
   const value = Number(process.env.AI_REQUEST_TIMEOUT_MS);
@@ -212,7 +230,9 @@ export class OpenAiProvider implements AiProvider {
   }
 
   chat(request: AiChatRequest): Promise<AiChatResponse> {
-    return withModelSlot(() => this.timed('chat', (server) => this.chatNow(request, server)));
+    // A chat question waits its turn only while enough time is left for the model to answer before its deadline.
+    const deadline = request.deadline ?? chatDeadline();
+    return withModelSlot(() => this.timed('chat', (server) => this.chatNow(request, server, deadline)), { chat: true, waitUntil: deadline - chatMinAnswerMs() });
   }
 
   private readonly logger = new Logger('AiModel');
@@ -262,13 +282,13 @@ export class OpenAiProvider implements AiProvider {
     return normaliseProviderResponse(parsed, request);
   }
 
-  private async chatNow(request: AiChatRequest, server: AiServer): Promise<AiChatResponse> {
+  private async chatNow(request: AiChatRequest, server: AiServer, deadline: number): Promise<AiChatResponse> {
     if (!server.apiKey) throw new Error('OPENAI_API_KEY is not configured');
     const response = await fetch(server.url, {
       method: 'POST',
       headers: { Authorization: `Bearer ${server.apiKey}`, 'Content-Type': 'application/json' },
       // Fail clearly before Node's 300 s header timeout; local CPU models can be slow.
-      signal: AbortSignal.timeout(Number(process.env.AI_CHAT_TIMEOUT_MS) || 240_000),
+      signal: AbortSignal.timeout(Math.max(1_000, deadline - Date.now())),
       body: JSON.stringify({
         model: server.model,
         temperature: 0,
@@ -279,7 +299,9 @@ export class OpenAiProvider implements AiProvider {
         messages: [
           { role: 'system', content: CHAT_SYSTEM_PROMPT },
           ...request.history.map((turn) => ({ role: turn.role, content: turn.content })),
-          { role: 'user', content: JSON.stringify({ question: request.question, sources: request.sources }) },
+          // Last, so it outweighs English sources and earlier turns in another language.
+          ...(request.language ? [{ role: 'system', content: replyLanguageInstruction(request.language) }] : []),
+          { role: 'user', content: JSON.stringify({ question: request.question, ...(request.language && { answer_language: request.language === 'ms' ? 'Bahasa Melayu' : 'English' }), sources: request.sources }) },
         ],
       }),
     });
