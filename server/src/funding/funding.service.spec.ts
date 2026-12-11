@@ -100,6 +100,12 @@ describe('FundingService approval', () => {
     expect(prismaMock.fundingRequest.updateMany).not.toHaveBeenCalled();
   });
 
+  it('does not let the Country Admin approve a release: Finance approves, the Country Admin releases', async () => {
+    prismaMock.fundingRequest.findUnique.mockResolvedValue({ ...request });
+    await expect(service().approve('FRQ-1', actor('Country Admin'))).rejects.toThrow('Finance approves tranche releases');
+    expect(prismaMock.fundingRequest.updateMany).not.toHaveBeenCalled();
+  });
+
   it('rejects cross-country-node approval by a Country Admin', async () => {
     prismaMock.fundingRequest.findUnique.mockResolvedValue({ ...request, countryNodeId: 'CN-IDN' });
     await expect(service().approve('FRQ-1', actor('Country Admin', 'CN-MYS'))).rejects.toBeInstanceOf(ForbiddenException);
@@ -118,7 +124,7 @@ describe('FundingService approval', () => {
 
   it('separates duties: the requester cannot approve, and neither requester nor approver can disburse', async () => {
     prismaMock.fundingRequest.findUnique.mockResolvedValue({ ...request, requestedBy: 'USR-A' });
-    await expect(service().approve('FRQ-1', actor('Country Admin'))).rejects.toThrow('another person must approve');
+    await expect(service().approve('FRQ-1', actor('Finance Officer'))).rejects.toThrow('another person must approve');
 
     prismaMock.fundingRequest.findUnique.mockResolvedValue({ ...request, status: 'APPROVED', requestedBy: 'USR-SPONSOR', approvedBy: 'USR-A' });
     await expect(service().disburse('FRQ-1', actor('Country Admin', 'CN-MYS', 'ORG-A'))).rejects.toThrow('You approved this funding request');

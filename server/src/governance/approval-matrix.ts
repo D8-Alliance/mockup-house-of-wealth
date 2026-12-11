@@ -4,7 +4,7 @@ import { ASSET_REVIEWER_ROLES } from '../assets/assets.service';
 import { CAPITAL_REVIEWER_ROLES, TAKAFUL_REVIEWER_ROLES } from '../capital-takaful/capital-takaful.service';
 import { LEGAL_ROLES, SHARIAH_ROLES } from '../contract-intelligence/agreement-review-rules';
 import { OPERATORS as DISTRIBUTION_OPERATORS } from '../distribution/distribution.service';
-import { APPROVERS as FUNDING_APPROVERS } from '../funding/funding.controller';
+import { TRANCHE_APPROVERS, TRANCHE_RELEASERS } from '../funding/funding.controller';
 import { SETTLEMENT_ROLES } from '../investments/investments.service';
 import { KYC_REVIEWER_ROLES } from '../kyc/kyc-workflow';
 import { KYB_REVIEWER_ROLES } from '../organisation-kyb/organisation-kyb.service';
@@ -45,7 +45,8 @@ export function approvalMatrix(): ApprovalStep[] {
     { process: 'Sponsor capital', step: 'Prove and record deposit', roles: list(CAPITAL_REVIEWER_ROLES), rules: ['A pool opens only once the minimum capital is proved; funds are released only once it is deposited.'] },
     { process: 'Mandatory takaful', step: 'Verify cover', roles: list(TAKAFUL_REVIEWER_ROLES), rules: ['Conventional insurance only with the Shariah adviser\'s written approval.'] },
     { process: 'Investor payment', step: 'Confirm transfer (settle order)', roles: list(SETTLEMENT_ROLES), rules: ['Against the bank reference of the transfer.', 'Never the person\'s own order.'] },
-    { process: 'Tranche release', step: 'Approve and release funds', roles: list(FUNDING_APPROVERS), rules: ['Not the person who requested it.', 'Only after sponsor capital is deposited and mandatory takaful is in force.'] },
+    { process: 'Tranche release', step: 'Approve the release', roles: list(TRANCHE_APPROVERS), rules: ['Not the person who requested it.', 'Never for the approver\'s own organisation.'] },
+    { process: 'Tranche release', step: 'Release the funds', roles: list(TRANCHE_RELEASERS), rules: ['Not the person who requested or approved it.', 'Only after sponsor capital is deposited and mandatory takaful is in force.'] },
     { process: 'Profit distribution', step: 'Calculate, approve and pay out', roles: list(DISTRIBUTION_OPERATORS), rules: ['Maker-checker: the approver is not the person who calculated it.', 'Payouts only to verified bank accounts.'] },
   ];
 }

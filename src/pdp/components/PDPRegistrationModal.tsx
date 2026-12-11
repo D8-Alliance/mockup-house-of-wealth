@@ -179,7 +179,7 @@ export const PDPRegistrationModal: React.FC<PDPRegistrationModalProps> = ({
                 <span className="text-xs text-slate-400 font-mono">D-8 Wealth Pooling Platform</span>
               </div>
               <h3 className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
-                 Pool / Project Delivery Partner (PDP) Registration Wizard
+                 Project Delivery Partner (PDP) Registration Wizard
               </h3>
             </div>
           </div>

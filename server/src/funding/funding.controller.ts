@@ -9,6 +9,10 @@ import { RejectFundingRequestDto, RequestTrancheDto } from './funding.dto';
 
 /** Tranche releases: the project side asks, Finance approves, the Country Admin releases the money. */
 export const APPROVERS = ['Super Admin', 'Country Admin', 'Finance Officer'] as const;
+/** Who approves a release; the Country Admin only releases (and may refuse to). */
+export const TRANCHE_APPROVERS = ['Super Admin', 'Finance Officer'] as const;
+/** Who releases the money once approved. */
+export const TRANCHE_RELEASERS = ['Country Admin', 'Super Admin'] as const;
 
 @Controller('funding')
 @UseGuards(FeatureModuleGuard)
@@ -32,7 +36,7 @@ export class FundingController {
   }
 
   @Post('requests/:requestId/approve')
-  @Roles(...APPROVERS)
+  @Roles(...TRANCHE_APPROVERS)
   @RequirePermission('approvals', 'approve')
   approve(@Param('requestId') requestId: string, @CurrentUser() user: AuthenticatedUser) {
     return this.fundingService.approve(requestId, user);
@@ -46,7 +50,7 @@ export class FundingController {
   }
 
   @Post('requests/:requestId/disburse')
-  @Roles('Country Admin', 'Super Admin')
+  @Roles(...TRANCHE_RELEASERS)
   @RequirePermission('approvals', 'disburse')
   disburse(@Param('requestId') requestId: string, @CurrentUser() user: AuthenticatedUser) {
     return this.fundingService.disburse(requestId, user);

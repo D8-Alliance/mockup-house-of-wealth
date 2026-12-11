@@ -257,7 +257,7 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-purple-500/20 text-purple-300 border border-purple-500/30">
-               Pool & Project Delivery Partner (PDP) Portal
+               Project Delivery Partner (PDP) Portal
             </span>
             <span className="text-xs text-slate-400">• {organisationName || sponsorOrgId} ({tenantContext.countryNodeId.replace(/^CN-/, '')})</span>
           </div>

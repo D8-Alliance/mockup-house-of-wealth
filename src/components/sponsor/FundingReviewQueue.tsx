@@ -4,6 +4,8 @@ import { apiClient, BackendFundingRequest, SettlementQueueOrder } from '../../se
 import { formatProjectMoney } from './sponsorMoney';
 
 const SETTLES = ['Super Admin', 'Finance Officer'];
+/** Finance approves a tranche release; the Country Admin only releases it. */
+const APPROVES_TRANCHES = ['Super Admin', 'Finance Officer'];
 
 interface FundingReviewQueueProps {
   role: string;
@@ -88,7 +90,7 @@ export const FundingReviewQueue: React.FC<FundingReviewQueueProps> = ({ role }) 
             </div>
           ) : (
             <div className="flex flex-wrap gap-2">
-              {item.status === 'PENDING' && <button type="button" disabled={busy === item.fundingRequestId} onClick={() => void act(item.fundingRequestId, () => apiClient.approveFundingRequest(item.fundingRequestId))} className="rounded-lg bg-emerald-600 px-3 py-2 font-black text-white disabled:opacity-50 cursor-pointer">Approve release</button>}
+              {item.status === 'PENDING' && APPROVES_TRANCHES.includes(role) && <button type="button" disabled={busy === item.fundingRequestId} onClick={() => void act(item.fundingRequestId, () => apiClient.approveFundingRequest(item.fundingRequestId))} className="rounded-lg bg-emerald-600 px-3 py-2 font-black text-white disabled:opacity-50 cursor-pointer">Approve release</button>}
               {item.status === 'APPROVED' && <button type="button" disabled={busy === item.fundingRequestId} onClick={() => void act(item.fundingRequestId, () => apiClient.disburseFundingRequest(item.fundingRequestId))} className="rounded-lg bg-emerald-600 px-3 py-2 font-black text-white disabled:opacity-50 cursor-pointer">Release funds</button>}
               <button type="button" onClick={() => setRejecting({ id: item.fundingRequestId, note: '' })} className="rounded-lg border border-rose-300 text-rose-700 px-3 py-2 font-bold cursor-pointer">Reject…</button>
             </div>
