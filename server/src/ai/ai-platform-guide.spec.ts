@@ -41,6 +41,13 @@ describe('namedGuides and guideForRole', () => {
     expect(guideForRole('Project_Manager')).toBe('Project Sponsor');
     expect(guideForRole('Treasury_Officer')).toBe('Finance Officer');
     expect(guideForRole('Guest')).toBeNull();
+    // The signed-in user's role has spaces.
+    expect(guideForRole('Finance Officer')).toBe('Finance Officer');
+    expect(guideForRole('Retail Investor')).toBe('Investor');
+    expect(guideForRole('Estate Officer')).toBe('Estate Officer');
+    expect(guideForRole('AI Administrator')).toBe('AI Administrator');
+    expect(namedGuides('Apa tugas Pegawai Pusaka?')).toEqual(['Estate Officer']);
+    expect(namedGuides('what does customer support do')).toEqual(['Customer Support']);
   });
 });
 

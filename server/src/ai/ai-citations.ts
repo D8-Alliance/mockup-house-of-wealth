@@ -40,6 +40,19 @@ export interface GroundedAnswer {
 }
 
 const CONFIDENCE_CAP: Record<GroundingStatus, number> = { GROUNDED: 85, PARTIALLY_GROUNDED: 50, UNSUPPORTED: 15, NO_SOURCES: 10 };
+
+/**
+ * Confidence from the checks made here, not the model's own figure: the model gave 10% one time and 30% the next
+ * for the same question. Within the cap of the grounding status, the score rises with the share of statements that
+ * cite a source and the share of citations whose quote was found in the source. The same answer always scores the same.
+ */
+export function confidenceScore(status: GroundingStatus, citedSentences: number, unsupportedSentences: number, citations: number, verifiedQuotes: number): number {
+  if (status === 'NO_SOURCES' || status === 'UNSUPPORTED') return CONFIDENCE_CAP[status];
+  const supported = citedSentences + unsupportedSentences ? citedSentences / (citedSentences + unsupportedSentences) : 0;
+  const verified = citations ? verifiedQuotes / citations : 0;
+  if (status === 'GROUNDED') return Math.round(60 + 25 * verified);
+  return Math.round(20 + 30 * (0.6 * supported + 0.4 * verified));
+}
 const DISCLAIMER = 'Confidence reflects how well the answer is supported by approved knowledge-base sources. It is not a Shariah ruling, legal, financial, or investment advice.';
 
 /** Sentences that need no citation: disclaimers and "not covered" statements. */
@@ -123,9 +136,8 @@ export function groundAnswer(output: ModelChatOutput, sources: LabelledSource[])
     : !unsupportedSentences.length && citations.every((citation) => !citation.quote || citation.quoteVerified) ? 'GROUNDED'
     : 'PARTIALLY_GROUNDED';
 
-  const cap = CONFIDENCE_CAP[groundingStatus];
-  const modelScore = typeof output.confidence?.scorePercent === 'number' && Number.isFinite(output.confidence.scorePercent) ? output.confidence.scorePercent : cap;
-  const scorePercent = Math.round(Math.max(0, Math.min(modelScore, cap)));
+  const citedSentences = sentences.filter((sentence) => /\[\d+\]/.test(sentence)).length;
+  const scorePercent = confidenceScore(groundingStatus, citedSentences, unsupportedSentences.length, citations.length, citations.filter((citation) => citation.quoteVerified).length);
   const level = scorePercent >= 75 ? 'HIGH' : scorePercent >= 45 ? 'MEDIUM' : 'LOW';
   const limitations = [...(output.limitations || []).filter((item) => typeof item === 'string' && item.trim())];
   if (unsupportedSentences.length) limitations.push(`${unsupportedSentences.length} statement(s) are not supported by a cited source.`);

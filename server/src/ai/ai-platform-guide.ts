@@ -25,9 +25,14 @@ const GUIDE_ROLES: Array<{ guide: string; named: RegExp }> = [
   { guide: 'Finance Officer', named: /\bfinance\s+officer\b|\bpegawai\s+kewangan\b/i },
   { guide: 'Settlement Officer', named: /\bsettlement\s+officer\b|\bpegawai\s+penyelesaian\b/i },
   { guide: 'Auditor', named: /\bauditors?\b|\bjuruaudit\b/i },
+  { guide: 'Estate Officer', named: /\bestate\s+officer\b|\bpegawai\s+pusaka\b/i },
+  { guide: 'AI Administrator', named: /\bai\s+admin(istrator)?\b|\bpentadbir\s+ai\b/i },
+  { guide: 'AML Officer', named: /\baml\s+officer\b|\bpegawai\s+aml\b/i },
+  { guide: 'Fraud Analyst', named: /\bfraud\s+analyst\b|\bpenganalisis\s+penipuan\b/i },
+  { guide: 'Customer Support', named: /\bcustomer\s+support\b|\bkhidmat\s+pelanggan\b/i },
 ];
 
-/** The guide for a signed-in role. */
+/** The guide for a signed-in role, by its database name ("Finance_Officer"); guideForRole also takes "Finance Officer". */
 const ROLE_GUIDE: Record<string, string> = {
   Super_Admin: 'Super Admin', Country_Admin: 'Country Admin', Organization_Admin: 'Organization Admin',
   Project_Sponsor: 'Project Sponsor', Project_Manager: 'Project Sponsor', Asset_Owner: 'Asset Owner', Asset_Manager: 'Asset Owner',
@@ -35,7 +40,8 @@ const ROLE_GUIDE: Record<string, string> = {
   Shariah_Advisor: 'Shariah Reviewer', Shariah_Reviewer: 'Shariah Reviewer', Shariah_Committee: 'Shariah Committee',
   Compliance_Officer: 'Compliance Officer', KYC_Officer: 'KYC Officer', Risk_Officer: 'Risk Officer', Legal_Officer: 'Legal Officer',
   Finance_Officer: 'Finance Officer', Treasury_Officer: 'Finance Officer', Settlement_Officer: 'Settlement Officer', Reconciliation_Officer: 'Settlement Officer',
-  Auditor: 'Auditor',
+  Auditor: 'Auditor', Estate_Officer: 'Estate Officer', AI_Administrator: 'AI Administrator', AML_Officer: 'AML Officer',
+  Fraud_Analyst: 'Fraud Analyst', Customer_Support: 'Customer Support',
 };
 
 // The platform by name, or its screens.
@@ -56,7 +62,8 @@ export function namedGuides(message: string): string[] {
 
 /** The guide for the asker's role, if there is one. */
 export function guideForRole(role: string | undefined | null): string | null {
-  return (role && ROLE_GUIDE[role]) || null;
+  // The signed-in user's role comes as "Finance Officer"; the map uses the database name "Finance_Officer".
+  return (role && ROLE_GUIDE[role.trim().replace(/\s+/g, '_')]) || null;
 }
 
 /** "Platform guide: Finance Officer" */

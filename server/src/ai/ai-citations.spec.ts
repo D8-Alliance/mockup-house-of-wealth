@@ -57,6 +57,18 @@ describe('ai-citations', () => {
     expect(result.groundingStatus).toBe('GROUNDED');
   });
 
+  it('scores confidence from the checks, never from the model\'s own figure', () => {
+    const answer = { answer: 'Losses are shared in proportion to capital [S1]. Partners may agree profit ratios freely when the contract is signed.', citations: [{ source: 'S1', quote: 'Losses are shared in proportion to the contributed capital' }] };
+    const low = groundAnswer({ ...answer, confidence: { scorePercent: 10 } }, sources);
+    const high = groundAnswer({ ...answer, confidence: { scorePercent: 30 } }, sources);
+    expect(low.confidence.scorePercent).toBe(high.confidence.scorePercent);
+    // Half the statements cited (0.5 x 0.6) and every quote found (1 x 0.4): 20 + 30 x 0.7 = 41.
+    expect(low.confidence.scorePercent).toBe(41);
+    expect(low.confidence.level).toBe('LOW');
+    // Cited everywhere but without quotes: grounded, at the floor of 60.
+    expect(groundAnswer({ answer: 'Losses are shared by capital [S1].', citations: [{ source: 'S1' }], confidence: { scorePercent: 5 } }, sources).confidence.scorePercent).toBe(60);
+  });
+
   it('has a fixed low-confidence answer when nothing was retrieved', () => {
     const result = noSourcesAnswer();
     expect(result.groundingStatus).toBe('NO_SOURCES');

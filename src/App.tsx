@@ -161,7 +161,7 @@ function MainAppContent({ user, setUser }: { user: UserProfile; setUser: React.D
       <Footer setTab={setTab} />
 
       {/* AI chat on every page; AI Wealth Engine has its own chat button in the same corner. */}
-      <AssistantLauncher hidden={currentTab === 'ai-engine'} />
+      <AssistantLauncher hidden={currentTab === 'ai-engine'} currentPage={currentTab} />
 
       {codeReviewOpen && <CodeReviewModal onClose={() => setCodeReviewOpen(false)} />}
       {contractWizardOpen && (
