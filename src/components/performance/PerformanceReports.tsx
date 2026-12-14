@@ -2,6 +2,7 @@ import React from 'react';
 import { BarChart3, CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import { apiClient, apiErrorMessage, PerformanceReport, PerformanceReportInput } from '../../services/apiClient';
 import { formatProjectMoney } from '../sponsor/sponsorMoney';
+import { PerformanceTrendChart } from './PerformanceTrendChart';
 
 const INPUT = 'w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs';
 const LABEL = 'text-xs font-bold text-slate-600 dark:text-slate-300';
@@ -203,7 +204,17 @@ export const InvestorPerformanceReports: React.FC = () => {
     <section className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 p-5 space-y-3 text-xs">
       <h3 className="flex items-center gap-2 font-black text-sm text-slate-900 dark:text-white"><BarChart3 className="w-4 h-4 text-emerald-600" />Project performance</h3>
       <p className="text-slate-500">Quarterly reports from the projects you hold, verified by an independent auditor. Projections are not guaranteed.</p>
-      {reports.map((report) => <PerformanceReportView key={report.id} report={report} />)}
+      {[...new Map(reports.map((report) => [report.projectId, report.projectName ?? report.projectId])).entries()].map(([projectId, projectName]) => {
+        const projectReports = reports.filter((report) => report.projectId === projectId);
+        return (
+          <div key={projectId} className="space-y-3">
+            <p className="font-black text-sm text-slate-900 dark:text-white">{projectName}</p>
+            {/* A trend needs two quarters or more; one quarter is read from its table. */}
+            {projectReports.length >= 2 && <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700"><PerformanceTrendChart reports={projectReports} /></div>}
+            {projectReports.map((report) => <PerformanceReportView key={report.id} report={report} />)}
+          </div>
+        );
+      })}
     </section>
   );
 };

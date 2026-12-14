@@ -879,14 +879,32 @@ async function saveAuthenticatedFile(path: string, fallbackName: string) {
   setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
 }
 
-/** Fetches a protected file with the bearer token and opens it in a new tab. */
+/**
+ * Fetches a protected file with the bearer token and opens it in a new tab. The tab is opened before the fetch, so
+ * the browser does not block it as a pop-up, and without "noopener": a tab opened that way cannot read this page's
+ * blob URL, and Edge and Chrome then fail it as a download ("Check internet connection"). If no tab opens, the file
+ * is saved instead.
+ */
 async function openAuthenticatedFile(path: string) {
-  const token = authService.getAuthState().session?.token;
-  const response = await apiFetch(`${API_BASE_URL}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
-  if (!response.ok) throw new Error(await response.text() || 'File is unavailable.');
-  const blobUrl = URL.createObjectURL(await response.blob());
-  window.open(blobUrl, '_blank', 'noopener');
-  setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+  const tab = window.open('', '_blank');
+  try {
+    const token = authService.getAuthState().session?.token;
+    const response = await apiFetch(`${API_BASE_URL}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!response.ok) throw new Error(await response.text() || 'File is unavailable.');
+    const blobUrl = URL.createObjectURL(await response.blob());
+    if (tab) {
+      tab.location.href = blobUrl;
+    } else {
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = response.headers.get('content-disposition')?.match(/filename="?([^";]+)"?/i)?.[1] || 'document';
+      link.click();
+    }
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+  } catch (error) {
+    tab?.close();
+    throw error;
+  }
 }
 
 /** Server errors arrive as Nest JSON bodies; this pulls out the human-readable message. */
