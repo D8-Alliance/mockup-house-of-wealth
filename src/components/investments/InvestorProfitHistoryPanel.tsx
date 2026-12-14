@@ -20,8 +20,8 @@ export const InvestorProfitHistoryPanel: React.FC = () => {
   };
   useEffect(load, []);
 
-  // One chart per currency (amounts in different currencies are never added together).
-  const byCurrency = rows ? [...new Set(rows.map((row) => row.currency))].map((currency) => ({ currency, rows: rows.filter((row) => row.currency === currency) })).filter((group) => group.rows.length >= 2) : [];
+  // One chart per currency (amounts in different currencies are never added together), once profit spans two months or more.
+  const byCurrency = rows ? [...new Set(rows.map((row) => row.currency))].map((currency) => ({ currency, rows: rows.filter((row) => row.currency === currency) })).filter((group) => new Set(group.rows.map((row) => `${new Date(row.earnedAt).getFullYear()}-${new Date(row.earnedAt).getMonth()}`)).size >= 2) : [];
   const date = (value: string) => new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
   return (
@@ -34,7 +34,7 @@ export const InvestorProfitHistoryPanel: React.FC = () => {
       {rows === null && <p className="text-slate-500">Loading…</p>}
       {rows && rows.length === 0 && !error && <p className="text-slate-500">No profit has been distributed to you yet. It appears here once a pool you invested in shares a period's profit.</p>}
       {byCurrency.map((group) => (
-        <div key={group.currency} className="rounded-2xl border border-slate-200 p-3">
+        <div key={group.currency} className="w-full lg:w-1/2 rounded-2xl border border-slate-200 p-3">
           <ProfitHistoryChart rows={group.rows} currency={group.currency} />
         </div>
       ))}

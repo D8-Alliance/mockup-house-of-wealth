@@ -22,7 +22,7 @@ interface ProjectMilestoneListProps {
 const RELEASABLE = ['FUNDED', 'EXECUTION'];
 
 /** Where a tranche's latest release request stands, in words for the project side. */
-const releaseState = (request: BackendFundingRequest | undefined): { text: string; className: string } | null => {
+export const releaseState = (request: BackendFundingRequest | undefined): { text: string; className: string } | null => {
   if (!request) return null;
   if (request.status === 'PENDING') return { text: 'Release asked: waiting for Finance to approve', className: 'text-blue-700 dark:text-blue-300' };
   if (request.status === 'APPROVED') return { text: 'Approved by Finance: waiting for the Country Admin to release the funds', className: 'text-blue-700 dark:text-blue-300' };

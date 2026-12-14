@@ -210,7 +210,7 @@ export const InvestorPerformanceReports: React.FC = () => {
           <div key={projectId} className="space-y-3">
             <p className="font-black text-sm text-slate-900 dark:text-white">{projectName}</p>
             {/* A trend needs two quarters or more; one quarter is read from its table. */}
-            {projectReports.length >= 2 && <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700"><PerformanceTrendChart reports={projectReports} /></div>}
+            {projectReports.length >= 2 && <div className="w-full lg:w-1/2 p-4 rounded-2xl border border-slate-200 dark:border-slate-700"><PerformanceTrendChart reports={projectReports} /></div>}
             {projectReports.map((report) => <PerformanceReportView key={report.id} report={report} />)}
           </div>
         );

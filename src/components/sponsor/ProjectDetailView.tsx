@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { SponsorProject, WorkflowStage, ProjectMilestone, TeamMember } from './SponsorTypes';
 import { SponsorWorkflowBar } from './SponsorWorkflowBar';
-import { ProjectMilestoneList } from './ProjectMilestoneList';
+import { ProjectMilestoneList, releaseState } from './ProjectMilestoneList';
+import { TrancheFundingChart } from './TrancheFundingChart';
 import { formatProjectMoney } from './sponsorMoney';
 import { ProjectRoadmap } from './ProjectRoadmap';
 import { ProjectSafeguardsPanel } from './ProjectSafeguardsPanel';
@@ -15,7 +16,7 @@ import {
   FileText, Users, MessageSquare, Download, ArrowLeft, Plus, DollarSign, Calendar, Trash2
 } from 'lucide-react';
 import { isProjectLocked } from '../../services/projectLock';
-import { apiClient, BackendProjectAnnouncement, BackendProjectDocument, CreateProjectAnnouncementInput, ProjectTeamCandidate } from '../../services/apiClient';
+import { apiClient, BackendFundingRequest, BackendProjectAnnouncement, BackendProjectDocument, CreateProjectAnnouncementInput, ProjectTeamCandidate } from '../../services/apiClient';
 import { authService } from '../../auth/services/authService';
 
 interface ProjectDetailViewProps {
@@ -37,6 +38,15 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ project, o
   const [safeguardVersion, setSafeguardVersion] = useState(0);
 
   const [milestones, setMilestones] = useState<ProjectMilestone[]>(project.milestones);
+  // The project's tranche release requests (newest first), for the Disbursements tab; null until loaded.
+  const [releaseRequests, setReleaseRequests] = useState<BackendFundingRequest[] | null>(null);
+  const [releaseRequestsError, setReleaseRequestsError] = useState('');
+  useEffect(() => {
+    if (activeTab !== 'disbursements' || releaseRequests) return;
+    apiClient.getFundingRequests(project.id)
+      .then(setReleaseRequests)
+      .catch((cause) => { setReleaseRequests([]); setReleaseRequestsError(cause instanceof Error ? cause.message : 'Release requests could not be loaded.'); });
+  }, [activeTab, project.id, releaseRequests]);
   const [projectDocuments, setProjectDocuments] = useState<BackendProjectDocument[]>([]);
   const [documentsLoaded, setDocumentsLoaded] = useState(false);
   const [documentFile, setDocumentFile] = useState<File | null>(null);
@@ -280,7 +290,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ project, o
           { id: 'feasibility', label: 'Feasibility', icon: <FileText className="w-4 h-4" /> },
           { id: 'milestones', label: `Milestones (${milestones.length})`, icon: <Clock className="w-4 h-4" /> },
           { id: 'safeguards', label: 'Capital & takaful', icon: <ShieldCheck className="w-4 h-4" /> },
-          { id: 'disbursements', label: `Disbursements (${project.disbursements.length})`, icon: <DollarSign className="w-4 h-4" /> },
+          { id: 'disbursements', label: project.disbursements.length ? `Disbursements (${project.disbursements.length})` : 'Disbursements', icon: <DollarSign className="w-4 h-4" /> },
            { id: 'dataroom', label: `Data Room (${documentsLoaded ? projectDocuments.length : project.documents.length})`, icon: <FileText className="w-4 h-4" /> },
           { id: 'team', label: `Project Team (${project.team.length})`, icon: <Users className="w-4 h-4" /> },
           { id: 'investor-comms', label: `Investor Comms (${project.comms.length})`, icon: <MessageSquare className="w-4 h-4" /> },
@@ -385,14 +395,42 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ project, o
       {activeTab === 'disbursements' && (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">Escrow Disbursement History & Tranche Tracking</h3>
+          {releaseRequestsError && <p role="alert" className="text-xs font-bold text-rose-600">{releaseRequestsError}</p>}
+          {releaseRequests === null && <p className="text-xs text-slate-500">Loading…</p>}
+          {/* The chart compares tranches, so it needs two or more. */}
+          {releaseRequests && !releaseRequestsError && milestones.length >= 2 && (
+            <div className="w-full lg:w-1/2 rounded-2xl border border-slate-200 p-3 text-xs">
+              <TrancheFundingChart milestones={milestones} requests={releaseRequests} currency={currency} />
+            </div>
+          )}
+          {releaseRequests && releaseRequests.length > 0 && (
+            <div className="space-y-2">
+              <h4 className="text-xs font-black text-slate-700 dark:text-slate-200">Release requests</h4>
+              {releaseRequests.map((request) => {
+                const state = releaseState(request);
+                return (
+                  <div key={request.fundingRequestId} className="flex items-center justify-between gap-3 p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+                    <div>
+                      <span className="font-bold text-slate-900 dark:text-white">{request.milestone?.title ?? request.purpose}</span>
+                      <p className="text-[11px] text-slate-500">Asked on {request.requestedAt.slice(0, 10)}</p>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-bold text-slate-900 dark:text-white">{formatProjectMoney(Number(request.requestedAmount), request.currency || currency)}</div>
+                      {state && <span className={`text-[11px] font-semibold ${state.className}`}>{state.text}</span>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
           <div className="space-y-2">
-            {project.disbursements.length === 0 ? (
+            {project.disbursements.length === 0 ? (releaseRequests && releaseRequests.length > 0 ? null : (
               <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 p-8 text-center dark:border-slate-700 dark:bg-slate-800/40">
                 <DollarSign className="mx-auto mb-2 h-8 w-8 text-slate-300" />
                 <p className="text-sm font-bold text-slate-700 dark:text-slate-200">No disbursements yet</p>
                 <p className="mt-1 text-xs text-slate-500">Released escrow claims will appear here after a milestone is approved.</p>
               </div>
-            ) : (
+            )) : (
               project.disbursements.map((d) => (
                 <div key={d.trancheId} className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
                   <div>
