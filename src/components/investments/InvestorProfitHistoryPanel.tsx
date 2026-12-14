@@ -20,8 +20,8 @@ export const InvestorProfitHistoryPanel: React.FC = () => {
   };
   useEffect(load, []);
 
-  // One chart per currency (amounts in different currencies are never added together), once profit spans two months or more.
-  const byCurrency = rows ? [...new Set(rows.map((row) => row.currency))].map((currency) => ({ currency, rows: rows.filter((row) => row.currency === currency) })).filter((group) => new Set(group.rows.map((row) => `${new Date(row.earnedAt).getFullYear()}-${new Date(row.earnedAt).getMonth()}`)).size >= 2) : [];
+  // One chart per currency (amounts in different currencies are never added together), once there are two periods or more.
+  const byCurrency = rows ? [...new Set(rows.map((row) => row.currency))].map((currency) => ({ currency, rows: rows.filter((row) => row.currency === currency) })).filter((group) => new Set(group.rows.map((row) => row.periodName.trim())).size >= 2) : [];
   const date = (value: string) => new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
   return (
@@ -33,11 +33,17 @@ export const InvestorProfitHistoryPanel: React.FC = () => {
       {error && <p className="text-rose-600 font-bold">{error}</p>}
       {rows === null && <p className="text-slate-500">Loading…</p>}
       {rows && rows.length === 0 && !error && <p className="text-slate-500">No profit has been distributed to you yet. It appears here once a pool you invested in shares a period's profit.</p>}
-      {byCurrency.map((group) => (
-        <div key={group.currency} className="w-full lg:w-1/2 rounded-2xl border border-slate-200 p-3">
-          <ProfitHistoryChart rows={group.rows} currency={group.currency} />
+      {/* On wide screens the chart sits on the left and the table on the right. */}
+      <div className={byCurrency.length ? 'grid gap-4 lg:grid-cols-2 items-start' : ''}>
+      {byCurrency.length > 0 && (
+        <div className="space-y-3">
+          {byCurrency.map((group) => (
+            <div key={group.currency} className="rounded-2xl border border-slate-200 p-3">
+              <ProfitHistoryChart rows={group.rows} currency={group.currency} />
+            </div>
+          ))}
         </div>
-      ))}
+      )}
       {rows && rows.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full">
@@ -66,6 +72,7 @@ export const InvestorProfitHistoryPanel: React.FC = () => {
           </table>
         </div>
       )}
+      </div>
     </section>
   );
 };
