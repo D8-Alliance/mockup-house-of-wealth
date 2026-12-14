@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Coins, RefreshCw } from 'lucide-react';
 import { apiClient, InvestorDistribution } from '../../services/apiClient';
 import { formatProjectMoney } from '../sponsor/sponsorMoney';
+import { ProfitHistoryChart } from './ProfitHistoryChart';
 
 /**
  * The investor's profit from each distribution period, from the server (GET /investments/distributions):
@@ -19,6 +20,8 @@ export const InvestorProfitHistoryPanel: React.FC = () => {
   };
   useEffect(load, []);
 
+  // One chart per currency (amounts in different currencies are never added together).
+  const byCurrency = rows ? [...new Set(rows.map((row) => row.currency))].map((currency) => ({ currency, rows: rows.filter((row) => row.currency === currency) })).filter((group) => group.rows.length >= 2) : [];
   const date = (value: string) => new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
   return (
@@ -30,6 +33,11 @@ export const InvestorProfitHistoryPanel: React.FC = () => {
       {error && <p className="text-rose-600 font-bold">{error}</p>}
       {rows === null && <p className="text-slate-500">Loading…</p>}
       {rows && rows.length === 0 && !error && <p className="text-slate-500">No profit has been distributed to you yet. It appears here once a pool you invested in shares a period's profit.</p>}
+      {byCurrency.map((group) => (
+        <div key={group.currency} className="rounded-2xl border border-slate-200 p-3">
+          <ProfitHistoryChart rows={group.rows} currency={group.currency} />
+        </div>
+      ))}
       {rows && rows.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full">
