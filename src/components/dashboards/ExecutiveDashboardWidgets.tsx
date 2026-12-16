@@ -10,15 +10,16 @@ interface ExecutiveDashboardWidgetsProps {
   assets: AssetItem[];
   contracts: ContractItem[];
   setTab: (tab: NavTab) => void;
-  onQuickApprove: (title: string) => void;
 }
+
+/** Marks the sample figures the demo shows in place of the database ones. */
+const DemoTag = () => <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Demo data</p>;
 
 export const ExecutiveDashboardWidgets: React.FC<ExecutiveDashboardWidgetsProps> = ({
   currentRole,
   assets,
   contracts,
-  setTab,
-  onQuickApprove
+  setTab
 }) => {
   const { canAccessTab, authMode } = useRBAC();
   // Outside the demo the figures come from the database; the sample figures below are for the demo only.
@@ -27,7 +28,8 @@ export const ExecutiveDashboardWidgets: React.FC<ExecutiveDashboardWidgetsProps>
   }
   if (currentRole === 'Super Admin') {
     return (
-      <div className="space-y-6">
+      <div className="space-y-3">
+        <DemoTag />
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <MetricCard label="Global D-8 Nodes" value="8 / 8 Active" sub="100% Uptime" icon={<Globe2 className="w-5 h-5 text-purple-500" />} />
           <MetricCard label="Platform Total Value Locked" value="$148.5M USD" sub="+18.4% YoY Growth" icon={<Coins className="w-5 h-5 text-emerald-500" />} />
@@ -93,7 +95,8 @@ export const ExecutiveDashboardWidgets: React.FC<ExecutiveDashboardWidgetsProps>
 
   if (currentRole === 'Country Admin') {
     return (
-      <div className="space-y-6">
+      <div className="space-y-3">
+        <DemoTag />
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <MetricCard label="Regional Node TVL" value="$42,100,000 USD" sub="Malaysia Node #1" icon={<Building2 className="w-5 h-5 text-emerald-500" />} />
           <MetricCard label="Active Local Assets" value={assets.length.toString()} sub="Verified & Registered" icon={<Coins className="w-5 h-5 text-blue-500" />} />
@@ -108,7 +111,7 @@ export const ExecutiveDashboardWidgets: React.FC<ExecutiveDashboardWidgetsProps>
                 <FileCheck className="w-5 h-5 text-emerald-500" />
                 <span>Regional Approval Queue</span>
               </h3>
-              <span className="text-xs text-slate-500 font-bold">2 Pending Sign-offs</span>
+              <span className="text-xs text-slate-500 font-bold">Real approvals are in your to-do list above</span>
             </div>
 
             <div className="space-y-3">
@@ -117,9 +120,7 @@ export const ExecutiveDashboardWidgets: React.FC<ExecutiveDashboardWidgetsProps>
                   <h4 className="text-xs font-black text-slate-900 dark:text-white">Kuala Lumpur Logistics Hub Pool ($12,500,000)</h4>
                   <p className="text-[11px] text-slate-500">Requested by Indus Logistics Group • Shariah Screened</p>
                 </div>
-                <button onClick={() => onQuickApprove("Kuala Lumpur Logistics Hub")} className="px-3 py-1.5 bg-emerald-600 text-white font-bold text-xs rounded-xl cursor-pointer">
-                  Approve Regional Listing
-                </button>
+                <span className="text-[11px] font-bold text-slate-400">Sample listing</span>
               </div>
 
               <div className="p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200 dark:border-slate-700/60 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
@@ -127,9 +128,7 @@ export const ExecutiveDashboardWidgets: React.FC<ExecutiveDashboardWidgetsProps>
                   <h4 className="text-xs font-black text-slate-900 dark:text-white">Lahore Green Sukuk Pool ($5,000,000)</h4>
                   <p className="text-[11px] text-slate-500">Mudarabah Structure • AAOIFI Fatwa Verified</p>
                 </div>
-                <button onClick={() => onQuickApprove("Lahore Green Sukuk Pool")} className="px-3 py-1.5 bg-emerald-600 text-white font-bold text-xs rounded-xl cursor-pointer">
-                  Approve Regional Listing
-                </button>
+                <span className="text-[11px] font-bold text-slate-400">Sample listing</span>
               </div>
             </div>
           </div>

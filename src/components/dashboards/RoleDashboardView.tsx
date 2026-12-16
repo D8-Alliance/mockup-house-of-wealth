@@ -6,7 +6,8 @@ import { requestProjectRegistration } from '../sponsor/sponsorNavigation';
 import { DashboardActivityPanel } from './DashboardActivityPanel';
 import { DashboardOpenNeedsPanel } from './DashboardOpenNeedsPanel';
 import { AskAiCard } from './AskAiCard';
-import { MY_REVIEWS_ROLES, MyReviewsPanel } from './MyReviewsPanel';
+import { useDashboardTasks } from './dashboardTasks';
+import { NextStepCard, TodoList } from './DashboardTodo';
 import { OrganisationKybPanel } from '../../organisations/OrganisationKybPanel';
 import { SafeguardReviewQueue } from '../sponsor/SafeguardReviewQueue';
 import { FundingReviewQueue } from '../sponsor/FundingReviewQueue';
@@ -17,10 +18,8 @@ import { UserProfile, AssetItem, ContractItem, LanguageCode, NavTab } from '../.
 import { 
   Building2, 
   Coins, 
-  ShieldCheck, 
   Plus, 
   FileCheck, 
-  CheckCircle2, 
   ChevronRight, 
   Globe2, 
   Award, 
@@ -103,7 +102,7 @@ export const RoleDashboardView: React.FC<RoleDashboardViewProps> = ({
     .slice(0, 3);
   // PDP onboarding is offered only to visitors and the roles that deliver projects, pools or assets.
   const showPdpOnboarding = !!onOpenPdpRegister && canSeePdpOnboarding(currentRole);
-  const [approvalActionDone, setApprovalActionDone] = useState<string | null>(null);
+  const todo = useDashboardTasks(setTab);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [summaryFailed, setSummaryFailed] = useState(false);
   const pending = summaryFailed ? '—' : 'Loading...';
@@ -113,44 +112,20 @@ export const RoleDashboardView: React.FC<RoleDashboardViewProps> = ({
     void apiClient.getDashboardSummary().then(setSummary).catch(() => setSummaryFailed(true));
   }, []);
 
-  const handleQuickApprove = (itemTitle: string) => {
-    setApprovalActionDone(itemTitle);
-    setTimeout(() => setApprovalActionDone(null), 3000);
-  };
-
   return (
-    <div className="space-y-8 animate-fadeIn">
+    <div className="space-y-6 animate-fadeIn">
       
-      {/* Role Banner Header */}
-      <div className="bg-linear-to-r from-slate-900 via-slate-800 to-slate-900 rounded-3xl p-6 sm:p-8 text-white border border-slate-700/60 shadow-xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl z-0 pointer-events-none" />
-        
-        <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-          <div className="space-y-2 max-w-2xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider border ${roleDef.badgeColor}`}>
-                {roleDef.category === currentRole ? currentRole : `${roleDef.category} • ${currentRole}`}
-              </span>
-              <span className="bg-emerald-500/20 text-emerald-400 text-xs font-bold px-2.5 py-0.5 rounded-full border border-emerald-500/30">
-                Shariah Governance
-              </span>
+      {/* Header: who is signed in, for which organisation and role, and the role's main buttons. */}
+      <div className="bg-linear-to-r from-slate-900 via-slate-800 to-slate-900 rounded-3xl px-5 py-4 sm:px-6 text-white border border-slate-700/60 shadow-lg">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <div className="min-w-0 space-y-1">
+            <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">Welcome back, {user.name}</h1>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className={`px-2.5 py-0.5 rounded-full font-black uppercase tracking-wider border ${roleDef.badgeColor}`}>{currentRole}</span>
+              {isAuthenticated && currentRole !== 'Guest' && (
+                <span className="flex items-center gap-1.5 font-bold text-amber-300"><Building2 className="w-4 h-4" />{organisationName || tenantContext.organisationId}</span>
+              )}
             </div>
-
-            <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-              Welcome back, {user.name}
-            </h1>
-
-            {isAuthenticated && currentRole !== 'Guest' && (
-              <p className="flex items-center gap-1.5 text-sm font-bold text-amber-300">
-                <Building2 className="w-4 h-4" />
-                {organisationName || tenantContext.organisationId}
-                <span className="font-mono text-[11px] font-normal text-slate-400">{organisationName ? tenantContext.organisationId : ''}</span>
-              </p>
-            )}
-
-            <p className="text-sm text-slate-300 font-medium leading-relaxed">
-              {roleDef.description}
-            </p>
           </div>
 
           {/* Role Quick Actions */}
@@ -214,6 +189,24 @@ export const RoleDashboardView: React.FC<RoleDashboardViewProps> = ({
         </div>
       </div>
 
+      {/* What to do now, then everything else waiting, so each role sees its work first. */}
+      {isAuthenticated && currentRole !== 'Guest' && (
+        <>
+          <NextStepCard task={todo.tasks?.[0]} idle={todo.idle} loading={todo.loading || todo.tasks === null} />
+          <TodoList tasks={todo.tasks} loading={todo.loading} onRefresh={() => void todo.reload()} />
+        </>
+      )}
+
+      {/* The panels where the work in the list is done. */}
+      {isAuthenticated && ['Asset Owner', 'Asset Manager', 'Organization Admin', 'Project Sponsor', 'Project Manager'].includes(currentRole) && <OrganisationKybPanel />}
+      {isAuthenticated && ['Super Admin', 'Country Admin', 'Finance Officer', 'Risk Officer', 'Compliance Officer'].includes(currentRole) && <SafeguardReviewQueue />}
+      {isAuthenticated && ['Super Admin', 'Country Admin', 'Finance Officer'].includes(currentRole) && <FundingReviewQueue role={currentRole} />}
+      {/* Investors' signed investment agreements: Legal checks them before Finance confirms the payment. */}
+      {isAuthenticated && ['Super Admin', 'Legal Officer'].includes(currentRole) && <InvestmentAgreementQueue />}
+      {/* Payout bank accounts waiting for a settlement operator (POST /distributions/payout-destinations/:id/verify). */}
+      {isAuthenticated && ['Super Admin', 'Settlement Officer'].includes(currentRole) && <PayoutVerificationPanel />}
+      {isAuthenticated && (currentRole === 'Asset Owner' || currentRole === 'Asset Manager') && <DashboardOpenNeedsPanel setTab={setTab} onOpenAssetRegister={onOpenAssetRegister} />}
+
       {/* PDP Onboarding Opportunity Banner */}
       {showPdpOnboarding && (
         <div className="p-6 rounded-3xl bg-linear-to-r from-purple-900/40 via-purple-950/20 to-slate-900/60 border border-purple-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
@@ -241,71 +234,48 @@ export const RoleDashboardView: React.FC<RoleDashboardViewProps> = ({
         </div>
       )}
 
-      {/* Toast Notification for Approvals */}
-      {approvalActionDone && (
-        <div className="p-4 bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 rounded-2xl text-xs font-extrabold flex items-center gap-2 shadow-sm animate-fadeIn">
-          <CheckCircle2 className="w-5 h-5 text-emerald-500" />
-          <span>Action Recorded: "{approvalActionDone}" approved & cryptographically logged on D-8 Ledger.</span>
-        </div>
-      )}
-
       {/* Executive Dashboards */}
       <ExecutiveDashboardWidgets
         currentRole={currentRole}
         assets={assets}
         contracts={contracts}
         setTab={setTab}
-        onQuickApprove={handleQuickApprove}
       />
 
       {/* Database-backed dashboard summary */}
       {['Investor', 'Asset Owner', 'Organization Admin', 'Pool Manager', 'Customer Support', 'Guest', 'Shariah Advisor', 'Compliance Officer', 'Risk Officer', 'Finance Officer', 'Auditor'].includes(currentRole) && !['Super Admin', 'Country Admin'].includes(currentRole) && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <MetricCard label="Project Value" value={summary ? summaryMoney(summary.totalProjectValue) : pending} sub="Database total" icon={<Coins className="w-5 h-5 text-emerald-500" />} />
+          <MetricCard label="Project Value" value={summary ? summaryMoney(summary.totalProjectValue) : pending} sub="All projects you can see" icon={<Coins className="w-5 h-5 text-emerald-500" />} />
           <MetricCard label="Funding Required" value={summary ? summaryMoney(summary.fundingRequired) : pending} sub={`${summary?.projectCount ?? 0} projects in scope`} icon={<FileCheck className="w-5 h-5 text-blue-500" />} />
-          <MetricCard label="Active Pools" value={summary ? summary.activePoolCount.toString() : pending} sub="Database count" icon={<Award className="w-5 h-5 text-teal-500" />} />
-          <MetricCard label="Active Contracts" value={summary ? summary.contractCount.toString() : pending} sub="Database count" icon={<Clock className="w-5 h-5 text-amber-500" />} />
+          <MetricCard label="Active Pools" value={summary ? summary.activePoolCount.toString() : pending} sub="Across the platform" icon={<Award className="w-5 h-5 text-teal-500" />} />
+          <MetricCard label="Active Contracts" value={summary ? summary.contractCount.toString() : pending} sub="Across the platform" icon={<Clock className="w-5 h-5 text-amber-500" />} />
         </div>
       )}
 
-      <AskAiCard />
-
-      {isAuthenticated && MY_REVIEWS_ROLES.includes(currentRole) && <MyReviewsPanel setTab={setTab} />}
-
-      {isAuthenticated && ['Asset Owner', 'Asset Manager', 'Organization Admin', 'Project Sponsor', 'Project Manager'].includes(currentRole) && <OrganisationKybPanel />}
-
-      {isAuthenticated && ['Super Admin', 'Country Admin', 'Finance Officer', 'Risk Officer', 'Compliance Officer'].includes(currentRole) && <SafeguardReviewQueue />}
-
-      {isAuthenticated && ['Super Admin', 'Country Admin', 'Finance Officer'].includes(currentRole) && <FundingReviewQueue role={currentRole} />}
-
-      {/* Investors' signed investment agreements: Legal checks them before Finance confirms the payment. */}
-      {isAuthenticated && ['Super Admin', 'Legal Officer'].includes(currentRole) && <InvestmentAgreementQueue />}
-
-      {/* Payout bank accounts waiting for a settlement operator (POST /distributions/payout-destinations/:id/verify). */}
-      {isAuthenticated && ['Super Admin', 'Settlement Officer'].includes(currentRole) && <PayoutVerificationPanel />}
-
-      {isAuthenticated && (currentRole === 'Asset Owner' || currentRole === 'Asset Manager') && <DashboardOpenNeedsPanel setTab={setTab} onOpenAssetRegister={onOpenAssetRegister} />}
-
       {isAuthenticated && currentRole !== 'Guest' && <DashboardActivityPanel setTab={setTab} />}
 
-      {/* Core Modules Quick Grid: only modules this role can open, so no link leads to Access Denied */}
+      <AskAiCard />
+
+      {/* Shortcuts, last: only modules this role can open, so no link leads to Access Denied */}
       {quickLinks.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           {quickLinks.map(link => (
-            <div key={link.tab} className="p-6 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-md space-y-3">
-              <div className="flex items-center gap-2">
+            <button
+              key={link.tab}
+              type="button"
+              onClick={() => setTab(link.tab)}
+              title={link.text}
+              className="p-4 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm hover:border-slate-300 dark:hover:border-slate-600 flex items-center justify-between gap-3 text-left cursor-pointer"
+            >
+              <span className="flex items-center gap-2 min-w-0">
                 {link.icon}
-                <h4 className="font-black text-slate-900 dark:text-white text-sm">{link.title}</h4>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{link.text}</p>
-              <button
-                onClick={() => setTab(link.tab)}
-                className={`text-xs font-extrabold ${link.linkClass} hover:underline flex items-center gap-1 cursor-pointer`}
-              >
-                <span>{link.action}</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
+                <span className="min-w-0">
+                  <span className="block font-black text-slate-900 dark:text-white text-xs">{link.title}</span>
+                  <span className={`block text-[11px] font-bold ${link.linkClass}`}>{link.action}</span>
+                </span>
+              </span>
+              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+            </button>
           ))}
         </div>
       )}

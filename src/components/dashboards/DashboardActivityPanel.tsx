@@ -1,34 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Bell, CheckCheck, ChevronRight, Handshake } from 'lucide-react';
+import { Bell, CheckCheck, ChevronRight } from 'lucide-react';
 import { useRBAC } from '../../rbac/RBACContext';
-import { apiClient, AssetEngagement, BackendNotification, FeasibilityReviewQueue, KycStatus } from '../../services/apiClient';
-import { FEASIBILITY_REVIEWERS, openProjectFeasibility } from './MyReviewsPanel';
-import { canInvest } from '../../rbac/menuVisibility';
-import { KYC_STATUS_LABELS } from '../../kyc/kycLabels';
+import { apiClient, BackendNotification } from '../../services/apiClient';
 import { NavTab } from '../../types';
 import { prepareNotificationTarget, TAB_FOR_RESOURCE, timeAgo } from '../../notifications/notificationLinks';
 
-/** What needs the user's action, and their latest notifications, so the dashboard shows what is happening. */
+/** The user's latest notifications. What needs their action is in the dashboard's to-do list. */
 export const DashboardActivityPanel: React.FC<{ setTab: (tab: NavTab) => void }> = ({ setTab }) => {
   const { currentRole, canAccessTab } = useRBAC();
   const [notifications, setNotifications] = useState<BackendNotification[] | null>(null);
-  const [actions, setActions] = useState<AssetEngagement[]>([]);
   const [unread, setUnread] = useState(0);
-  // Feasibility stages and evidence waiting for this reviewer (AI Wealth Engine › Project Feasibility).
-  const [projectQueue, setProjectQueue] = useState<FeasibilityReviewQueue>({ reviews: [], evidence: [] });
-  // Investors cannot invest until their KYC is approved; null when it is, or the role invests not.
-  const [kycPending, setKycPending] = useState<KycStatus | 'NONE' | null>(null);
 
   const load = useCallback(() => {
-    apiClient.getNotifications().then((list) => setNotifications(list.slice(0, 6))).catch(() => setNotifications([]));
+    apiClient.getNotifications().then((list) => setNotifications(list.slice(0, 4))).catch(() => setNotifications([]));
     apiClient.getUnreadNotificationCount().then((result) => setUnread(result.count)).catch(() => setUnread(0));
-    if (canAccessTab('asset-partnerships')) apiClient.getAssetEngagements().then((list) => setActions(list.filter((item) => item.canRespond || item.canReview))).catch(() => setActions([]));
-    else setActions([]);
-    if (FEASIBILITY_REVIEWERS.includes(currentRole)) apiClient.getFeasibilityReviewQueue().then(setProjectQueue).catch(() => setProjectQueue({ reviews: [], evidence: [] }));
-    else setProjectQueue({ reviews: [], evidence: [] });
-    if (canInvest(currentRole)) apiClient.getMyKyc().then((kyc) => setKycPending(kyc?.status === 'APPROVED' ? null : kyc?.status ?? 'NONE')).catch(() => setKycPending(null));
-    else setKycPending(null);
-  }, [canAccessTab, currentRole]);
+  }, []);
 
   useEffect(() => { load(); }, [load, currentRole]);
 
@@ -39,52 +25,7 @@ export const DashboardActivityPanel: React.FC<{ setTab: (tab: NavTab) => void }>
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-      <section className="p-6 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-md space-y-3">
-        <h3 className="font-black text-slate-900 dark:text-white text-sm flex items-center gap-2"><Handshake className="w-5 h-5 text-amber-500" />Needs your action</h3>
-        {kycPending && (
-          <button type="button" onClick={() => setTab('investments')} className="w-full text-left p-3 rounded-2xl border border-amber-300/60 bg-amber-500/5 hover:bg-amber-500/10 cursor-pointer">
-            <div className="text-xs font-bold text-slate-800 dark:text-slate-100">Verify your identity (KYC) before investing</div>
-            <div className="text-[11px] text-amber-700 dark:text-amber-300 font-bold">{kycPending === 'NONE' ? 'Not started' : KYC_STATUS_LABELS[kycPending]} · Open Investments</div>
-          </button>
-        )}
-        {projectQueue.reviews.length + projectQueue.evidence.length > 0 && (
-          <ul className="space-y-2">
-            {projectQueue.reviews.slice(0, 5).map((item) => (
-              <li key={`fea-${item.runId}`}>
-                <button type="button" onClick={() => openProjectFeasibility(item.projectId, 'review', setTab)} className="w-full text-left p-3 rounded-2xl border border-purple-300/60 bg-purple-500/5 hover:bg-purple-500/10 cursor-pointer">
-                  <div className="text-xs font-bold text-slate-800 dark:text-slate-100">{item.projectName} ({item.projectCode})</div>
-                  <div className="text-[11px] text-purple-700 dark:text-purple-300 font-bold">Record the {item.stageLabel} decision · Open Project Feasibility</div>
-                </button>
-              </li>
-            ))}
-            {projectQueue.evidence.slice(0, 5).map((item) => (
-              <li key={`evd-${item.projectId}`}>
-                <button type="button" onClick={() => openProjectFeasibility(item.projectId, 'evidence', setTab)} className="w-full text-left p-3 rounded-2xl border border-amber-300/60 bg-amber-500/5 hover:bg-amber-500/10 cursor-pointer">
-                  <div className="text-xs font-bold text-slate-800 dark:text-slate-100">{item.projectName} ({item.projectCode})</div>
-                  <div className="text-[11px] text-amber-700 dark:text-amber-300 font-bold">{item.items.length} evidence file{item.items.length === 1 ? '' : 's'} to verify · Open Human Evidence Verification</div>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {actions.length === 0 && !kycPending ? (
-          projectQueue.reviews.length + projectQueue.evidence.length === 0 && <p className="text-xs text-slate-400">Nothing is waiting for you.</p>
-        ) : (
-          <ul className="space-y-2">
-            {actions.slice(0, 5).map((item) => (
-              <li key={item.id}>
-                <button type="button" onClick={() => setTab('asset-partnerships')} className="w-full text-left p-3 rounded-2xl border border-amber-300/60 bg-amber-500/5 hover:bg-amber-500/10 cursor-pointer">
-                  <div className="text-xs font-bold text-slate-800 dark:text-slate-100">{item.asset.name} → {item.project.projectName}</div>
-                  <div className="text-[11px] text-amber-700 dark:text-amber-300 font-bold">{item.canReview ? 'Your review is needed' : 'Your response is needed'} · {item.akad === 'IJARAH' ? 'Ijarah' : 'Musharakah'}</div>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="p-6 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-md space-y-3">
+      <section className="p-5 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-2">
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-black text-slate-900 dark:text-white text-sm flex items-center gap-2">
             <Bell className="w-5 h-5 text-blue-500" />Recent notifications
@@ -118,6 +59,5 @@ export const DashboardActivityPanel: React.FC<{ setTab: (tab: NavTab) => void }>
           </ul>
         )}
       </section>
-    </div>
   );
 };

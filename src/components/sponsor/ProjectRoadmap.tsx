@@ -21,7 +21,7 @@ const STATUS: Record<ProjectRoadmapStep['status'], { icon: React.ReactNode; labe
   BLOCKED: { icon: <XCircle className="w-4 h-4 text-rose-500" />, label: 'Blocked', className: 'text-rose-600' },
 };
 
-const ACTION_LABELS: Record<ProjectRoadmapAction, string> = {
+export const ACTION_LABELS: Record<ProjectRoadmapAction, string> = {
   'pdp-dossier': 'Open PDP & KYB',
   milestones: 'Open milestones',
   'project-analyzer': 'Open Project Feasibility',

@@ -13,3 +13,16 @@ export function takeProjectRegistrationRequest(): boolean {
   registrationRequested = false;
   return requested;
 }
+
+/** Lets another screen (the dashboard's next step) open the Sponsor Portal on one project's record. */
+let requestedProjectId: string | null = null;
+
+export function openSponsorProject(projectId: string): void {
+  requestedProjectId = projectId;
+}
+
+export function takeSponsorProjectRequest(): string | null {
+  const id = requestedProjectId;
+  requestedProjectId = null;
+  return id;
+}

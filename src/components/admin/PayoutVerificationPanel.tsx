@@ -49,7 +49,7 @@ export const PayoutVerificationPanel: React.FC = () => {
   const pendingCount = accounts.filter(a => a.status === 'PENDING_VERIFICATION').length;
 
   return (
-    <div className="space-y-6 animate-fadeIn">
+    <div id="payout-verification" className="scroll-mt-24 space-y-6 animate-fadeIn">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-800 p-6 rounded-3xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm">
         <div>
           <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">

@@ -22,7 +22,7 @@ import { PDPApplicationDetailModal } from '../../pdp/components/PDPApplicationDe
 import { apiClient } from '../../services/apiClient';
 import { authService } from '../../auth/services/authService';
 import { useRBAC } from '../../rbac/RBACContext';
-import { takeProjectRegistrationRequest } from './sponsorNavigation';
+import { takeProjectRegistrationRequest, takeSponsorProjectRequest } from './sponsorNavigation';
 import { ProjectProgressVisual } from '../projects/ProjectProgressVisual';
 import { OrganisationKybPanel } from '../../organisations/OrganisationKybPanel';
 import { openAiEngineSection, preferAiProject } from '../../ai/aiEngineNavigation';
@@ -144,6 +144,10 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
           description: item.description,
         }));
         setProjects(projectsFromDatabase);
+        // Opened from the dashboard's next step: show that project's record straight away.
+        const requested = takeSponsorProjectRequest();
+        const match = requested ? projectsFromDatabase.find((item) => item.id === requested) : undefined;
+        if (match) setSelectedProject(match);
       })
       .catch((error) => {
         setProjects([]);

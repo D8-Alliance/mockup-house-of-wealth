@@ -45,7 +45,7 @@ export const OrganisationKybPanel: React.FC = () => {
   const detailsChanged = registrationNumber.trim() !== (kyb.registrationNumber ?? '') || registeredAddress.trim() !== (kyb.registeredAddress ?? '') || entityType !== (kyb.entityType ?? '') || groupName.trim() !== (kyb.groupName ?? '');
 
   return (
-    <section className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 p-5 space-y-3 text-xs">
+    <section id="organisation-kyb" className="scroll-mt-24 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 p-5 space-y-3 text-xs">
       <button type="button" onClick={() => setOpen(!open)} className="w-full flex items-center justify-between gap-3 cursor-pointer">
         <span className="flex items-center gap-2 font-black text-sm text-slate-900 dark:text-white"><Building2 className="w-4 h-4 text-emerald-600" />Organisation verification (KYB): {kyb.name}</span>
         <span className="flex items-center gap-2"><span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${status.className}`}>{status.label}</span>{open ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}</span>
