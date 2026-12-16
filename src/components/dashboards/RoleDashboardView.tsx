@@ -8,6 +8,7 @@ import { DashboardOpenNeedsPanel } from './DashboardOpenNeedsPanel';
 import { AskAiCard } from './AskAiCard';
 import { useDashboardTasks } from './dashboardTasks';
 import { NextStepCard, TodoList } from './DashboardTodo';
+import { PersonalNumbers, personalKind } from './PersonalNumbers';
 import { OrganisationKybPanel } from '../../organisations/OrganisationKybPanel';
 import { SafeguardReviewQueue } from '../sponsor/SafeguardReviewQueue';
 import { FundingReviewQueue } from '../sponsor/FundingReviewQueue';
@@ -194,6 +195,7 @@ export const RoleDashboardView: React.FC<RoleDashboardViewProps> = ({
         <>
           <NextStepCard task={todo.tasks?.[0]} idle={todo.idle} loading={todo.loading || todo.tasks === null} />
           <TodoList tasks={todo.tasks} loading={todo.loading} onRefresh={() => void todo.reload()} />
+          <PersonalNumbers tasks={todo.tasks} />
         </>
       )}
 
@@ -242,8 +244,8 @@ export const RoleDashboardView: React.FC<RoleDashboardViewProps> = ({
         setTab={setTab}
       />
 
-      {/* Database-backed dashboard summary */}
-      {['Investor', 'Asset Owner', 'Organization Admin', 'Pool Manager', 'Customer Support', 'Guest', 'Shariah Advisor', 'Compliance Officer', 'Risk Officer', 'Finance Officer', 'Auditor'].includes(currentRole) && !['Super Admin', 'Country Admin'].includes(currentRole) && (
+      {/* Platform totals, only for roles without figures of their own (shown above as "Your numbers"). */}
+      {(!isAuthenticated || personalKind(currentRole) === 'NONE') && ['Investor', 'Asset Owner', 'Organization Admin', 'Pool Manager', 'Customer Support', 'Guest', 'Shariah Advisor', 'Compliance Officer', 'Risk Officer', 'Finance Officer', 'Auditor'].includes(currentRole) && !['Super Admin', 'Country Admin'].includes(currentRole) && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <MetricCard label="Project Value" value={summary ? summaryMoney(summary.totalProjectValue) : pending} sub="All projects you can see" icon={<Coins className="w-5 h-5 text-emerald-500" />} />
           <MetricCard label="Funding Required" value={summary ? summaryMoney(summary.fundingRequired) : pending} sub={`${summary?.projectCount ?? 0} projects in scope`} icon={<FileCheck className="w-5 h-5 text-blue-500" />} />
