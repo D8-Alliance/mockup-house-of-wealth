@@ -2,7 +2,7 @@ import { SponsorProject, WorkflowStage } from './SponsorTypes';
 
 export const WORKFLOW_STAGES_LIST: WorkflowStage[] = [
   'Draft',
-  'Shariah Review',
+  'Due Diligence',
   'Approved',
   'Funding Open',
   'Pooling',
@@ -129,7 +129,7 @@ export const INITIAL_SPONSOR_PROJECTS: SponsorProject[] = [
     tenureMonths: 24,
     location: 'Istanbul & Kuala Lumpur',
     country: 'Turkey',
-    workflowStage: 'Shariah Review',
+    workflowStage: 'Due Diligence',
     healthScore: 90,
     description: 'Self-sustaining perpetual Waqf medical clinic providing subsidized kidney dialysis for underprivileged D-8 families.',
     milestones: [

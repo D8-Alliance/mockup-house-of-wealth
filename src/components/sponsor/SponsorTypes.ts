@@ -18,7 +18,7 @@ export type WorkflowStage =
   | 'Internal Review'
   | 'Compliance Review'
   | 'Risk Review'
-  | 'Shariah Review'
+  | 'Due Diligence'
   | 'Approved'
   | 'Funding Open'
   | 'Pooling'

@@ -30,7 +30,7 @@ import { openAiEngineSection, preferAiProject } from '../../ai/aiEngineNavigatio
 const PROJECT_CATEGORIES: SponsorProject['category'][] = ['Green Energy & Solar', 'Agro-Industrial', 'SME Export', 'Commercial Real Estate', 'Social Waqf Housing'];
 
 /** The portal's stage for each lifecycle status on the server. */
-const STAGE_OF_STATUS: Record<string, WorkflowStage> = { DRAFT: 'Draft', DUE_DILIGENCE: 'Shariah Review', APPROVED: 'Approved', FUNDING_OPEN: 'Funding Open', POOLING: 'Pooling', FUNDED: 'Funded', EXECUTION: 'Execution', PROFIT_DISTRIBUTION: 'Profit Distribution', COMPLETED: 'Completed' };
+const STAGE_OF_STATUS: Record<string, WorkflowStage> = { DRAFT: 'Draft', DUE_DILIGENCE: 'Due Diligence', APPROVED: 'Approved', FUNDING_OPEN: 'Funding Open', POOLING: 'Pooling', FUNDED: 'Funded', EXECUTION: 'Execution', PROFIT_DISTRIBUTION: 'Profit Distribution', COMPLETED: 'Completed' };
 const stageOf = (status: string): WorkflowStage => STAGE_OF_STATUS[status] ?? 'Draft';
 
 const mapProjectCategory = (sector: string, projectName: string): SponsorProject['category'] => {

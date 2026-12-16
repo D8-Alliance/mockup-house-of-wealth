@@ -43,7 +43,7 @@ export const AIContractDraftAssistant: React.FC<AIContractDraftAssistantProps> =
   }, []);
 
   const project = projects.find((item) => item.projectId === selectedProjectId);
-  const projectStage: WorkflowStage = project?.status === 'DUE_DILIGENCE' ? 'Shariah Review' : project?.status === 'APPROVED' ? 'Approved' : project?.status === 'POOLING' ? 'Pooling' : 'Draft';
+  const projectStage: WorkflowStage = project?.status === 'DUE_DILIGENCE' ? 'Due Diligence' : project?.status === 'APPROVED' ? 'Approved' : project?.status === 'POOLING' ? 'Pooling' : 'Draft';
   const activeReview = submittedReview || projectReviews.find((review) => review.projectId === selectedProjectId && ['PROPOSED', 'UNDER_REVIEW', 'CHANGES_REQUESTED'].includes(review.status));
   const currency = project?.countryNode?.currency || 'MYR';
   const capital = project ? Number(project.fundingRequired) : 0;

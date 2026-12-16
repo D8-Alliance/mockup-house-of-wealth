@@ -33,7 +33,7 @@ export const SponsorKPICards: React.FC<SponsorKPICardsProps> = ({ projects }) =>
   const averageYield = yields.length ? yields.reduce((acc, value) => acc + value, 0) / yields.length : null;
 
   const shariahApproved = projects.filter((p) => SHARIAH_APPROVED.has(p.workflowStage)).length;
-  const inShariahReview = projects.filter((p) => p.workflowStage === 'Shariah Review').length;
+  const inShariahReview = projects.filter((p) => p.workflowStage === 'Due Diligence').length;
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

@@ -28,7 +28,7 @@ export const SponsorWorkflowBar: React.FC<SponsorWorkflowBarProps> = ({ currentS
           return (
             <React.Fragment key={stage}>
               <div
-                title={stage === 'Shariah Review' ? 'Shariah review and due diligence' : stage}
+                title={stage === 'Due Diligence' ? 'Due diligence: Finance, Risk, Compliance, Shariah and Investment committee review' : stage}
                 className={`flex-1 flex flex-col items-center p-2 rounded-lg border text-xs ${stateStyle}`}
               >
                 <div className="flex items-center gap-1 font-semibold mb-1">

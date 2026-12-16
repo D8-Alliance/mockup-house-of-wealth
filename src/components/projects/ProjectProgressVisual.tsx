@@ -4,7 +4,7 @@ import { WorkflowStage } from '../sponsor/SponsorTypes';
 
 const stages: { label: string; activeAt: WorkflowStage[] }[] = [
   { label: 'Draft', activeAt: ['Draft'] },
-  { label: 'Shariah Review', activeAt: ['Shariah Review'] },
+  { label: 'Due Diligence', activeAt: ['Due Diligence'] },
   { label: 'Approved', activeAt: ['Approved'] },
   { label: 'Funding', activeAt: ['Funding Open', 'Pooling', 'Funded'] },
   { label: 'Execution', activeAt: ['Execution', 'Profit Distribution'] },
