@@ -93,9 +93,13 @@ export interface BackendInvestmentOrder {
   agreementStatus?: InvestmentAgreementStatus;
   /** Why Legal did not accept the latest signed copy. */
   agreementNote?: string | null;
+  /** The order whose signed agreement covers this one (COVERED or COVERED_PENDING). */
+  agreementCoveredBy?: string | null;
 }
 
-export type InvestmentAgreementStatus = 'NOT_REQUIRED' | 'TO_UPLOAD' | 'WITH_LEGAL' | 'REJECTED' | 'ACCEPTED';
+/** COVERED: the investor's accepted agreement on an earlier order in the same pool, under the same akad terms, covers
+ * this order; COVERED_PENDING: that agreement is still being signed or checked. */
+export type InvestmentAgreementStatus = 'NOT_REQUIRED' | 'TO_UPLOAD' | 'WITH_LEGAL' | 'REJECTED' | 'ACCEPTED' | 'COVERED' | 'COVERED_PENDING';
 
 export interface InvestmentAgreementCopy {
   id: string;

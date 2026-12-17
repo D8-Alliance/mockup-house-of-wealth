@@ -20,7 +20,7 @@ function setup(terms: { id: string; version: number; termsHash: string; akadType
     organisation: { findMany: jest.fn(async (): Promise<Array<{ id: string; groupName: string | null }>> => []) },
     // The pool is run by the delivery partner's organisation, not the investor's.
     wealthPool: { findUnique: jest.fn(async () => ({ poolId: 'POOL-1', projectId: 'P1', status: 'OPEN', currency: 'MYR', organisationId: 'ORG-PDP', countryNodeId: 'CN-MYS', project: { projectId: 'P1', fundingRequired: 100000 } })) },
-    investmentOrder: { findUnique: jest.fn(async () => null) },
+    investmentOrder: { findUnique: jest.fn(async () => null), findMany: jest.fn(async () => []) },
     $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
   };
   const service = new InvestmentsService(prisma as never, {} as never, { recordActor: jest.fn() } as never);

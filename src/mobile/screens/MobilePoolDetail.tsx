@@ -4,6 +4,7 @@ import { apiClient, BackendInvestmentOrder, BackendPoolDetail, KycApplication } 
 import { formatProjectMoney } from '../../components/sponsor/sponsorMoney';
 import { KYC_STATUS_LABELS } from '../../kyc/kycLabels';
 import { PaymentInstructionsCard } from '../PaymentInstructionsCard';
+import { MobileInvestmentAgreement } from '../MobileInvestmentAgreement';
 import { useT } from '../i18n';
 
 const newKey = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -72,7 +73,8 @@ export const MobilePoolDetail: React.FC<MobilePoolDetailProps> = ({ poolId, onBa
         <section className="rounded-3xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 p-5 space-y-3">
           <p className="flex items-center gap-2 text-base font-black text-emerald-800 dark:text-emerald-200"><CheckCircle2 className="w-5 h-5" />{t('Order placed')}</p>
           <PaymentInstructionsCard orderId={placed.id} />
-          <p className="text-xs text-emerald-900 dark:text-emerald-100">{t('Quote the reference with your transfer. Finance confirms it against the bank; your investment then counts in the pool. Until then you can cancel the order from Portfolio, where these details stay available.')}</p>
+          <MobileInvestmentAgreement order={placed} onChanged={() => void apiClient.getInvestmentOrders().then((orders) => setPlaced(orders.find((order) => order.id === placed.id) ?? placed)).catch(() => undefined)} />
+          <p className="text-xs text-emerald-900 dark:text-emerald-100">{t('Quote the reference with your transfer and upload the signed agreement. Legal checks the agreement and Finance confirms the transfer against the bank; your investment then counts in the pool. Until then you can cancel the order from Portfolio, where these details stay available.')}</p>
           <button type="button" onClick={onOpenPortfolio} className="w-full py-3 rounded-2xl bg-emerald-600 text-white text-sm font-black">{t('See my portfolio')}</button>
         </section>
       </div>

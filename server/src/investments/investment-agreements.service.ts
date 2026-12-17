@@ -6,7 +6,8 @@ import { AuthenticatedUser } from '../auth/identity.service';
 import { detectDocumentType } from '../kyc/kyc.service';
 import { NotificationService } from '../notifications/notification.service';
 import { PrismaService } from '../prisma.service';
-import { agreementStatus, buildInvestmentAgreement, investmentAgreementNumber, renderInvestmentAgreementPdf } from './investment-agreement';
+import { loadAgreementCover } from './agreement-cover';
+import { buildInvestmentAgreement, investmentAgreementNumber, renderInvestmentAgreementPdf } from './investment-agreement';
 import { ORDER_DETAIL_ROLES } from './investments.service';
 
 /** Sends a generated or uploaded agreement PDF to open in the browser. */
@@ -77,7 +78,8 @@ export class InvestmentAgreementsService {
   async copies(actor: AuthenticatedUser, orderId: string) {
     const order = await this.visibleOrder(actor, orderId);
     const copies = await this.prisma.investmentAgreementCopy.findMany({ where: { orderId }, orderBy: { uploadedAt: 'desc' }, omit: { pdf: true } });
-    return { orderId, agreementNumber: investmentAgreementNumber(order.orderNumber), status: agreementStatus(order, copies), canCheck: copies.some((copy) => copy.status === 'PENDING') && agreementCheckBlocker(actor, order) === null, copies };
+    const cover = (await loadAgreementCover(this.prisma, [{ ...order, agreementCopies: copies }])).get(order.id);
+    return { orderId, agreementNumber: investmentAgreementNumber(order.orderNumber), status: cover!.status, coveredBy: cover!.coveredBy, canCheck: copies.some((copy) => copy.status === 'PENDING') && agreementCheckBlocker(actor, order) === null, copies };
   }
 
   /** The investor uploads the scan of the agreement they signed on paper; one copy waits for Legal at a time. */
@@ -85,6 +87,10 @@ export class InvestmentAgreementsService {
     const order = await this.prisma.investmentOrder.findUnique({ where: { id: orderId }, include: { pool: { select: { poolName: true } } } });
     if (!order || order.investorUserId !== actor.userId) throw new NotFoundException('Investment order not found.');
     if (order.status !== 'PENDING') throw new BadRequestException('The signed agreement is uploaded while the order is waiting for payment.');
+    // A later order in a pool the investor already signed for is covered by that agreement.
+    const cover = (await loadAgreementCover(this.prisma, [{ ...order, agreementCopies: await this.prisma.investmentAgreementCopy.findMany({ where: { orderId }, orderBy: { uploadedAt: 'desc' }, select: { status: true } }) }])).get(orderId);
+    if (cover?.status === 'COVERED') throw new BadRequestException(`Your signed agreement for this pool (order ${cover.coveredBy}) already covers this order; there is nothing to upload.`);
+    if (cover?.status === 'COVERED_PENDING') throw new BadRequestException(`Upload the signed agreement on order ${cover.coveredBy}; it covers this order too.`);
     if (!file?.buffer?.length) throw new BadRequestException('Choose the PDF of the signed agreement.');
     if (file.size > SIGNED_COPY_MAX_BYTES) throw new BadRequestException('The file is larger than 20 MB. Scan in black and white or at a lower resolution.');
     if (detectDocumentType(file.buffer) !== 'application/pdf') throw new BadRequestException('The signed agreement must be a PDF: scan every page into one PDF file.');

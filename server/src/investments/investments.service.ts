@@ -12,7 +12,7 @@ import { advanceProjectStatus, RAISING_PROJECT_STATUSES } from '../projects/proj
 import { CreateInvestmentOrderDto } from './investments.dto';
 import { assertCanViewPool, INVESTOR_ROLES } from '../pools/pool-access';
 import { buildPositions, EARNED_DISTRIBUTION_STATUSES, InvestorPosition } from './positions';
-import { agreementStatus } from './investment-agreement';
+import { agreementSettled, loadAgreementCover } from './agreement-cover';
 
 /** An order's signed agreements, newest first, without the files: enough to say where the agreement stands. */
 const AGREEMENT_COPIES = { orderBy: { uploadedAt: 'desc' as const }, select: { id: true, status: true, uploadedAt: true, reviewedAt: true, reviewNote: true } };
@@ -118,14 +118,21 @@ export class InvestmentsService {
       await this.audit.recordActor(actor, { action: 'investment.order.create', resourceType: 'InvestmentOrder', resourceId: created.id, organisationId: created.organisationId, countryNodeId: created.countryNodeId, metadata: { poolId: created.poolId, amount: input.amount, currency: created.currency, akadTermsId: terms.id, akadTermsVersion: terms.version, akadType: terms.akadType, akadTermsHash: terms.termsHash, relatedParty } }, tx);
       return created;
     });
+    // A top-up in a pool the investor already signed for (same akad terms) needs no new paper agreement.
+    const cover = (await loadAgreementCover(this.prisma, [{ ...order, agreementCopies: [] }])).get(order.id);
     const account = this.notifications ? await this.prisma.collectionAccount.findUnique({ where: { countryNodeId: order.countryNodeId } }).catch(() => null) : null;
     const where = account ? ` to ${account.bankName} ${account.accountNumber} (${account.accountName})` : '';
+    const transfer = `Transfer ${formatAmount(order.amount, order.currency)}${where} with reference ${order.orderNumber}.`;
     await this.notifications?.notifyUsers([order.investorUserId], {
       type: 'INVESTMENT', title: 'Order received: transfer to complete it',
-      message: `Print your investment agreement for ${pool.poolName}, sign it before a witness and upload the scan. Transfer ${formatAmount(order.amount, order.currency)}${where} with reference ${order.orderNumber}. It counts in your portfolio once Legal accepts the agreement and Finance confirms the money arrived.`,
+      message: cover?.status === 'COVERED'
+        ? `${transfer} Your signed investment agreement for ${pool.poolName} (order ${cover.coveredBy}) covers this investment, so there is nothing to sign. It counts in your portfolio once Finance confirms the money arrived.`
+        : cover?.status === 'COVERED_PENDING'
+          ? `${transfer} The investment agreement you sign for ${pool.poolName} on order ${cover.coveredBy} covers this investment too, so there is nothing more to sign. It counts in your portfolio once Legal accepts that agreement and Finance confirms the money arrived.`
+          : `Print your investment agreement for ${pool.poolName}, sign it before a witness and upload the scan. It also covers any further investment you make in this pool under the same terms. ${transfer} It counts in your portfolio once Legal accepts the agreement and Finance confirms the money arrived.`,
       resourceType: 'InvestmentOrder', resourceId: order.id, dedupeKey: `investment-order-created:${order.id}`,
     });
-    return order;
+    return { ...order, agreementStatus: cover?.status, agreementCoveredBy: cover?.coveredBy ?? null };
   }
 
   /**
@@ -184,7 +191,8 @@ export class InvestmentsService {
     // filled up is no longer listed to them, but the agreement they made stays readable.
     const akadTerms = investor ? { select: { id: true, version: true, akadType: true, investorProfitSharePct: true, termsText: true, termsHash: true } } : false;
     const orders = await this.prisma.investmentOrder.findMany({ where, orderBy: { createdAt: 'desc' }, include: { contribution: true, pool: { select: { poolName: true } }, akadTerms, agreementCopies: AGREEMENT_COPIES }, take: 100 });
-    return orders.map(({ agreementCopies, ...order }) => ({ ...order, agreementStatus: agreementStatus(order, agreementCopies ?? []), agreementNote: agreementCopies?.[0]?.status === 'REJECTED' ? agreementCopies[0].reviewNote : null }));
+    const cover = await loadAgreementCover(this.prisma, orders);
+    return orders.map(({ agreementCopies, ...order }) => ({ ...order, agreementStatus: cover.get(order.id)?.status, agreementCoveredBy: cover.get(order.id)?.coveredBy ?? null, agreementNote: agreementCopies?.[0]?.status === 'REJECTED' ? agreementCopies[0].reviewNote : null }));
   }
 
   /** The signed-in investor's holding in each pool: capital, pool share and profit (see positions.ts). */
@@ -283,7 +291,8 @@ export class InvestmentsService {
     const orders = await this.prisma.investmentOrder.findMany({ where: { ...scope, status: 'PENDING' }, orderBy: { createdAt: 'asc' }, take: 100, include: { pool: { select: { poolName: true, project: { select: { projectName: true } } } }, agreementCopies: AGREEMENT_COPIES } });
     const investors = await this.prisma.user.findMany({ where: { id: { in: [...new Set(orders.map((order) => order.investorUserId))] } }, select: { id: true, name: true } });
     const names = new Map(investors.map((investor) => [investor.id, investor.name]));
-    return orders.map(({ agreementCopies, ...order }) => ({ ...order, investorName: names.get(order.investorUserId) ?? null, agreementStatus: agreementStatus(order, agreementCopies ?? []) }));
+    const cover = await loadAgreementCover(this.prisma, orders);
+    return orders.map(({ agreementCopies: _copies, ...order }) => ({ ...order, investorName: names.get(order.investorUserId) ?? null, agreementStatus: cover.get(order.id)?.status, agreementCoveredBy: cover.get(order.id)?.coveredBy ?? null }));
   }
 
   /**
@@ -299,8 +308,11 @@ export class InvestmentsService {
     const reference = paymentReference?.trim() ?? '';
     if (reference.length < 4) throw new BadRequestException("Enter the bank reference of the investor's transfer (at least 4 characters).");
     // The investor's signed agreement comes first: no money counts in the pool without it.
-    if (order.agreementRequired && !(await this.prisma.investmentAgreementCopy.count({ where: { orderId: order.id, status: 'ACCEPTED' } }))) {
-      throw new BadRequestException("The investor's signed agreement has not been accepted by Legal yet. Confirm the payment after that.");
+    // One agreement covers the investor's later orders in the same pool under the same akad terms (agreement-cover.ts).
+    if (order.agreementRequired) {
+      const copies = await this.prisma.investmentAgreementCopy.findMany({ where: { orderId: order.id }, orderBy: { uploadedAt: 'desc' }, select: { status: true } });
+      const cover = (await loadAgreementCover(this.prisma, [{ ...order, agreementCopies: copies }])).get(order.id);
+      if (!cover || !agreementSettled(cover.status)) throw new BadRequestException("The investor's signed agreement has not been accepted by Legal yet. Confirm the payment after that.");
     }
     const pool = await this.prisma.wealthPool.findUnique({ where: { poolId: order.poolId }, include: { project: { select: { fundingRequired: true, projectSponsorId: true } } } });
     if (!pool || pool.status !== 'OPEN') throw new BadRequestException('Only OPEN pools can receive settlement.');

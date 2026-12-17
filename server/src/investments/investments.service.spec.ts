@@ -14,9 +14,9 @@ const order = { id: 'ORD-1', status: 'PENDING', poolId: 'POOL-1', investorUserId
 
 describe('InvestmentsService.settle', () => {
   const prisma = {
-    investmentOrder: { findUnique: jest.fn().mockResolvedValue(order) },
+    investmentOrder: { findUnique: jest.fn().mockResolvedValue(order), findMany: jest.fn().mockResolvedValue([]) },
     wealthPool: { findUnique: jest.fn().mockResolvedValue(null) },
-    investmentAgreementCopy: { count: jest.fn().mockResolvedValue(0) },
+    investmentAgreementCopy: { findMany: jest.fn().mockResolvedValue([]) },
     $transaction: jest.fn(),
   };
   const service = new InvestmentsService(prisma as unknown as PrismaService, {} as FinancialLedgerService, {} as AuditService);
@@ -47,9 +47,21 @@ describe('InvestmentsService.settle', () => {
     prisma.investmentOrder.findUnique.mockResolvedValueOnce({ ...order, agreementRequired: true });
     await expect(service.settle(actor('Settlement Officer', 'USR-OFFICER'), 'ORD-1', 'BANK-REF-1')).rejects.toThrow(/signed agreement has not been accepted/);
     prisma.investmentOrder.findUnique.mockResolvedValueOnce({ ...order, agreementRequired: true });
-    prisma.investmentAgreementCopy.count.mockResolvedValueOnce(1);
+    prisma.investmentAgreementCopy.findMany.mockResolvedValueOnce([{ status: 'ACCEPTED' }]);
     await expect(service.settle(actor('Settlement Officer', 'USR-OFFICER'), 'ORD-1', 'BANK-REF-1')).rejects.toThrow(/Only OPEN pools/);
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('confirms a top-up without a new agreement when the investor\'s agreement for the same pool and akad terms was accepted', async () => {
+    const topUp = { ...order, id: 'ORD-2', orderNumber: 'HOW-INV-2', agreementRequired: true, akadTermsId: 'TERMS-1', createdAt: new Date('2026-12-10') };
+    const first = { ...order, orderNumber: 'HOW-INV-1', status: 'SETTLED', agreementRequired: true, akadTermsId: 'TERMS-1', createdAt: new Date('2026-12-01'), agreementCopies: [{ status: 'ACCEPTED' }] };
+    prisma.investmentOrder.findUnique.mockResolvedValueOnce(topUp);
+    prisma.investmentOrder.findMany.mockResolvedValueOnce([first, { ...topUp, agreementCopies: [] }]);
+    await expect(service.settle(actor('Settlement Officer', 'USR-OFFICER'), 'ORD-2', 'BANK-REF-2')).rejects.toThrow(/Only OPEN pools/);
+    // New akad terms: the same top-up needs its own agreement.
+    prisma.investmentOrder.findUnique.mockResolvedValueOnce({ ...topUp, akadTermsId: 'TERMS-2' });
+    prisma.investmentOrder.findMany.mockResolvedValueOnce([first]);
+    await expect(service.settle(actor('Settlement Officer', 'USR-OFFICER'), 'ORD-2', 'BANK-REF-2')).rejects.toThrow(/signed agreement has not been accepted/);
   });
 
   it('lets Finance settle an order of any organisation in its own country, and no other country', async () => {
@@ -155,7 +167,7 @@ describe('InvestmentsService.createOrder: investment limits by KYC level', () =>
     };
     const prisma = {
       wealthPool: { findUnique: jest.fn(async () => openPool) },
-      investmentOrder: { findUnique: jest.fn(async () => null) },
+      investmentOrder: { findUnique: jest.fn(async () => null), findMany: jest.fn(async () => []) },
       kycApplication: { findFirst: jest.fn(async () => ({ id: 'KYC-1', kycLevel: 'LEVEL_1' })) },
       organisation: { findMany: jest.fn(async () => groups) },
       $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
@@ -195,7 +207,7 @@ describe('InvestmentsService.createOrder: related parties', () => {
     };
     const prisma = {
       wealthPool: { findUnique: jest.fn(async () => openPool) },
-      investmentOrder: { findUnique: jest.fn(async () => null) },
+      investmentOrder: { findUnique: jest.fn(async () => null), findMany: jest.fn(async () => []) },
       kycApplication: { findFirst: jest.fn(async () => ({ id: 'KYC-1', kycLevel: 'LEVEL_2' })) },
       organisation: { findMany: jest.fn(async () => groups) },
       $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),

@@ -3,6 +3,7 @@ import { ChevronRight, FileText, HandCoins, Landmark, RefreshCw, Wallet } from '
 import { apiClient, BackendInvestmentOrder, InvestorDistribution, InvestorPosition } from '../../services/apiClient';
 import { formatProjectMoney } from '../../components/sponsor/sponsorMoney';
 import { PaymentInstructionsCard } from '../PaymentInstructionsCard';
+import { MobileInvestmentAgreement } from '../MobileInvestmentAgreement';
 import { useT } from '../i18n';
 
 /** Profit is shown to the sen; capital in whole ringgit as elsewhere. */
@@ -157,6 +158,7 @@ export const MobilePortfolio: React.FC<{ onOpenStatements: () => void; onOpenZak
               <span className={`px-2 py-1 rounded-lg font-bold ${status.className}`}>{t(status.label)}</span>
               <span className="text-slate-500">{date(order.createdAt)}</span>
             </div>
+            <MobileInvestmentAgreement order={order} onChanged={load} />
             {order.status === 'PENDING' && (
               <>
                 <button type="button" onClick={() => setPayFor(payFor === order.id ? '' : order.id)} className="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold">

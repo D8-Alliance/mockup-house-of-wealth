@@ -207,7 +207,7 @@ export function useDashboardTasks(setTab: (tab: NavTab) => void) {
     ]));
     if (has(role, CONFIRMS_PAYMENTS)) add(apiClient.getSettlementQueue().then((orders) => orders
       // Finance confirms a payment only once Legal accepted the investor's signed agreement.
-      .filter((order) => !order.agreementStatus || order.agreementStatus === 'ACCEPTED' || order.agreementStatus === 'NOT_REQUIRED')
+      .filter((order) => !order.agreementStatus || order.agreementStatus === 'ACCEPTED' || order.agreementStatus === 'COVERED' || order.agreementStatus === 'NOT_REQUIRED')
       .map((order) => ({
         key: `pay-${order.id}`, kind: 'Investor payment', title: `${order.pool.project.projectName} · ${order.investorName ?? 'Investor'}`,
         detail: `${order.currency} ${Number(order.amount).toLocaleString()}: match the transfer to the bank statement`, action: 'Confirm payment', at: order.createdAt, open: scrollTo('funding-queue'),

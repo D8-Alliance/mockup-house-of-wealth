@@ -32,7 +32,9 @@ const money = (amount: number, currency: string) => `${currency} ${amount.toLoca
 const day = (value: Date) => value.toISOString().slice(0, 10);
 
 /** Where an order's agreement stands, for the investor, Finance and Legal. */
-export type InvestmentAgreementStatus = 'NOT_REQUIRED' | 'TO_UPLOAD' | 'WITH_LEGAL' | 'REJECTED' | 'ACCEPTED';
+/** COVERED: another order's accepted agreement for the same pool and akad terms covers it; COVERED_PENDING: that
+ * agreement is still being signed or checked (see agreement-cover.ts). */
+export type InvestmentAgreementStatus = 'NOT_REQUIRED' | 'TO_UPLOAD' | 'WITH_LEGAL' | 'REJECTED' | 'ACCEPTED' | 'COVERED' | 'COVERED_PENDING';
 
 export function agreementStatus(order: { agreementRequired: boolean }, copies: Array<{ status: string }>): InvestmentAgreementStatus {
   if (copies.some((copy) => copy.status === 'ACCEPTED')) return 'ACCEPTED';
@@ -42,7 +44,7 @@ export function agreementStatus(order: { agreementRequired: boolean }, copies: A
   return copies[0]?.status === 'REJECTED' ? 'REJECTED' : 'TO_UPLOAD';
 }
 
-/** The agreement's document number: one agreement per order. */
+/** The agreement's document number, from the order it was signed for; it also covers later orders in the same pool (clause 2.5). */
 export const investmentAgreementNumber = (orderNumber: string) => `IA-${orderNumber.replace(/^HOW-INV-/, '')}`;
 
 export function buildInvestmentAgreement(input: InvestmentAgreementInput): AgreementLayout {
@@ -75,6 +77,7 @@ export function buildInvestmentAgreement(input: InvestmentAgreementInput): Agree
       `2.2 The Investor transfers the amount to the Trust Account quoting ${input.orderNumber} as the reference. Cash deposits are not accepted.`,
       '2.3 The investment takes effect only when (a) a Legal Officer of the Platform has accepted the Investor\'s signed copy of this Agreement, and (b) the Platform\'s finance officer has confirmed that the transfer reached the Trust Account. Until then the Investor may cancel the Order on the Platform, and must not transfer money for a cancelled Order.',
       '2.4 If the Order is cancelled, or the Pool closes before the transfer is confirmed, this Agreement ends without liability for either Party; any money received is returned in full to the account it came from.',
+      `2.5 This Agreement also governs every further investment the Investor makes in the Pool under the same Akad Terms (version ${input.akad.version}). Each further investment is made by an order on the Platform, in which the Investor accepts the Akad Terms again, and takes effect when the Platform's finance officer has confirmed that its transfer reached the Trust Account; no further signed agreement is needed for it. An investment made after the Akad Terms change requires a new agreement.`,
     ] },
     { number: '3', title: 'Profit sharing', paragraphs: [
       `3.1 ${rule ? rule.profitClause(input.akad.investorProfitSharePct) : `Investors receive ${input.akad.investorProfitSharePct}% of net profit.`}`,

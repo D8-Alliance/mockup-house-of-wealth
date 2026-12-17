@@ -9,6 +9,7 @@ const AGREEMENT: Record<string, string> = {
   TO_UPLOAD: 'Waiting for the investor to upload the signed agreement',
   WITH_LEGAL: 'Signed agreement with Legal to check',
   REJECTED: 'Signed agreement not accepted: waiting for the investor to upload again',
+  COVERED_PENDING: "Covered by the investor's agreement on an earlier order in this pool, still with Legal or not uploaded yet",
 };
 
 /** Finance approves a tranche release; the Country Admin only releases it. */
@@ -75,6 +76,7 @@ export const FundingReviewQueue: React.FC<FundingReviewQueueProps> = ({ role }) 
             <span className="font-bold text-blue-700 dark:text-blue-300">Payment to confirm</span>
           </div>
           <p className="text-slate-500">Order {order.orderNumber} · {order.pool.poolName} · placed {order.createdAt.slice(0, 10)}. Confirm only once the transfer is in the platform's trust account for this country.</p>
+          {order.agreementStatus === 'COVERED' && <p className="font-bold text-emerald-700 dark:text-emerald-300">Top-up covered by the investor's accepted agreement on order {order.agreementCoveredBy} (same pool and akad terms).</p>}
           {order.agreementStatus === 'ACCEPTED' && <p className="font-bold text-emerald-700 dark:text-emerald-300">Signed agreement accepted by Legal. <button type="button" onClick={() => void apiClient.openInvestmentAgreement(order.id).catch((cause) => setError(cause instanceof Error ? cause.message : 'The agreement could not be opened.'))} className="underline cursor-pointer">Open the agreement</button></p>}
           {order.agreementStatus && AGREEMENT[order.agreementStatus] && <p className="font-bold text-amber-700 dark:text-amber-300">{AGREEMENT[order.agreementStatus]}. Confirm the payment after Legal accepts it.</p>}
           <div className="flex flex-col gap-2 sm:flex-row">
