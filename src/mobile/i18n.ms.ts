@@ -253,6 +253,7 @@ export const MS: Record<string, string> = {
   'My savings have stayed at or above the nisab for a full year (haul).': 'Simpanan saya kekal pada atau melebihi nisab selama setahun penuh (haul).',
   'Employment or other income this year': 'Pendapatan penggajian atau lain-lain tahun ini',
   'Debts due now': 'Hutang yang perlu dibayar sekarang',
+  'Less debts due now': 'Tolak hutang yang perlu dibayar sekarang',
   'My investments on this platform': 'Pelaburan saya di platform ini',
   'Count the profit I received (al-mustaghallat)': 'Kira keuntungan yang saya terima (al-mustaghallat)',
   'Count capital held a full year, plus profit': 'Kira modal yang dipegang setahun penuh, serta keuntungan',

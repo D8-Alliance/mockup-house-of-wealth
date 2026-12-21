@@ -104,7 +104,7 @@ export const MobileZakat: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             <div><span className="block text-emerald-100/70">{t('Net zakatable wealth')}</span><span className="font-black">{money(result.netWealth, result.currency)}</span></div>
             <div><span className="block text-emerald-100/70">{t('Nisab')}</span><span className="font-black">{money(result.nisabThreshold, result.currency)}</span></div>
           </div>
-          {result.lines.length > 0 && (
+          {(result.lines.length > 0 || result.debtsOwed > 0) && (
             <ul className="text-xs space-y-1 border-t border-white/15 pt-2">
               {result.lines.map((line, index) => (
                 <li key={`${line.category}-${index}`} className={`flex justify-between gap-2 ${line.included ? '' : 'opacity-60 line-through'}`}>
@@ -112,6 +112,12 @@ export const MobileZakat: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                   <span className="font-bold shrink-0">{money(line.amount, result.currency)}</span>
                 </li>
               ))}
+              {result.debtsOwed > 0 && (
+                <li className="flex justify-between gap-2">
+                  <span className="truncate">{t('Less debts due now')}</span>
+                  <span className="font-bold shrink-0">−{money(result.debtsOwed, result.currency)}</span>
+                </li>
+              )}
             </ul>
           )}
           {result.authority && result.zakatDue > 0 && (
