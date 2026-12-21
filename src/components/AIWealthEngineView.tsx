@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { takeAiEngineSection } from '../ai/aiEngineNavigation';
 import { useRBAC } from '../rbac/RBACContext';
 import { 
-  BrainCircuit, 
   Sparkles, 
   Bot, 
   PieChart, 
@@ -42,7 +41,6 @@ import { AIFinancialScenarioEngine } from '../ai/features/scenario/AIFinancialSc
 import { AIPoolOptimizer } from '../ai/features/poolOptimizer/AIPoolOptimizer';
 import { AIGovernanceAdminPanel } from '../ai/components/AIGovernanceAdminPanel';
 import { AIAssistant } from '../ai/components/AIAssistant';
-import { UpgradePromptBanner } from './revenue/UpgradePromptBanner';
 import { AIUsageDashboard } from '../ai/monetisation/AIUsageDashboard';
 import { AdminAIAnalyticsPanel } from '../ai/monetisation/AdminAIAnalyticsPanel';
 import { AIRagKnowledgeBase } from '../ai/components/AIRagKnowledgeBase';
@@ -53,7 +51,7 @@ import { ShariahReviewInbox } from '../ai/components/ShariahReviewInbox';
 import { BuyAICreditsModal } from '../ai/monetisation/BuyAICreditsModal';
 import { aiMonetisationService } from '../ai/monetisation/aiMonetisationService';
 import { apiClient, BackendCreditSummary } from '../services/apiClient';
-import { AI_TAB_ROLES, canUseAiTab, hiddenAiTabs, SAMPLE_TABS } from '../ai/aiTabAccess';
+import { AI_TAB_ROLES, canUseAiTab, hiddenAiTabs, SAMPLE_TABS, unfitAiTabs } from '../ai/aiTabAccess';
 import { LiveEarlyWarning, LivePoolMatcher, LivePoolSizing, LivePortfolioHealth, LiveStressScenarios } from '../ai/features/live/LiveAnalysisTools';
 import { canInvest } from '../rbac/menuVisibility';
 
@@ -172,10 +170,10 @@ export const AIWealthEngineView: React.FC<AIWealthEngineViewProps> = ({ onNaviga
     ...(live ? (investorRole ? ['pool-optimizer'] : ['portfolio-analysis', 'scenarios']) as AIEngineTab[] : []),
     ...(Object.keys(AI_TAB_ROLES) as AIEngineTab[]).filter((tab) => !canUseAiTab(tab, activeUser.role)),
     ...(hiddenAiTabs(activeUser.role) as AIEngineTab[]),
+    // Tools that do nothing for this role (see unfitAiTabs).
+    ...(unfitAiTabs(activeUser.role, Boolean(creditBalance.creditExempt)) as AIEngineTab[]),
   ];
   const tabs: { id: AIEngineTab; label: string; icon: React.ReactNode; badge?: string }[] = ([
-    { id: 'overview', label: 'AI Suite Overview', icon: <BrainCircuit className="w-4 h-4" /> },
-    { id: 'ai-credits', label: 'AI Credits & Usage', icon: <Coins className="w-4 h-4 text-amber-500" />, badge: creditBalance.creditExempt ? 'Staff' : `${creditBalance.availableBalance} Cr` },
     ...(canViewProjectFeasibility ? [{ id: 'project-analyzer' as AIEngineTab, label: 'Project Feasibility', icon: <FileText className="w-4 h-4" /> }] : []),
     { id: 'contract-advisor', label: 'Contract Structuring & Draft', icon: <Scale className="w-4 h-4" /> },
     { id: 'agreement-generation', label: 'Agreement Generation', icon: <FileSignature className="w-4 h-4" />, badge: 'DOCX/PDF' },
@@ -194,13 +192,16 @@ export const AIWealthEngineView: React.FC<AIWealthEngineViewProps> = ({ onNaviga
      { id: 'rag-knowledge-base', label: 'AI Knowledge Base', icon: <FileText className="w-4 h-4 text-purple-400" />, badge: 'RAG' },
      ...(canManagePreparedAnswers ? [{ id: 'prepared-answers' as AIEngineTab, label: 'Prepared Answers', icon: <Zap className="w-4 h-4 text-sky-500" />, badge: 'FAQ' }] : []),
      ...(canViewCitationAudit ? [{ id: 'citation-audit' as AIEngineTab, label: 'Citation Audit', icon: <ShieldCheck className="w-4 h-4 text-purple-400" />, badge: 'Audit' }] : []),
+    { id: 'ai-credits', label: 'AI Credits & Usage', icon: <Coins className="w-4 h-4 text-amber-500" />, badge: creditBalance.creditExempt ? 'Staff' : `${creditBalance.availableBalance} Cr` },
   ] as { id: AIEngineTab; label: string; icon: React.ReactNode; badge?: string }[]).filter((tab) => !hiddenForRole.includes(tab.id))
     // In the demo these tools run on sample data and say so.
     .map((tab) => (!live && SAMPLE_TABS.includes(tab.id) ? { ...tab, badge: 'Sample' } : tab));
 
-  const primaryTabIds: AIEngineTab[] = ['overview', 'project-analyzer', 'contract-advisor', 'agreement-generation'];
-  const primaryTabs = tabs.filter(tab => primaryTabIds.includes(tab.id));
-  const secondaryTabs = tabs.filter(tab => !primaryTabIds.includes(tab.id));
+  // The page opens on the role's first tool; a section another screen asked for, or one this role cannot see, falls back to it.
+  const current: AIEngineTab = tabs.some(tab => tab.id === activeTab) ? activeTab : (tabs[0]?.id ?? 'overview');
+  // Up to six tools fit in one row; with more, the first five stay and the rest go under More.
+  const primaryTabs = tabs.length <= 6 ? tabs : tabs.slice(0, 5);
+  const secondaryTabs = tabs.filter(tab => !primaryTabs.includes(tab));
   const mobileGroups: { label: string; tabs: AIEngineTab[] }[] = [
     { label: 'Intelligence', tabs: ['project-analyzer', 'investment-matcher', 'portfolio-analysis', 'due-diligence', 'risk-analyzer', 'scenarios', 'pool-optimizer', 'rag-knowledge-base', 'prepared-answers'] },
     { label: 'Islamic Finance', tabs: ['contract-advisor', 'agreement-generation'] },
@@ -274,7 +275,7 @@ export const AIWealthEngineView: React.FC<AIWealthEngineViewProps> = ({ onNaviga
       {/* Scalable navigation: primary modules stay visible on desktop; secondary modules live in More. */}
       <div className="hidden lg:flex flex-wrap items-center gap-2">
         {primaryTabs.map(tab => {
-          const isActive = activeTab === tab.id;
+          const isActive = current === tab.id;
           return (
             <button key={tab.id} onClick={() => selectTab(tab.id)} className={`flex items-center gap-2 px-3.5 py-2.5 rounded-2xl font-bold text-xs whitespace-nowrap transition-all cursor-pointer ${isActive ? 'bg-purple-700 text-white shadow-lg shadow-purple-700/20' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 border border-slate-200 dark:border-slate-700'}`}>
               {tab.icon}<span>{tab.label}</span>{tab.badge && <span className={`text-[9px] font-black px-1.5 py-0.5 rounded-full font-mono ${isActive ? 'bg-white/20 text-white' : 'bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300'}`}>{tab.badge}</span>}
@@ -282,13 +283,13 @@ export const AIWealthEngineView: React.FC<AIWealthEngineViewProps> = ({ onNaviga
           );
         })}
         <div className="relative">
-          <button onClick={() => setMoreMenuOpen(!moreMenuOpen)} className={`flex items-center gap-2 px-3.5 py-2.5 rounded-2xl font-bold text-xs whitespace-nowrap transition-all cursor-pointer ${secondaryTabs.some(tab => tab.id === activeTab) ? 'bg-purple-700 text-white shadow-lg shadow-purple-700/20' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50'}`}>
-            <MoreHorizontal className="w-4 h-4" /><span>{secondaryTabs.find(tab => tab.id === activeTab)?.label || 'More'}</span><ChevronDown className={`w-3.5 h-3.5 transition-transform ${moreMenuOpen ? 'rotate-180' : ''}`} />
+          <button onClick={() => setMoreMenuOpen(!moreMenuOpen)} className={`flex items-center gap-2 px-3.5 py-2.5 rounded-2xl font-bold text-xs whitespace-nowrap transition-all cursor-pointer ${secondaryTabs.some(tab => tab.id === current) ? 'bg-purple-700 text-white shadow-lg shadow-purple-700/20' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50'}`}>
+            <MoreHorizontal className="w-4 h-4" /><span>{secondaryTabs.find(tab => tab.id === current)?.label || 'More'}</span><ChevronDown className={`w-3.5 h-3.5 transition-transform ${moreMenuOpen ? 'rotate-180' : ''}`} />
           </button>
           {moreMenuOpen && <>
             <button aria-label="Close AI module menu" className="fixed inset-0 z-40 cursor-default" onClick={() => setMoreMenuOpen(false)} />
             <div className="absolute left-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xl z-50 p-2">
-              {secondaryTabs.map(tab => <button key={tab.id} onClick={() => selectTab(tab.id)} className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-left text-xs ${activeTab === tab.id ? 'bg-purple-500/10 text-purple-700 dark:text-purple-300 font-bold' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'}`}><span className="flex items-center gap-2">{tab.icon}<span>{tab.label}</span></span>{tab.badge && <span className="text-[9px] font-mono">{tab.badge}</span>}</button>)}
+              {secondaryTabs.map(tab => <button key={tab.id} onClick={() => selectTab(tab.id)} className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-left text-xs ${current === tab.id ? 'bg-purple-500/10 text-purple-700 dark:text-purple-300 font-bold' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'}`}><span className="flex items-center gap-2">{tab.icon}<span>{tab.label}</span></span>{tab.badge && <span className="text-[9px] font-mono">{tab.badge}</span>}</button>)}
             </div>
           </>}
         </div>
@@ -297,146 +298,63 @@ export const AIWealthEngineView: React.FC<AIWealthEngineViewProps> = ({ onNaviga
       {/* Mobile navigation drawer: grouped to avoid horizontal tab scrolling. */}
       <div className="lg:hidden">
         <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-700 dark:text-slate-200">
-          <span className="flex items-center gap-2">{tabs.find(tab => tab.id === activeTab)?.icon}<span>{tabs.find(tab => tab.id === activeTab)?.label || 'AI Modules'}</span></span>{mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+          <span className="flex items-center gap-2">{tabs.find(tab => tab.id === current)?.icon}<span>{tabs.find(tab => tab.id === current)?.label || 'AI Modules'}</span></span>{mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
         </button>
         {mobileMenuOpen && <div className="mt-2 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2 shadow-lg space-y-3">
-          <button onClick={() => selectTab('overview')} className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-left text-xs font-bold ${activeTab === 'overview' ? 'bg-purple-500/10 text-purple-700 dark:text-purple-300' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'}`}><BrainCircuit className="w-4 h-4" />AI Suite Overview</button>
-          {mobileGroups.map(group => <div key={group.label} className="space-y-1"><p className="px-3 text-[10px] uppercase tracking-wider font-black text-slate-400">{group.label}</p>{group.tabs.map(id => { const tab = tabs.find(item => item.id === id); if (!tab) return null; return <button key={tab.id} onClick={() => selectTab(tab.id)} className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-left text-xs ${activeTab === tab.id ? 'bg-purple-500/10 text-purple-700 dark:text-purple-300 font-bold' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'}`}><span className="flex items-center gap-2">{tab.icon}<span>{tab.label}</span></span>{tab.badge && <span className="text-[9px] font-mono">{tab.badge}</span>}</button>; })}</div>)}
+          {mobileGroups.map(group => <div key={group.label} className="space-y-1"><p className="px-3 text-[10px] uppercase tracking-wider font-black text-slate-400">{group.label}</p>{group.tabs.map(id => { const tab = tabs.find(item => item.id === id); if (!tab) return null; return <button key={tab.id} onClick={() => selectTab(tab.id)} className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-left text-xs ${current === tab.id ? 'bg-purple-500/10 text-purple-700 dark:text-purple-300 font-bold' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'}`}><span className="flex items-center gap-2">{tab.icon}<span>{tab.label}</span></span>{tab.badge && <span className="text-[9px] font-mono">{tab.badge}</span>}</button>; })}</div>)}
           {onNavigateToMembership && <button onClick={() => { setMobileMenuOpen(false); onNavigateToMembership(); }} className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-left text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"><CreditCard className="w-4 h-4" />Billing & Membership</button>}
         </div>}
       </div>
 
       {/* Render Active Tab */}
       <div className="mt-4">
-        {activeTab === 'overview' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div className="p-5 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2">
-              <h3 className="font-black text-sm text-slate-900 dark:text-white flex items-center gap-2">
-                <Coins className="w-4 h-4 text-amber-500" /> AI Credits & Usage Engine
-              </h3>
-              <p className="text-slate-500 text-[11px] leading-relaxed">
-                Check balance breakdown (remaining, monthly allowance, purchased), review 7-operation credit schedule, and inspect audit logs.
-              </p>
-              <button onClick={() => setActiveTab('ai-credits')} className="text-purple-600 font-bold underline text-[11px] cursor-pointer">
-                Open AI Credits Dashboard →
-              </button>
-            </div>
-
-            {assetSide && (
-              <div className="p-5 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2">
-                <h3 className="font-black text-sm text-slate-900 dark:text-white flex items-center gap-2">
-                  <Scale className="w-4 h-4 text-emerald-600" /> Contracts for your assets
-                </h3>
-                <p className="text-slate-500 text-[11px] leading-relaxed">
-                  Open an asset in Asset Register to see which Islamic contract suits it (Ijarah, Musharakah or Murabahah) and to ask the AI adviser. A verified asset opens Agreement Generation with its details filled in.
-                </p>
-                <button onClick={() => setActiveTab('agreement-generation')} className="text-emerald-600 font-bold underline text-[11px] cursor-pointer">
-                  Open Agreement Generation →
-                </button>
-              </div>
-            )}
-            {!hiddenForRole.includes('contract-advisor') && (
-            <div className="p-5 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2">
-              <h3 className="font-black text-sm text-slate-900 dark:text-white flex items-center gap-2">
-                <Scale className="w-4 h-4 text-emerald-600" /> Contract & Shariah AI
-              </h3>
-              <p className="text-slate-500 text-[11px] leading-relaxed">
-                Suggests Mudarabah, Musharakah, Wakalah, and Ijarah structures backed by AAOIFI standards.
-              </p>
-              <button onClick={() => setActiveTab('contract-advisor')} className="text-emerald-600 font-bold underline text-[11px] cursor-pointer">
-                Launch Contract Advisor →
-              </button>
-            </div>
-            )}
-
-            {!hiddenForRole.includes('investment-matcher') && (
-            <div className="p-5 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2">
-              <h3 className="font-black text-sm text-slate-900 dark:text-white flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-purple-600" /> Pool Matching & Discovery
-              </h3>
-              <p className="text-slate-500 text-[11px] leading-relaxed">
-                Evaluates risk profile, return expectations, and lockup horizons to pair investors with wealth pools.
-              </p>
-              <button onClick={() => setActiveTab('investment-matcher')} className="text-purple-600 font-bold underline text-[11px] cursor-pointer">
-                Match Wealth Pools →
-              </button>
-            </div>
-            )}
-
-            {!hiddenForRole.includes('due-diligence') && (
-            <div className="p-5 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2">
-              <h3 className="font-black text-sm text-slate-900 dark:text-white flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4 text-rose-600" /> Due Diligence & Fraud Scan
-              </h3>
-              <p className="text-slate-500 text-[11px] leading-relaxed">
-                Scans documentation for missing disclaimers, incomplete appraisals, and potential AML anomalies.
-              </p>
-              <button onClick={() => setActiveTab('due-diligence')} className="text-rose-600 font-bold underline text-[11px] cursor-pointer">
-                Run Due Diligence Scan →
-              </button>
-            </div>
-            )}
-
-            {onNavigateToMembership && (
-              <div className="md:col-span-2 lg:col-span-3 pt-2">
-                <UpgradePromptBanner
-                  title="Unlock Full AI Intelligence & Unlimited Scenario Engine"
-                  subtitle="Upgrade to Wealth Pooling Plus or Professional for more AI credits for agreement gap scans, offer explanations and Shariah governance audits."
-                  requiredTier="PLUS"
-                  onViewPlans={onNavigateToMembership}
-                />
-              </div>
-            )}
-          </div>
-        )}
-
-        {activeTab === 'ai-credits' && (
+        {current === 'ai-credits' && (
           <AIUsageDashboard 
             userId={activeUser.id || 'USR-8821'} 
             onNavigateToMembership={creditBalance.creditExempt ? undefined : onNavigateToMembership} 
           />
         )}
-        {activeTab === 'project-analyzer' && canViewProjectFeasibility && <AIProjectAnalyzer user={activeUser} />}
-        {activeTab === 'contract-advisor' && (
+        {current === 'project-analyzer' && canViewProjectFeasibility && <AIProjectAnalyzer user={activeUser} />}
+        {current === 'contract-advisor' && (
           <div className="space-y-6">
             <AIContractAdvisor user={activeUser} />
             <AIContractDraftAssistant user={activeUser} />
           </div>
         )}
-        {activeTab === 'agreement-generation' && <IslamicAgreementWizard />}
-        {activeTab === 'shariah-assistant' && <AIShariahAssistant user={activeUser} />}
-        {activeTab === 'shariah-board' && canViewShariahBoard && <ShariahReviewInbox role={activeUser.role} />}
-        {live && activeTab === 'investment-matcher' && <LivePoolMatcher />}
-        {live && activeTab === 'portfolio-analysis' && <LivePortfolioHealth />}
-        {live && activeTab === 'risk-analyzer' && <LiveEarlyWarning />}
-        {live && activeTab === 'scenarios' && <LiveStressScenarios />}
-        {live && activeTab === 'pool-optimizer' && <LivePoolSizing />}
-        {!live && activeTab === 'investment-matcher' && (
+        {current === 'agreement-generation' && <IslamicAgreementWizard />}
+        {current === 'shariah-assistant' && <AIShariahAssistant user={activeUser} />}
+        {current === 'shariah-board' && canViewShariahBoard && <ShariahReviewInbox role={activeUser.role} />}
+        {live && current === 'investment-matcher' && <LivePoolMatcher />}
+        {live && current === 'portfolio-analysis' && <LivePortfolioHealth />}
+        {live && current === 'risk-analyzer' && <LiveEarlyWarning />}
+        {live && current === 'scenarios' && <LiveStressScenarios />}
+        {live && current === 'pool-optimizer' && <LivePoolSizing />}
+        {!live && current === 'investment-matcher' && (
           <div className="space-y-6">
             <AIInvestmentAdvisor user={activeUser} />
             <AIInvestorDiscovery />
           </div>
         )}
-        {!live && activeTab === 'portfolio-analysis' && <AIPortfolioAnalysis />}
-        {activeTab === 'due-diligence' && (
+        {!live && current === 'portfolio-analysis' && <AIPortfolioAnalysis />}
+        {current === 'due-diligence' && (
           <div className="space-y-6">
             <AIDueDiligenceAssistant user={activeUser} />
             <AIDocumentAnalyzer />
           </div>
         )}
-        {!live && activeTab === 'risk-analyzer' && (
+        {!live && current === 'risk-analyzer' && (
           <div className="space-y-6">
             <AIRiskAnalyzer user={activeUser} />
             <AIRiskEarlyWarning />
           </div>
         )}
-        {!live && activeTab === 'scenarios' && <AIFinancialScenarioEngine />}
-        {!live && activeTab === 'pool-optimizer' && <AIPoolOptimizer />}
-        {activeTab === 'governance-admin' && canViewAiAdministration && <AIGovernanceAdminPanel />}
-        {activeTab === 'admin-ai-analytics' && canViewAiAdministration && <AdminAIAnalyticsPanel />}
-        {activeTab === 'rag-knowledge-base' && <AIRagKnowledgeBase userRole={activeUser.role} />}
-        {activeTab === 'prepared-answers' && canManagePreparedAnswers && <AIPreparedAnswers />}
-        {activeTab === 'citation-audit' && canViewCitationAudit && <AICitationAudit userRole={activeUser.role} />}
+        {!live && current === 'scenarios' && <AIFinancialScenarioEngine />}
+        {!live && current === 'pool-optimizer' && <AIPoolOptimizer />}
+        {current === 'governance-admin' && canViewAiAdministration && <AIGovernanceAdminPanel />}
+        {current === 'admin-ai-analytics' && canViewAiAdministration && <AdminAIAnalyticsPanel />}
+        {current === 'rag-knowledge-base' && <AIRagKnowledgeBase userRole={activeUser.role} />}
+        {current === 'prepared-answers' && canManagePreparedAnswers && <AIPreparedAnswers />}
+        {current === 'citation-audit' && canViewCitationAudit && <AICitationAudit userRole={activeUser.role} />}
       </div>
 
       {/* Top Up Modal */}

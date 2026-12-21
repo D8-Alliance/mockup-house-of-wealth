@@ -24,7 +24,7 @@ import { authService } from '../../auth/services/authService';
 import { useRBAC } from '../../rbac/RBACContext';
 import { takeProjectRegistrationRequest, takeSponsorProjectRequest } from './sponsorNavigation';
 import { ProjectProgressVisual } from '../projects/ProjectProgressVisual';
-import { SponsorActionList } from './SponsorActionList';
+import { SponsorActionList, SponsorWarnings } from './SponsorActionList';
 import { SponsorCampaigns } from './SponsorCampaigns';
 import { OrganisationKybPanel } from '../../organisations/OrganisationKybPanel';
 import { openAiEngineSection, preferAiProject } from '../../ai/aiEngineNavigation';
@@ -447,7 +447,10 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
 
       {/* Sponsor dashboard: what each live project needs from the sponsor */}
       {activeTab === 'dashboard' && (
-        <SponsorActionList projects={activeProjects} onOpen={setSelectedProject} onShowAll={() => { setFilterPhase('ACTIVE'); setActiveTab('my-projects'); }} />
+        <>
+          <SponsorActionList projects={activeProjects} onOpen={setSelectedProject} onShowAll={() => { setFilterPhase('ACTIVE'); setActiveTab('my-projects'); }} />
+          <SponsorWarnings projects={activeProjects} pools={pools} />
+        </>
       )}
 
       {/* My Projects: active or past, with filters and search */}

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, CheckCircle2, Clock, ListTodo } from 'lucide-react';
-import { apiClient } from '../../services/apiClient';
+import { AlertTriangle, ArrowRight, CheckCircle2, Clock, ListTodo } from 'lucide-react';
+import { apiClient, BackendPool } from '../../services/apiClient';
 import { ACTION_LABELS } from './ProjectRoadmap';
 import { SponsorProject } from './SponsorTypes';
 
@@ -65,6 +65,47 @@ export const SponsorActionList: React.FC<{ projects: SponsorProject[]; onOpen: (
           ))}
         </ul>
       )}
+    </section>
+  );
+};
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Warnings on the sponsor's own pools and projects (moved here from the AI page): paused pools,
+ * slow raising (open over 60 days with under half raised) and milestones past their date.
+ */
+export const SponsorWarnings: React.FC<{ projects: SponsorProject[]; pools: BackendPool[] }> = ({ projects, pools }) => {
+  const now = Date.now();
+  const warnings: Array<{ high: boolean; subject: string; detail: string }> = [];
+  for (const pool of pools) {
+    if (pool.status === 'PAUSED') warnings.push({ high: true, subject: pool.poolName, detail: 'The pool is paused.' });
+    const target = Number(pool.targetAmount ?? 0);
+    const filled = target > 0 ? (Number(pool.raisedAmount ?? 0) / target) * 100 : 0;
+    const days = pool.createdAt ? Math.floor((now - new Date(pool.createdAt).getTime()) / DAY_MS) : null;
+    if (pool.status === 'OPEN' && days !== null && days > 60 && filled < 50) warnings.push({ high: false, subject: pool.poolName, detail: `Open ${days} days with ${Math.round(filled)}% of the target raised.` });
+  }
+  for (const project of projects) {
+    for (const milestone of project.milestones) {
+      const due = milestone.targetDate ? new Date(milestone.targetDate).getTime() : NaN;
+      if (Number.isFinite(due) && due < now && milestone.completionPct < 100 && !['Completed', 'Released'].includes(milestone.status)) {
+        const late = Math.round((now - due) / DAY_MS);
+        warnings.push({ high: late > 30, subject: project.title, detail: `Milestone "${milestone.title}" is ${late} days past its date at ${milestone.completionPct}%.` });
+      }
+    }
+  }
+  if (!warnings.length) return null;
+  warnings.sort((a, b) => Number(b.high) - Number(a.high));
+  return (
+    <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-sm space-y-2">
+      <h2 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2"><AlertTriangle className="w-4 h-4 text-amber-500" />Warnings</h2>
+      <ul className="space-y-2">
+        {warnings.map((warning, index) => (
+          <li key={index} className={`p-3 rounded-2xl border text-xs ${warning.high ? 'border-rose-200 bg-rose-50 dark:bg-rose-500/10 dark:border-rose-500/30' : 'border-amber-200 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/30'}`}>
+            <span className="font-black">{warning.subject}</span>: {warning.detail}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 };

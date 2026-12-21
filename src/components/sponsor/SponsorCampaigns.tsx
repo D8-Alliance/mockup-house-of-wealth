@@ -12,6 +12,19 @@ const STATUS_STYLE: Record<string, string> = {
 const statusLabel = (status: string) => status.charAt(0) + status.slice(1).toLowerCase().replace(/_/g, ' ');
 /** Stages where the project may have a wealth pool launched. */
 const LAUNCHABLE = ['APPROVED', 'FUNDING_OPEN', 'POOLING'];
+const DAY_MS = 86_400_000;
+
+/** An open pool's pace since it was created, and the days to fill at that pace. */
+export function poolPace(pool: BackendPool): string | null {
+  if (pool.status !== 'OPEN' || !pool.createdAt) return null;
+  const raised = Number(pool.raisedAmount ?? 0);
+  const remaining = Math.max(0, Number(pool.targetAmount ?? 0) - raised);
+  if (remaining === 0) return 'Target reached';
+  const days = Math.max(1, Math.ceil((Date.now() - new Date(pool.createdAt).getTime()) / DAY_MS));
+  if (raised <= 0) return `Open ${days} day${days === 1 ? '' : 's'}, no money confirmed yet`;
+  const toFill = Math.ceil(remaining / (raised / days));
+  return `At this pace, full in about ${toFill} day${toFill === 1 ? '' : 's'}`;
+}
 
 /** Funding campaigns: each of the sponsor's projects with its wealth pools and the money raised in them. */
 export const SponsorCampaigns: React.FC<{ projects: SponsorProject[]; pools: BackendPool[]; onOpenProject: (project: SponsorProject) => void; onLaunchPool: (project: SponsorProject) => void }> = ({ projects, pools, onOpenProject, onLaunchPool }) => {
@@ -63,6 +76,7 @@ export const SponsorCampaigns: React.FC<{ projects: SponsorProject[]; pools: Bac
                       <div className="bg-linear-to-r from-purple-600 to-emerald-500 h-full" style={{ width: `${pct}%` }} />
                     </div>
                   </div>
+                  {poolPace(pool) && <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">{poolPace(pool)}</p>}
                   <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
                     <Users className="w-3.5 h-3.5" />{pool.investorCount ?? 0} investor{pool.investorCount === 1 ? '' : 's'}
                     {minimum !== null && <span>· minimum raise {formatProjectMoney(minimum, pool.currency)}{raised < minimum ? ' (not reached yet)' : ' (reached)'}</span>}

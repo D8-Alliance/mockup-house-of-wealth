@@ -32,10 +32,34 @@ const INVESTOR_ROLES = ['Retail Investor', 'HNWI Investor', 'Institutional Inves
 export function hiddenAiTabs(role: string): string[] {
   if (INVESTOR_ROLES.includes(role)) return [...DRAFTING_TABS, 'due-diligence'];
   if (!REVIEWER_ONLY_ROLES.includes(role)) return [];
-  return [...DRAFTING_TABS.filter((tab) => !(tab === 'project-analyzer' && FEASIBILITY_REVIEWERS.includes(role))), ...SAMPLE_TABS];
+  // The Risk Officer keeps Risk & Early Warning.
+  return [...DRAFTING_TABS.filter((tab) => !(tab === 'project-analyzer' && FEASIBILITY_REVIEWERS.includes(role))), ...SAMPLE_TABS.filter((tab) => !(tab === 'risk-analyzer' && role === 'Risk Officer'))];
 }
 
 export function canUseAiTab(tab: string, role: string): boolean {
   const allowed = (AI_TAB_ROLES as Record<string, readonly string[]>)[tab];
   return !allowed || allowed.includes(role);
+}
+
+/** Pool fill pace across all pools: for the people who run pools, not for one sponsor (they see it in Funding Campaigns). */
+const POOL_SIZING_ROLES = ['Super Admin', 'Country Admin', 'AI Administrator', 'Pool Manager', 'Portfolio Manager'];
+/** Warnings across projects and pools: staff who watch them. Sponsors see their own on the Sponsor Dashboard. */
+const EARLY_WARNING_ROLES = ['Super Admin', 'Country Admin', 'AI Administrator', 'Pool Manager', 'Portfolio Manager', 'Risk Officer', ...INVESTOR_ROLES];
+/** The project side prepares documents; scanning them for gaps and AML signs is the checkers' job. */
+const PROJECT_SIDE = ['Project Sponsor', 'Project Manager', 'Organization Admin'];
+
+/**
+ * Tabs that do nothing useful for a role, on top of those it may not use: pool matching, portfolio and
+ * stress tools are for investors; pool sizing and early warning for staff; due diligence for checkers;
+ * credits only for users who are charged.
+ */
+export function unfitAiTabs(role: string, creditExempt: boolean): string[] {
+  const investor = INVESTOR_ROLES.includes(role);
+  return [
+    ...(investor ? [] : ['investment-matcher', 'portfolio-analysis', 'scenarios']),
+    ...(POOL_SIZING_ROLES.includes(role) ? [] : ['pool-optimizer']),
+    ...(EARLY_WARNING_ROLES.includes(role) ? [] : ['risk-analyzer']),
+    ...(PROJECT_SIDE.includes(role) ? ['due-diligence'] : []),
+    ...(creditExempt ? ['ai-credits'] : []),
+  ];
 }
