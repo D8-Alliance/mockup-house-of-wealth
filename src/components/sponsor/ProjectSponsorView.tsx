@@ -7,7 +7,7 @@ import { ProjectRegistrationModal } from './ProjectRegistrationModal';
 import { ProjectDetailView } from './ProjectDetailView';
 import {
   Building2, Plus, Search, Filter, ArrowUpRight, ShieldCheck,
-  Clock, DollarSign, Layers, PieChart, FileSpreadsheet, Users, Sparkles, Megaphone,
+  DollarSign, Layers, PieChart, FileSpreadsheet, Users, Sparkles, Megaphone,
   CheckCircle2, AlertTriangle, FileText, CreditCard, ExternalLink, RefreshCw
 } from 'lucide-react';
 import { PDPSubscriptionCard } from '../revenue/PDPSubscriptionCard';
@@ -19,11 +19,13 @@ import { PDPApplication } from '../../pdp/pdpTypes';
 import { PDPRegistrationModal } from '../../pdp/components/PDPRegistrationModal';
 import { PDPPoolCreationModal } from '../../pdp/components/PDPPoolCreationModal';
 import { PDPApplicationDetailModal } from '../../pdp/components/PDPApplicationDetailModal';
-import { apiClient } from '../../services/apiClient';
+import { apiClient, BackendPool } from '../../services/apiClient';
 import { authService } from '../../auth/services/authService';
 import { useRBAC } from '../../rbac/RBACContext';
 import { takeProjectRegistrationRequest, takeSponsorProjectRequest } from './sponsorNavigation';
 import { ProjectProgressVisual } from '../projects/ProjectProgressVisual';
+import { SponsorActionList } from './SponsorActionList';
+import { SponsorCampaigns } from './SponsorCampaigns';
 import { OrganisationKybPanel } from '../../organisations/OrganisationKybPanel';
 import { openAiEngineSection, preferAiProject } from '../../ai/aiEngineNavigation';
 
@@ -32,6 +34,10 @@ const PROJECT_CATEGORIES: SponsorProject['category'][] = ['Green Energy & Solar'
 /** The portal's stage for each lifecycle status on the server. */
 const STAGE_OF_STATUS: Record<string, WorkflowStage> = { DRAFT: 'Draft', DUE_DILIGENCE: 'Due Diligence', APPROVED: 'Approved', FUNDING_OPEN: 'Funding Open', POOLING: 'Pooling', FUNDED: 'Funded', EXECUTION: 'Execution', PROFIT_DISTRIBUTION: 'Profit Distribution', COMPLETED: 'Completed' };
 const stageOf = (status: string): WorkflowStage => STAGE_OF_STATUS[status] ?? 'Draft';
+/** Finished projects: shown under Past in My Projects. */
+const PAST_STATUSES = ['COMPLETED', 'REJECTED'];
+const isPast = (project: SponsorProject) => PAST_STATUSES.includes(project.serverStatus ?? '');
+const stageLabel = (project: SponsorProject) => (project.serverStatus === 'REJECTED' ? 'Rejected' : project.workflowStage);
 
 const mapProjectCategory = (sector: string, projectName: string): SponsorProject['category'] => {
   if (PROJECT_CATEGORIES.includes(sector as SponsorProject['category'])) return sector as SponsorProject['category'];
@@ -67,6 +73,7 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
   // The PDP plan card and the report and settings placeholders have no server records; the demo keeps them.
   const demo = authMode === 'DEMO';
   const [projects, setProjects] = useState<SponsorProject[]>([]);
+  const [pools, setPools] = useState<BackendPool[]>([]);
   const [projectLoadError, setProjectLoadError] = useState('');
   const [selectedProject, setSelectedProject] = useState<SponsorProject | null>(null);
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(() => takeProjectRegistrationRequest());
@@ -105,9 +112,11 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
     };
   }, [sponsorOrgId, userId]);
 
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'subscription' | 'my-projects' | 'history' | 'campaigns' | 'pdp-dossier' | 'reports'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'subscription' | 'my-projects' | 'campaigns' | 'pdp-dossier' | 'reports'>('dashboard');
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterOrgType, setFilterOrgType] = useState<string>('ALL');
+  const [filterPhase, setFilterPhase] = useState<'ACTIVE' | 'PAST' | 'ALL'>('ACTIVE');
+  const [filterStage, setFilterStage] = useState('ALL');
+  const [filterContract, setFilterContract] = useState('ALL');
 
   useEffect(() => {
     // Raised is the investor capital Finance has confirmed in the project's pools (the pool list carries it).
@@ -144,6 +153,8 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
           description: item.description,
         }));
         setProjects(projectsFromDatabase);
+        const ownIds = new Set(projectsFromDatabase.map((project) => project.id));
+        setPools(pools.filter((pool) => ownIds.has(pool.projectId)));
         // Opened from the dashboard's next step: show that project's record straight away.
         const requested = takeSponsorProjectRequest();
         const match = requested ? projectsFromDatabase.find((item) => item.id === requested) : undefined;
@@ -213,13 +224,18 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
     revenueService.upgradePDPSubscription(sponsorOrgId, plan.id, 'Corporate FPX Bank Transfer');
   };
 
-  const filteredProjects = projects.filter(p => {
-    const matchesSearch = p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          p.orgName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          p.id.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesOrg = filterOrgType === 'ALL' || p.orgType.includes(filterOrgType);
-    return matchesSearch && matchesOrg;
+  const activeProjects = projects.filter(p => !isPast(p));
+  const pastProjects = projects.filter(isPast);
+  const phaseProjects = filterPhase === 'ACTIVE' ? activeProjects : filterPhase === 'PAST' ? pastProjects : projects;
+  const stageOptions = [...new Set(phaseProjects.map(stageLabel))];
+  const contractOptions = [...new Set(phaseProjects.map(p => p.shariahContract))];
+  const needle = searchQuery.trim().toLowerCase();
+  const filteredProjects = phaseProjects.filter(p => {
+    const matchesSearch = !needle || [p.title, p.code ?? '', p.id, p.location].some(value => value.toLowerCase().includes(needle));
+    return matchesSearch && (filterStage === 'ALL' || stageLabel(p) === filterStage) && (filterContract === 'ALL' || p.shariahContract === filterContract);
   });
+  const filtersOn = Boolean(needle) || filterStage !== 'ALL' || filterContract !== 'ALL';
+  const clearFilters = () => { setSearchQuery(''); setFilterStage('ALL'); setFilterContract('ALL'); };
 
   const projectCurrency = editingProject?.currency ?? INITIAL_PDP_COUNTRY_CONFIGS[tenantContext.countryNodeId.replace(/^CN-/, '')]?.primaryCurrency ?? 'MYR';
   if (selectedProject) {
@@ -355,7 +371,6 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
         {[
           { id: 'dashboard', label: 'Sponsor Dashboard', icon: <Building2 className="w-4 h-4" /> },
           { id: 'my-projects', label: `My Projects (${projects.length})`, icon: <Layers className="w-4 h-4" /> },
-          { id: 'history', label: 'Past Project History', icon: <Clock className="w-4 h-4" /> },
           { id: 'pdp-dossier', label: 'PDP KYB Profile & UBOs', icon: <ShieldCheck className="w-4 h-4" /> },
           { id: 'campaigns', label: 'Funding Campaigns', icon: <DollarSign className="w-4 h-4" /> },
           { id: 'reports', label: demo ? 'Reports & Audit Trail' : 'Reports', icon: <PieChart className="w-4 h-4" /> },
@@ -430,57 +445,58 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
         </div>
       )}
 
-      {/* Filter / Search Toolbar */}
-      {(activeTab === 'dashboard' || activeTab === 'my-projects' || activeTab === 'campaigns') && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
-          <div className="relative w-full sm:w-80">
-            <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search FELDA, MARA, RISDA or Project title..."
-              className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none"
-            />
-          </div>
+      {/* Sponsor dashboard: what each live project needs from the sponsor */}
+      {activeTab === 'dashboard' && (
+        <SponsorActionList projects={activeProjects} onOpen={setSelectedProject} onShowAll={() => { setFilterPhase('ACTIVE'); setActiveTab('my-projects'); }} />
+      )}
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+      {/* My Projects: active or past, with filters and search */}
+      {activeTab === 'my-projects' && (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-xs font-bold">
+              {([['ACTIVE', `Active (${activeProjects.length})`], ['PAST', `Past (${pastProjects.length})`], ['ALL', `All (${projects.length})`]] as const).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => { setFilterPhase(id); setFilterStage('ALL'); setFilterContract('ALL'); }}
+                  className={`px-3 py-1.5 rounded-lg cursor-pointer ${filterPhase === id ? 'bg-white dark:bg-slate-900 text-purple-600 shadow-sm' : 'text-slate-500'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="relative flex-1 min-w-[12rem]">
+              <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search your projects by name, code or location"
+                className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none"
+              />
+            </div>
             <Filter className="w-4 h-4 text-slate-400" />
-            <select
-              value={filterOrgType}
-              onChange={(e) => setFilterOrgType(e.target.value)}
-              className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
-            >
-              <option value="ALL">All Entity Types</option>
-              <option value="FELDA">FELDA (Plantations)</option>
-              <option value="FELCRA">FELCRA (Land Dev)</option>
-              <option value="RISDA">RISDA (Rubber)</option>
-              <option value="MARA">MARA (Entrepreneur)</option>
-              <option value="Cooperative">Koperasi / Cooperatives</option>
-              <option value="NGO">NGO / Waqf</option>
+            <select value={filterStage} onChange={(e) => setFilterStage(e.target.value)} aria-label="Stage" className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white">
+              <option value="ALL">All stages</option>
+              {stageOptions.map(stage => <option key={stage} value={stage}>{stage}</option>)}
             </select>
+            <select value={filterContract} onChange={(e) => setFilterContract(e.target.value)} aria-label="Shariah contract" className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white">
+              <option value="ALL">All contracts</option>
+              {contractOptions.map(contract => <option key={contract} value={contract}>{contract}</option>)}
+            </select>
+            {filtersOn && <button type="button" onClick={clearFilters} className="text-xs font-bold text-purple-600 hover:underline cursor-pointer">Clear</button>}
           </div>
+          {filteredProjects.length === 0 && (
+            <p className="text-xs text-slate-500">
+              {filtersOn ? 'No project matches these filters.' : filterPhase === 'PAST' ? 'No past projects yet. Completed and rejected projects show here.' : 'No active projects. Register a project to start.'}
+            </p>
+          )}
         </div>
       )}
 
       {/* Content Area */}
-      {activeTab === 'history' ? (
-        <div className="space-y-4">
-          <div className="rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-            <span className="text-[10px] font-black uppercase tracking-wider text-purple-600">Project History</span>
-            <h2 className="mt-1 text-lg font-black text-slate-900 dark:text-white">Past and current project lifecycle</h2>
-            <p className="mt-1 text-xs text-slate-500">A consolidated record of project status, funding structure and execution progress for this sponsor tenant.</p>
-          </div>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {filteredProjects.map((project) => <div key={project.id} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <div className="flex items-start justify-between gap-3"><div><p className="font-black text-slate-900 dark:text-white">{project.title}</p><p className="mt-1 font-mono text-[10px] text-slate-400">{project.code ?? project.id}</p></div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-black text-slate-700 dark:bg-slate-800 dark:text-slate-200">{project.workflowStage}</span></div>
-              <p className="mt-3 text-xs text-slate-500">{project.shariahContract} · Target MYR {project.targetFunding.toLocaleString()} · {project.country}</p>
-              <div className="mt-3"><ProjectProgressVisual stage={project.workflowStage} compact /></div>
-              <button onClick={() => setSelectedProject(project)} className="mt-3 text-xs font-black text-purple-600 underline">View project record →</button>
-            </div>)}
-          </div>
-        </div>
-      ) : activeTab === 'dashboard' || activeTab === 'my-projects' ? (
+      {activeTab === 'my-projects' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6">
           {filteredProjects.map((p) => {
             const raisedPct = Math.min(100, Math.round((p.raisedFunding / p.targetFunding) * 100));
@@ -504,8 +520,8 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
                     <p className="text-[11px] text-slate-500">{p.orgName} • {p.location}</p>
                   </div>
 
-                  <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/30 whitespace-nowrap">
-                    {p.workflowStage}
+                  <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap border ${p.serverStatus === 'REJECTED' ? 'bg-rose-500/10 text-rose-600 border-rose-500/30' : isPast(p) ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700' : 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30'}`}>
+                    {stageLabel(p)}
                   </span>
                 </div>
 
@@ -563,6 +579,13 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
             );
           })}
         </div>
+      ) : activeTab === 'campaigns' ? (
+        <SponsorCampaigns
+          projects={projects}
+          pools={pools}
+          onOpenProject={setSelectedProject}
+          onLaunchPool={(project) => { setPoolProjectId(project.id); setIsPdpPoolModalOpen(true); }}
+        />
       ) : activeTab === 'reports' && !demo ? (
         <SponsorReportsTab projects={projects} />
       ) : activeTab === 'reports' ? (
