@@ -52,6 +52,13 @@ export const KycApplicationPanel: React.FC<KycApplicationPanelProps> = ({ applic
   const editable = !application || status === 'DRAFT' || status === 'RESUBMISSION_REQUIRED';
   const countryNodeId = application?.countryNodeId ?? authService.getAuthState().session?.user.countryNodeId;
   const expiryNotNeeded = noExpiryReason(countryNodeId, form.idDocumentType, form.dateOfBirth || undefined);
+  const expiryText = (reason: string) => {
+    const none = reason.match(/^Not needed: the (.+) has no expiry date$/);
+    if (none) return t('Not needed: the {card} has no expiry date', { card: none[1] });
+    const permanent = reason.match(/^Not needed: the (.+) is permanent from age (\d+)$/);
+    if (permanent) return t('Not needed: the {card} is permanent from age {age}', { card: permanent[1], age: permanent[2] });
+    return reason;
+  };
   const canStartNew = status === 'REJECTED';
   const required = requiredKycDocuments(form.idDocumentType);
   const uploaded = new Map((application?.documents ?? []).map((document) => [document.documentType, document]));
@@ -80,7 +87,7 @@ export const KycApplicationPanel: React.FC<KycApplicationPanelProps> = ({ applic
       await apiClient.saveMyKycDraft(draftPayload(form));
       await apiClient.uploadMyKycDocument(documentType, file);
       return apiClient.getMyKyc();
-    }, `${KYC_DOCUMENT_LABELS[documentType]} uploaded.`);
+    }, t('{document} uploaded.', { document: t(KYC_DOCUMENT_LABELS[documentType]) }));
   };
 
   const submit = () => run('submit', async () => {
@@ -108,7 +115,7 @@ export const KycApplicationPanel: React.FC<KycApplicationPanelProps> = ({ applic
           {application && <span className="text-[11px] font-mono text-slate-400">{application.applicationNumber}</span>}
           <span className={`px-2.5 py-1 rounded-full text-[11px] font-black ${status ? KYC_STATUS_STYLES[status] : KYC_STATUS_STYLES.DRAFT}`}>
             {status ? t(KYC_STATUS_LABELS[status]) : t('Not started')}
-            {status === 'APPROVED' && application?.kycLevel ? ` · ${KYC_LEVEL_LABELS[application.kycLevel]}` : ''}
+            {status === 'APPROVED' && application?.kycLevel ? ` · ${t(KYC_LEVEL_LABELS[application.kycLevel])}` : ''}
           </span>
         </div>
       </div>
@@ -139,7 +146,7 @@ export const KycApplicationPanel: React.FC<KycApplicationPanelProps> = ({ applic
         <label className="space-y-1.5 text-xs font-bold text-slate-600 dark:text-slate-300">
           <span>{t('Identity document')}</span>
           <select className={inputClass} value={form.idDocumentType} disabled={!editable} onChange={(event) => setForm({ ...form, idDocumentType: event.target.value as KycIdDocumentType })}>
-            {(Object.keys(KYC_ID_DOCUMENT_LABELS) as KycIdDocumentType[]).map((type) => <option key={type} value={type}>{KYC_ID_DOCUMENT_LABELS[type]}</option>)}
+            {(Object.keys(KYC_ID_DOCUMENT_LABELS) as KycIdDocumentType[]).map((type) => <option key={type} value={type}>{t(KYC_ID_DOCUMENT_LABELS[type])}</option>)}
           </select>
         </label>
         <label className="space-y-1.5 text-xs font-bold text-slate-600 dark:text-slate-300">
@@ -154,7 +161,7 @@ export const KycApplicationPanel: React.FC<KycApplicationPanelProps> = ({ applic
         ) : (
           <div className="space-y-1.5 text-xs font-bold text-slate-600 dark:text-slate-300">
             <span>{t('Document expiry date')}</span>
-            <p className="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-sm font-medium text-slate-500 dark:text-slate-400">{expiryNotNeeded}</p>
+            <p className="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-sm font-medium text-slate-500 dark:text-slate-400">{expiryText(expiryNotNeeded)}</p>
           </div>
         )}
         <label className="space-y-1.5 text-xs font-bold text-slate-600 dark:text-slate-300 md:col-span-2">
@@ -172,7 +179,7 @@ export const KycApplicationPanel: React.FC<KycApplicationPanelProps> = ({ applic
           return (
             <div key={documentType} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-2xl border border-slate-200 dark:border-slate-700">
               <div className="text-xs">
-                <div className="font-bold text-slate-800 dark:text-slate-100">{KYC_DOCUMENT_LABELS[documentType]}</div>
+                <div className="font-bold text-slate-800 dark:text-slate-100">{t(KYC_DOCUMENT_LABELS[documentType])}</div>
                 {document
                   ? <button type="button" className="text-emerald-600 hover:underline cursor-pointer" onClick={() => void apiClient.downloadMyKycDocument(document.id).catch((cause) => setError(apiErrorMessage(cause, t('File is unavailable.'))))}>{document.fileName}</button>
                   : <span className="text-slate-400">{t('Not uploaded')}</span>}

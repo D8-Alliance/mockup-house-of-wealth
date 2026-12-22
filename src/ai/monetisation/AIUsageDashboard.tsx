@@ -226,15 +226,15 @@ export const AIUsageDashboard: React.FC<AIUsageDashboardProps> = ({
                 <div>
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-bold text-purple-600 dark:text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded-md">
-                      {op.category}
+                      {t(op.category)}
                     </span>
                     <span className="text-xs font-black text-slate-900 dark:text-white font-mono bg-white dark:bg-slate-800 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
-                      {op.creditCost} Credits
+                      {t('{count} Credits', { count: op.creditCost })}
                     </span>
                   </div>
 
                   <h3 className="font-extrabold text-xs text-slate-900 dark:text-white mt-2 group-hover:text-purple-600 transition-colors">
-                    {op.name}
+                    {t(op.name)}
                   </h3>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed line-clamp-2">
                     {t(op.description)}
@@ -242,7 +242,7 @@ export const AIUsageDashboard: React.FC<AIUsageDashboardProps> = ({
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-slate-200/60 dark:border-slate-800 flex items-center justify-between">
-                  <span className="text-[10px] text-slate-400">~{op.avgExecutionTimeSec}s avg</span>
+                  <span className="text-[10px] text-slate-400">{t('~{sec}s avg', { sec: op.avgExecutionTimeSec })}</span>
                   {exempt ? <span className="text-[10px] font-bold text-emerald-600">{t('Included for staff')}</span> : <button
                     onClick={() => setActiveTestOp(op.key)}
                     className={`px-2.5 py-1.5 rounded-lg font-bold text-[10.5px] flex items-center gap-1 cursor-pointer transition-all ${
@@ -324,10 +324,10 @@ export const AIUsageDashboard: React.FC<AIUsageDashboardProps> = ({
                   <td className="p-3 font-sans">
                     <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                       <span className="w-1.5 h-1.5 rounded-full bg-purple-500" />
-                      {entry.operationName}
+                      {t(entry.operationName)}
                     </div>
                     <span className="text-[10px] text-purple-600 dark:text-purple-400">
-                      {entry.category} • ~{entry.tokensConsumedEstimate} tokens
+                      {t(entry.category)} • {t('~{count} tokens', { count: entry.tokensConsumedEstimate })}
                     </span>
                   </td>
                   <td className="p-3 font-sans text-slate-600 dark:text-slate-300">

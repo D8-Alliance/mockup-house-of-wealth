@@ -28,7 +28,7 @@ export const DashboardOpenNeedsPanel: React.FC<{ setTab: (tab: NavTab) => void; 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="font-black text-slate-900 dark:text-white text-sm flex items-center gap-2">
-            <ClipboardList className="w-5 h-5 text-emerald-600" />Projects looking for assets
+            <ClipboardList className="w-5 h-5 text-emerald-600" />{t('Projects looking for assets')}
             {needs && needs.length > 0 && <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px]">{t('{count} open', { count: needs.length })}</span>}
           </h3>
           <p className="text-[11px] text-slate-500">{t('Delivery partners in your country need these assets. Offer one you have registered, or register it first.')}</p>

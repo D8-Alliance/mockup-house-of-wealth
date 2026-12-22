@@ -300,7 +300,7 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
                   {formData.name}
                 </h1>
                 <span className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-extrabold px-2.5 py-0.5 rounded-full border border-emerald-500/20">
-                  {formData.role}
+                  {t(formData.role)}
                 </span>
               </div>
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-center sm:justify-start gap-2">
@@ -323,7 +323,7 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
               title={t('Manage Wealth Pooling Membership & AI Credits')}
               >
                 <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
-                <span>{userMembership.tier} Plan ({creditBalance.availableCredits} Cr)</span>
+                <span>{t('{tier} Plan ({credits} Cr)', { tier: t(userMembership.tier.charAt(0) + userMembership.tier.slice(1).toLowerCase()), credits: creditBalance.availableCredits })}</span>
               </button>
             )}
             <div className="text-right hidden md:block text-xs">
@@ -559,7 +559,7 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
             <span>{t('Beneficiaries & Estate Instructions')}</span>
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 max-w-2xl">
-            Your heirs, hibah, wasiyyah (or will) and charitable giving are managed on one screen, so the platform knows how your investments and assets pass on. You have {beneficiaries.length} beneficiaries listed.
+            {t('Your heirs, hibah, wasiyyah (or will) and charitable giving are managed on one screen, so the platform knows how your investments and assets pass on. You have {count} beneficiaries listed.', { count: beneficiaries.length })}
           </p>
           <button
             type="button"
