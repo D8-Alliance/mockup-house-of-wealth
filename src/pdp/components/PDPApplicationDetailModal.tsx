@@ -21,6 +21,7 @@ import {
 import { PDPApplication, PDPApplicationStatus } from '../pdpTypes';
 import { pdpService } from '../pdpService';
 import { useRBAC } from '../../rbac/RBACContext';
+import { useT } from '../../mobile/i18n';
 
 interface PDPApplicationDetailModalProps {
   application: PDPApplication | null;
@@ -35,6 +36,7 @@ export const PDPApplicationDetailModal: React.FC<PDPApplicationDetailModalProps>
   onClose,
   onRefresh
 }) => {
+  const { t } = useT();
   const { currentUserId, currentRole } = useRBAC();
   const [activeTab, setActiveTab] = useState<'entity' | 'rep' | 'ubos' | 'docs' | 'bank' | 'compliance' | 'history'>('entity');
   
@@ -124,7 +126,7 @@ export const PDPApplicationDetailModal: React.FC<PDPApplicationDetailModalProps>
                 </span>
               </div>
               <h2 className="text-xl font-black text-slate-900 dark:text-white mt-1">
-                {application.organisationName || 'Draft PDP Application'}
+                {application.organisationName || t('Draft PDP Application')}
               </h2>
             </div>
           </div>
@@ -143,13 +145,13 @@ export const PDPApplicationDetailModal: React.FC<PDPApplicationDetailModalProps>
             onClick={() => setActiveTab('entity')}
             className={`px-3.5 py-2 rounded-xl transition-all cursor-pointer ${activeTab === 'entity' ? 'bg-purple-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
           >
-            Organisation Profile
+            {t('Organisation Profile')}
           </button>
           <button
             onClick={() => setActiveTab('rep')}
             className={`px-3.5 py-2 rounded-xl transition-all cursor-pointer ${activeTab === 'rep' ? 'bg-purple-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
           >
-            Authorised Rep
+            {t('Authorised Rep')}
           </button>
           <button
             onClick={() => setActiveTab('ubos')}
@@ -167,7 +169,7 @@ export const PDPApplicationDetailModal: React.FC<PDPApplicationDetailModalProps>
             onClick={() => setActiveTab('bank')}
             className={`px-3.5 py-2 rounded-xl transition-all cursor-pointer ${activeTab === 'bank' ? 'bg-purple-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
           >
-            Settlement Account
+            {t('Settlement Account')}
           </button>
           <button
             onClick={() => setActiveTab('compliance')}
@@ -188,31 +190,31 @@ export const PDPApplicationDetailModal: React.FC<PDPApplicationDetailModalProps>
           {activeTab === 'entity' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700">
               <div>
-                <span className="text-slate-400 font-bold block">Legal Name</span>
+                <span className="text-slate-400 font-bold block">{t('Legal Name')}</span>
                 <span className="font-extrabold text-sm text-slate-900 dark:text-white">{application.organisationName}</span>
               </div>
               <div>
-                <span className="text-slate-400 font-bold block">Trading / Brand Name</span>
+                <span className="text-slate-400 font-bold block">{t('Trading / Brand Name')}</span>
                 <span className="font-bold text-slate-800 dark:text-slate-200">{application.tradingName || '—'}</span>
               </div>
               <div>
-                <span className="text-slate-400 font-bold block">Registration Number</span>
+                <span className="text-slate-400 font-bold block">{t('Registration Number')}</span>
                 <span className="font-mono font-bold text-purple-600 dark:text-purple-400">{application.registrationNumber}</span>
               </div>
               <div>
-                <span className="text-slate-400 font-bold block">Entity Type</span>
+                <span className="text-slate-400 font-bold block">{t('Entity Type')}</span>
                 <span className="font-bold text-slate-800 dark:text-slate-200">{application.pdpType}</span>
               </div>
               <div>
-                <span className="text-slate-400 font-bold block">Business Category</span>
+                <span className="text-slate-400 font-bold block">{t('Business Category')}</span>
                 <span className="font-bold text-slate-800 dark:text-slate-200">{application.businessCategory}</span>
               </div>
               <div>
-                <span className="text-slate-400 font-bold block">Tax ID Number</span>
+                <span className="text-slate-400 font-bold block">{t('Tax ID Number')}</span>
                 <span className="font-mono text-slate-800 dark:text-slate-200">{application.taxIdentificationNumber}</span>
               </div>
               <div className="sm:col-span-2">
-                <span className="text-slate-400 font-bold block">Registered Address</span>
+                <span className="text-slate-400 font-bold block">{t('Registered Address')}</span>
                 <span className="text-slate-700 dark:text-slate-300">{application.registeredAddress}</span>
               </div>
             </div>
@@ -221,27 +223,27 @@ export const PDPApplicationDetailModal: React.FC<PDPApplicationDetailModalProps>
           {activeTab === 'rep' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700">
               <div>
-                <span className="text-slate-400 font-bold block">Full Name</span>
+                <span className="text-slate-400 font-bold block">{t('Full Name')}</span>
                 <span className="font-extrabold text-sm text-slate-900 dark:text-white">{application.representative?.fullName}</span>
               </div>
               <div>
-                <span className="text-slate-400 font-bold block">Position / Title</span>
+                <span className="text-slate-400 font-bold block">{t('Position / Title')}</span>
                 <span className="font-bold text-slate-800 dark:text-slate-200">{application.representative?.position}</span>
               </div>
               <div>
-                <span className="text-slate-400 font-bold block">Nationality</span>
+                <span className="text-slate-400 font-bold block">{t('Nationality')}</span>
                 <span className="font-bold text-slate-800 dark:text-slate-200">{application.representative?.nationality}</span>
               </div>
               <div>
-                <span className="text-slate-400 font-bold block">ID / Passport Number</span>
+                <span className="text-slate-400 font-bold block">{t('ID / Passport Number')}</span>
                 <span className="font-mono font-bold text-purple-600">{application.representative?.idPassportNumber}</span>
               </div>
               <div>
-                <span className="text-slate-400 font-bold block">Corporate Email</span>
+                <span className="text-slate-400 font-bold block">{t('Corporate Email')}</span>
                 <span className="text-slate-800 dark:text-slate-200">{application.representative?.email}</span>
               </div>
               <div>
-                <span className="text-slate-400 font-bold block">Mobile Phone</span>
+                <span className="text-slate-400 font-bold block">{t('Mobile Phone')}</span>
                 <span className="text-slate-800 dark:text-slate-200">{application.representative?.mobile}</span>
               </div>
             </div>
@@ -258,10 +260,10 @@ export const PDPApplicationDetailModal: React.FC<PDPApplicationDetailModalProps>
                     </p>
                   </div>
                   <div className="text-right">
-                    <span className="text-sm font-black text-purple-600 dark:text-purple-400">{ubo.ownershipPercentage}% Equity</span>
+                    <span className="text-sm font-black text-purple-600 dark:text-purple-400">{t('{pct}% Equity', { pct: ubo.ownershipPercentage })}</span>
                     <div className="flex gap-1 mt-0.5 justify-end">
-                      {ubo.isDirector && <span className="px-1.5 py-0.5 rounded text-[9px] bg-slate-200 dark:bg-slate-700">Director</span>}
-                      {ubo.isAuthorisedSignatory && <span className="px-1.5 py-0.5 rounded text-[9px] bg-purple-100 dark:bg-purple-950 text-purple-600">Signatory</span>}
+                      {ubo.isDirector && <span className="px-1.5 py-0.5 rounded text-[9px] bg-slate-200 dark:bg-slate-700">{t('Director')}</span>}
+                      {ubo.isAuthorisedSignatory && <span className="px-1.5 py-0.5 rounded text-[9px] bg-purple-100 dark:bg-purple-950 text-purple-600">{t('Signatory')}</span>}
                     </div>
                   </div>
                 </div>
@@ -292,8 +294,8 @@ export const PDPApplicationDetailModal: React.FC<PDPApplicationDetailModalProps>
                     <button
                       type="button"
                       onClick={() => handleDocumentDownload(doc.title, doc.fileUrl)}
-                      title={`Download ${doc.title}`}
-                      aria-label={`Download ${doc.title}`}
+                      title={t('Download {name}', { name: doc.title })}
+                      aria-label={t('Download {name}', { name: doc.title })}
                       className="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
                     >
                       <Download className="w-4 h-4" />
@@ -307,27 +309,27 @@ export const PDPApplicationDetailModal: React.FC<PDPApplicationDetailModalProps>
           {activeTab === 'bank' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700">
               <div>
-                <span className="text-slate-400 font-bold block">Bank Name</span>
+                <span className="text-slate-400 font-bold block">{t('Bank Name')}</span>
                 <span className="font-extrabold text-sm text-slate-900 dark:text-white">{application.bankInfo?.bankName}</span>
               </div>
               <div>
-                <span className="text-slate-400 font-bold block">Account Holder Name</span>
+                <span className="text-slate-400 font-bold block">{t('Account Holder Name')}</span>
                 <span className="font-bold text-slate-800 dark:text-slate-200">{application.bankInfo?.accountHolderName}</span>
               </div>
               <div>
-                <span className="text-slate-400 font-bold block">Account Number</span>
+                <span className="text-slate-400 font-bold block">{t('Account Number')}</span>
                 <span className="font-mono font-bold text-purple-600">{application.bankInfo?.accountNumber}</span>
               </div>
               <div>
-                <span className="text-slate-400 font-bold block">SWIFT / BIC Code</span>
+                <span className="text-slate-400 font-bold block">{t('SWIFT / BIC Code')}</span>
                 <span className="font-mono text-slate-800 dark:text-slate-200">{application.bankInfo?.swiftBicCode}</span>
               </div>
               <div>
-                <span className="text-slate-400 font-bold block">Settlement Method</span>
+                <span className="text-slate-400 font-bold block">{t('Settlement Method')}</span>
                 <span className="font-bold text-slate-800 dark:text-slate-200">{application.bankInfo?.settlementMethod}</span>
               </div>
               <div>
-                <span className="text-slate-400 font-bold block">Settlement Currency</span>
+                <span className="text-slate-400 font-bold block">{t('Settlement Currency')}</span>
                 <span className="font-bold text-purple-600">{application.bankInfo?.currency}</span>
               </div>
             </div>
@@ -337,19 +339,19 @@ export const PDPApplicationDetailModal: React.FC<PDPApplicationDetailModalProps>
             <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
               <div className="flex items-center gap-2 text-emerald-600 font-bold">
                 <CheckCircle2 className="w-4 h-4" />
-                <span>AML / CFT Statutory Compliance Declaration: Active</span>
+                <span>{t('AML / CFT Statutory Compliance Declaration: Active')}</span>
               </div>
               <div className="flex items-center gap-2 text-emerald-600 font-bold">
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Legitimate Source of Capital & Assets Certified</span>
+                <span>{t('Legitimate Source of Capital & Assets Certified')}</span>
               </div>
               <div className="flex items-center gap-2 text-emerald-600 font-bold">
                 <CheckCircle2 className="w-4 h-4" />
-                <span>AAOIFI Shariah Governance Non-Interest Compliance Certified</span>
+                <span>{t('AAOIFI Shariah Governance Non-Interest Compliance Certified')}</span>
               </div>
               <div className="flex items-center gap-2 text-emerald-600 font-bold">
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Global Sanctions (OFAC / UN) Negative List Clearance Attested</span>
+                <span>{t('Global Sanctions (OFAC / UN) Negative List Clearance Attested')}</span>
               </div>
               {application.compliance?.declaredAt && (
                 <p className="text-[11px] text-slate-400 pt-2 border-t border-slate-200 dark:border-slate-700">
@@ -368,7 +370,7 @@ export const PDPApplicationDetailModal: React.FC<PDPApplicationDetailModalProps>
                     <span className="text-[10px] text-slate-400 font-mono">{h.timestamp}</span>
                   </div>
                   <p className="text-slate-700 dark:text-slate-300 font-medium">{h.reason}</p>
-                  <span className="text-[10px] text-slate-500 block">Actor: {h.changedByUserId} ({h.changedByRole})</span>
+                  <span className="text-[10px] text-slate-500 block">{t('Actor:')} {h.changedByUserId} ({h.changedByRole})</span>
                 </div>
               ))}
             </div>
@@ -385,7 +387,7 @@ export const PDPApplicationDetailModal: React.FC<PDPApplicationDetailModalProps>
                   className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-md"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Approve & Activate PDP</span>
+                  <span>{t('Approve & Activate PDP')}</span>
                 </button>
               )}
 
@@ -395,7 +397,7 @@ export const PDPApplicationDetailModal: React.FC<PDPApplicationDetailModalProps>
                   className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-md"
                 >
                   <XCircle className="w-4 h-4" />
-                  <span>Reject Application</span>
+                  <span>{t('Reject Application')}</span>
                 </button>
               )}
 
@@ -404,7 +406,7 @@ export const PDPApplicationDetailModal: React.FC<PDPApplicationDetailModalProps>
                 className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-md"
               >
                 <MessageSquare className="w-4 h-4" />
-                <span>Request Additional Info</span>
+                <span>{t('Request Additional Info')}</span>
               </button>
 
               {application.status === 'ACTIVE' && (
@@ -413,7 +415,7 @@ export const PDPApplicationDetailModal: React.FC<PDPApplicationDetailModalProps>
                   className="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-md"
                 >
                   <Lock className="w-4 h-4" />
-                  <span>Suspend Account</span>
+                  <span>{t('Suspend Account')}</span>
                 </button>
               )}
 
@@ -423,7 +425,7 @@ export const PDPApplicationDetailModal: React.FC<PDPApplicationDetailModalProps>
                   className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-md"
                 >
                   <RotateCcw className="w-4 h-4" />
-                  <span>Reactivate Account</span>
+                  <span>{t('Reactivate Account')}</span>
                 </button>
               )}
             </div>
@@ -442,21 +444,21 @@ export const PDPApplicationDetailModal: React.FC<PDPApplicationDetailModalProps>
           <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
             <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4">
               <h4 className="font-extrabold text-base text-slate-900 dark:text-white">
-                {decisionModal === 'APPROVE' && 'Confirm PDP Approval & Activation'}
-                {decisionModal === 'REJECT' && 'Reject PDP Application'}
-                {decisionModal === 'REQUEST_INFO' && 'Request Additional Information / Re-upload'}
-                {decisionModal === 'SUSPEND' && 'Suspend PDP Portal Access'}
-                {decisionModal === 'REACTIVATE' && 'Reactivate PDP Account'}
+                {decisionModal === 'APPROVE' && t('Confirm PDP Approval & Activation')}
+                {decisionModal === 'REJECT' && t('Reject PDP Application')}
+                {decisionModal === 'REQUEST_INFO' && t('Request Additional Information / Re-upload')}
+                {decisionModal === 'SUSPEND' && t('Suspend PDP Portal Access')}
+                {decisionModal === 'REACTIVATE' && t('Reactivate PDP Account')}
               </h4>
 
               <div className="space-y-2 text-xs">
                 <label className="block font-bold text-slate-700 dark:text-slate-300">
-                  {decisionModal === 'APPROVE' ? 'Approval Audit Note (Optional)' : 'Reviewer Note / Reason *'}
+                  {decisionModal === 'APPROVE' ? t('Approval Audit Note (Optional)') : t('Reviewer Note / Reason *')}
                 </label>
                 <textarea
                   rows={3}
                   required={decisionModal !== 'APPROVE'}
-                  placeholder="Provide detailed compliance audit findings or requested documents..."
+                  placeholder={t('Provide detailed compliance audit findings or requested documents...')}
                   value={decisionComment}
                   onChange={e => setDecisionComment(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
@@ -474,27 +476,27 @@ export const PDPApplicationDetailModal: React.FC<PDPApplicationDetailModalProps>
 
                 {decisionModal === 'APPROVE' && (
                   <button onClick={handleApprove} className="px-4 py-2 rounded-xl bg-emerald-600 text-white font-black text-xs">
-                    Confirm Approval
+                    {t('Confirm Approval')}
                   </button>
                 )}
                 {decisionModal === 'REJECT' && (
                   <button onClick={handleReject} className="px-4 py-2 rounded-xl bg-red-600 text-white font-black text-xs">
-                    Confirm Rejection
+                    {t('Confirm Rejection')}
                   </button>
                 )}
                 {decisionModal === 'REQUEST_INFO' && (
                   <button onClick={handleRequestInfo} className="px-4 py-2 rounded-xl bg-amber-600 text-white font-black text-xs">
-                    Send Request
+                    {t('Send Request')}
                   </button>
                 )}
                 {decisionModal === 'SUSPEND' && (
                   <button onClick={handleSuspend} className="px-4 py-2 rounded-xl bg-slate-800 text-white font-black text-xs">
-                    Suspend PDP
+                    {t('Suspend PDP')}
                   </button>
                 )}
                 {decisionModal === 'REACTIVATE' && (
                   <button onClick={handleReactivate} className="px-4 py-2 rounded-xl bg-emerald-600 text-white font-black text-xs">
-                    Reactivate PDP
+                    {t('Reactivate PDP')}
                   </button>
                 )}
               </div>

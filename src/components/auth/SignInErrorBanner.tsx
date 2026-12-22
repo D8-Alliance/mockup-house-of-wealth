@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { useRBAC } from '../../rbac/RBACContext';
+import { useT } from '../../mobile/i18n';
 
 /** Plain-language explanations for the reasons the API gives when it refuses a sign-in. */
 const EXPLANATIONS: { match: RegExp; text: string }[] = [
@@ -14,19 +15,21 @@ const EXPLANATIONS: { match: RegExp; text: string }[] = [
 
 /** Shows why the last sign-in was refused, instead of silently returning to the home page. */
 export const SignInErrorBanner: React.FC = () => {
+  const { t } = useT();
   const { signInError, clearSignInError } = useRBAC();
   if (!signInError) return null;
   const explanation = EXPLANATIONS.find(item => item.match.test(signInError))?.text ?? 'The sign-in could not be completed. Please try again, or tell an administrator.';
+  const explanationText = t(explanation);
   return (
     <div role="alert" className="w-full bg-rose-50 dark:bg-rose-950/40 border-b border-rose-200 dark:border-rose-900 px-4 py-3">
       <div className="max-w-600 mx-auto flex items-start gap-3 text-sm">
         <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
         <div className="flex-1 min-w-0">
-          <p className="font-bold text-rose-800 dark:text-rose-200">Sign-in was not completed</p>
-          <p className="text-rose-700 dark:text-rose-300">{explanation}</p>
-          <p className="text-xs text-rose-600/80 dark:text-rose-400/80 mt-0.5 wrap-break-word">Reason from the server: {signInError}</p>
+          <p className="font-bold text-rose-800 dark:text-rose-200">{t('Sign-in was not completed')}</p>
+          <p className="text-rose-700 dark:text-rose-300">{explanationText}</p>
+          <p className="text-xs text-rose-600/80 dark:text-rose-400/80 mt-0.5 wrap-break-word">{t('Reason from the server:')} {signInError}</p>
         </div>
-        <button type="button" onClick={clearSignInError} aria-label="Dismiss" className="p-1 rounded-lg text-rose-500 hover:bg-rose-100 dark:hover:bg-rose-900/50">
+        <button type="button" onClick={clearSignInError} aria-label={t('Dismiss')} className="p-1 rounded-lg text-rose-500 hover:bg-rose-100 dark:hover:bg-rose-900/50">
           <X className="w-4 h-4" />
         </button>
       </div>

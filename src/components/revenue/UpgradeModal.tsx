@@ -15,6 +15,7 @@ import {
 import { MembershipPlan, BillingInterval } from '../../revenue/revenueTypes';
 import { apiErrorMessage, BackendMembershipStatus } from '../../services/apiClient';
 import { useSimulatedPaymentsAllowed } from '../../revenue/usePaymentOptions';
+import { useT } from '../../mobile/i18n';
 
 interface UpgradeModalProps {
   plan: MembershipPlan;
@@ -43,6 +44,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
   onClose,
   onConfirm
 }) => {
+  const { t } = useT();
   const [step, setStep] = useState<1 | 2 | 3>(1); // 1: Summary & Features, 2: Interval & Pricing, 3: Mock Checkout & Confirm
   const [billingInterval, setBillingInterval] = useState<BillingInterval>(initialInterval);
   const [pickedMethod, setSelectedMethod] = useState<'card' | 'wallet' | 'fpx' | 'isdb'>('fpx');
@@ -80,7 +82,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
       try {
         await onConfirm(plan.id, billingInterval, fullyCoveredByCredits ? 'AI_CREDITS' : 'TOYYIBPAY', split.credits);
       } catch (cause) {
-        setError(apiErrorMessage(cause, 'Unable to start ToyyibPay checkout.'));
+        setError(apiErrorMessage(cause, t('Unable to start ToyyibPay checkout.')));
       } finally {
         setIsProcessing(false);
       }
@@ -95,7 +97,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
         if (selectedMethod === 'isdb') methodTitle = 'Demo IsDB clearing (no charge)';
         onConfirm(plan.id, billingInterval, methodTitle, split.credits).catch((cause) => {
           setIsSuccess(false);
-          setError(apiErrorMessage(cause, 'Unable to activate the plan.'));
+          setError(apiErrorMessage(cause, t('Unable to activate the plan.')));
         });
       }, 900);
     }, 1200);
@@ -115,16 +117,16 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
           <div className="flex items-center gap-1.5 text-xs font-bold">
             <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${step >= 1 ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'}`}>1</span>
-            <span className={step === 1 ? 'text-slate-900 dark:text-white font-bold' : 'text-slate-400'}>Plan Summary</span>
+            <span className={step === 1 ? 'text-slate-900 dark:text-white font-bold' : 'text-slate-400'}>{t('Plan Summary')}</span>
             <span className="text-slate-300 mx-1">›</span>
             <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${step >= 2 ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'}`}>2</span>
-            <span className={step === 2 ? 'text-slate-900 dark:text-white font-bold' : 'text-slate-400'}>Pricing</span>
+            <span className={step === 2 ? 'text-slate-900 dark:text-white font-bold' : 'text-slate-400'}>{t('Pricing')}</span>
             <span className="text-slate-300 mx-1">›</span>
             <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${step === 3 ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'}`}>3</span>
-            <span className={step === 3 ? 'text-slate-900 dark:text-white font-bold' : 'text-slate-400'}>Checkout</span>
+            <span className={step === 3 ? 'text-slate-900 dark:text-white font-bold' : 'text-slate-400'}>{t('Checkout')}</span>
           </div>
           <span className="text-[10px] uppercase font-bold text-emerald-600 bg-emerald-500/10 px-2 py-0.5 rounded-full">
-            Mock Upgrade Flow
+            {t('Mock Upgrade Flow')}
           </span>
         </div>
 
@@ -133,23 +135,23 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
           <div className="space-y-5">
             <div>
               <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                {plan.name} Overview
+                {t('{plan} Overview', { plan: t(plan.name) })}
               </h2>
               <p className="text-xs text-slate-500 mt-1">
-                {plan.description}
+                {t(plan.description)}
               </p>
             </div>
 
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Monthly AI Utility Allowance</span>
+                <span className="text-xs font-bold text-slate-700 dark:text-slate-300">{t('Monthly AI Utility Allowance')}</span>
                 <span className="text-xs font-mono font-black text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded-lg">
                   {plan.aiCreditsMonthly} Credits / mo
                 </span>
               </div>
               
               <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-700/60 text-xs">
-                <div className="text-[10px] uppercase font-black text-slate-400 tracking-wider">Key Entitlements:</div>
+                <div className="text-[10px] uppercase font-black text-slate-400 tracking-wider">{t('Key Entitlements:')}</div>
                 {plan.featureAccess.map((feat, idx) => (
                   <div key={idx} className="flex items-start gap-2 text-slate-700 dark:text-slate-300 text-xs">
                     <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
@@ -164,7 +166,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
                 onClick={() => setStep(2)}
                 className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-emerald-500/20 flex items-center gap-1.5 cursor-pointer"
               >
-                <span>Continue to Pricing</span>
+                <span>{t('Continue to Pricing')}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -176,10 +178,10 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
           <div className="space-y-5">
             <div>
               <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                Select Billing Interval
+                {t('Select Billing Interval')}
               </h2>
               <p className="text-xs text-slate-500 mt-1">
-                Choose between monthly flexibility or annual savings.
+                {t('Choose between monthly flexibility or annual savings.')}
               </p>
             </div>
 
@@ -193,11 +195,11 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
                     : 'border-slate-200 dark:border-slate-700'
                 }`}
               >
-                <div className="text-xs font-bold text-slate-500">Monthly Plan</div>
+                <div className="text-xs font-bold text-slate-500">{t('Monthly Plan')}</div>
                 <div className="text-xl font-black text-slate-900 dark:text-white mt-1">
                   {isCustom ? 'Custom' : `RM ${plan.monthlyPriceMYR}`}
                 </div>
-                <div className="text-[10px] text-slate-400">Billed every month</div>
+                <div className="text-[10px] text-slate-400">{t('Billed every month')}</div>
               </button>
 
               <button
@@ -210,14 +212,14 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
                 }`}
               >
                 <span className="absolute -top-2.5 right-3 px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-emerald-600 text-white">
-                  Save 17%
+                  {t('Save 17%')}
                 </span>
-                <div className="text-xs font-bold text-slate-500">Annual Plan</div>
+                <div className="text-xs font-bold text-slate-500">{t('Annual Plan')}</div>
                 <div className="text-xl font-black text-slate-900 dark:text-white mt-1">
                   {isCustom ? 'Custom' : `RM ${Math.round(plan.annualPriceMYR / 12)}/mo`}
                 </div>
                 <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
-                  {isCustom ? 'Custom SLA' : `RM ${plan.annualPriceMYR} billed yearly`}
+                  {isCustom ? t('Custom SLA') : t('RM {price} billed yearly', { price: plan.annualPriceMYR })}
                 </div>
               </button>
             </div>
@@ -227,13 +229,13 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
                 onClick={() => setStep(1)}
                 className="px-4 py-2.5 text-slate-500 hover:text-slate-700 font-bold text-xs cursor-pointer"
               >
-                Back
+                {t('Back')}
               </button>
               <button
                 onClick={() => setStep(3)}
                 className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-emerald-500/20 flex items-center gap-1.5 cursor-pointer"
               >
-                <span>Proceed to Mock Checkout</span>
+                <span>{t('Proceed to Mock Checkout')}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -245,17 +247,17 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
           <div className="space-y-5">
             <div className="space-y-1">
               <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
-                Checkout
+                {t('Checkout')}
               </h2>
               <p className="text-xs text-slate-500">
-                Review subscription terms and choose how to pay.
+                {t('Review subscription terms and choose how to pay.')}
               </p>
             </div>
 
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 flex justify-between items-center">
               <div>
-                <h4 className="font-black text-slate-900 dark:text-white text-sm">{plan.name}</h4>
-                <span className="text-xs text-slate-500 capitalize">{billingInterval} Billing ({plan.aiCreditsMonthly} AI Credits/mo)</span>
+                <h4 className="font-black text-slate-900 dark:text-white text-sm">{t(plan.name)}</h4>
+                <span className="text-xs text-slate-500 capitalize">{t(billingInterval === 'monthly' ? 'Monthly Billing ({count} AI Credits/mo)' : 'Annual Billing ({count} AI Credits/mo)', { count: plan.aiCreditsMonthly })}</span>
               </div>
               <div className="text-right">
                 <div className="text-xl font-black text-emerald-600 dark:text-emerald-400">
@@ -270,8 +272,8 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
                 <label className="flex items-start gap-2.5 cursor-pointer">
                   <input type="checkbox" checked={useCredits} onChange={(event) => toggleCredits(event.target.checked)} className="mt-0.5 accent-purple-600" />
                   <span>
-                    <span className="block text-xs font-black text-slate-900 dark:text-white">Use my purchased AI credits</span>
-                    <span className="block text-[11px] text-slate-500">{availableCredits.toLocaleString()} credits available · 1 credit = RM {creditRate.toFixed(2)}. Monthly allowance credits cannot be used.</span>
+                    <span className="block text-xs font-black text-slate-900 dark:text-white">{t('Use my purchased AI credits')}</span>
+                    <span className="block text-[11px] text-slate-500">{t('{count} credits available · 1 credit = RM {rate}. Monthly allowance credits cannot be used.', { count: availableCredits.toLocaleString(), rate: creditRate.toFixed(2) })}</span>
                   </span>
                 </label>
                 {useCredits && (
@@ -284,12 +286,12 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
                       onChange={(event) => setCreditsRequested(Math.max(0, Math.min(maxUsefulCredits, Math.floor(Number(event.target.value) || 0))))}
                       className="w-28 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-mono"
                     />
-                    <button type="button" onClick={() => setCreditsRequested(maxUsefulCredits)} className="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-bold cursor-pointer">Max</button>
-                    <span className="text-[11px] text-purple-700 dark:text-purple-300 font-bold">−RM {split.creditValue.toFixed(2)} ({split.credits} credits)</span>
+                    <button type="button" onClick={() => setCreditsRequested(maxUsefulCredits)} className="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-bold cursor-pointer">{t('Max')}</button>
+                    <span className="text-[11px] text-purple-700 dark:text-purple-300 font-bold">−RM {split.creditValue.toFixed(2)} ({t('{count} credits', { count: split.credits })})</span>
                   </div>
                 )}
                 {useCredits && split.credits < Math.min(creditsRequested, maxUsefulCredits) && (
-                  <p className="text-[10px] text-slate-500">Adjusted to {split.credits} credits so the remaining RM {split.cash.toFixed(2)} meets ToyyibPay's RM 1 minimum.</p>
+                  <p className="text-[10px] text-slate-500">{t('Adjusted to {count} credits so the remaining RM {amount} meets ToyyibPay\'s RM 1 minimum.', { count: split.credits, amount: split.cash.toFixed(2) })}</p>
                 )}
               </div>
             )}
@@ -317,28 +319,28 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
                     {method.icon}
                     {selectedMethod === method.id && <div className="w-2 h-2 rounded-full bg-emerald-500" />}
                   </div>
-                  <div className="text-xs font-bold text-slate-900 dark:text-white">{method.name}</div>
-                  <div className="text-[10px] text-slate-400">{method.desc}</div>
+                  <div className="text-xs font-bold text-slate-900 dark:text-white">{t(method.name)}</div>
+                  <div className="text-[10px] text-slate-400">{t(method.desc)}</div>
                 </button>
               ))}
             </div>}
 
             {!isCustom && (
               <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs space-y-1.5">
-                <div className="flex justify-between text-slate-600 dark:text-slate-300"><span>Plan price</span><span className="font-mono">RM {priceMYR.toFixed(2)}</span></div>
-                {split.credits > 0 && <div className="flex justify-between text-purple-700 dark:text-purple-300"><span>AI credits applied ({split.credits})</span><span className="font-mono">−RM {split.creditValue.toFixed(2)}</span></div>}
-                {feeApplies && <div className="flex justify-between text-slate-600 dark:text-slate-300"><span>FPX fee (charged by ToyyibPay)</span><span className="font-mono">RM {fpxFee.toFixed(2)}</span></div>}
-                <div className="flex justify-between pt-1.5 border-t border-slate-200 dark:border-slate-700 font-black text-slate-900 dark:text-white"><span>{fullyCoveredByCredits ? 'Paid with AI credits' : 'Total to pay'}</span><span className="font-mono">RM {totalCharged.toFixed(2)}</span></div>
+                <div className="flex justify-between text-slate-600 dark:text-slate-300"><span>{t('Plan price')}</span><span className="font-mono">RM {priceMYR.toFixed(2)}</span></div>
+                {split.credits > 0 && <div className="flex justify-between text-purple-700 dark:text-purple-300"><span>{t('AI credits applied ({count})', { count: split.credits })}</span><span className="font-mono">−RM {split.creditValue.toFixed(2)}</span></div>}
+                {feeApplies && <div className="flex justify-between text-slate-600 dark:text-slate-300"><span>{t('FPX fee (charged by ToyyibPay)')}</span><span className="font-mono">RM {fpxFee.toFixed(2)}</span></div>}
+                <div className="flex justify-between pt-1.5 border-t border-slate-200 dark:border-slate-700 font-black text-slate-900 dark:text-white"><span>{fullyCoveredByCredits ? t('Paid with AI credits') : t('Total to pay')}</span><span className="font-mono">RM {totalCharged.toFixed(2)}</span></div>
               </div>
             )}
 
             <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-800 dark:text-amber-300 flex items-start gap-2">
               <Lock className="w-4 h-4 shrink-0 mt-0.5" />
               {fullyCoveredByCredits
-                ? <span><strong>AI credits:</strong> The plan activates immediately and {split.credits} purchased credits are deducted.</span>
+                ? <span><strong>{t('AI credits:')}</strong> {t('The plan activates immediately and {count} purchased credits are deducted.', { count: split.credits })}</span>
                 : selectedMethod === 'fpx'
-                  ? <span><strong>ToyyibPay:</strong> You will be redirected to ToyyibPay. The plan activates after the payment is confirmed.{split.credits > 0 ? ' Your credits are held now and returned if the payment fails or is cancelled.' : ''}</span>
-                  : <span><strong>Demo payment:</strong> Nothing is charged. The plan activates immediately and the transaction is marked DEMO.</span>}
+                  ? <span><strong>{t('ToyyibPay:')}</strong> {t('You will be redirected to ToyyibPay. The plan activates after the payment is confirmed.')}{split.credits > 0 ? ` ${t('Your credits are held now and returned if the payment fails or is cancelled.')}` : ''}</span>
+                  : <span><strong>{t('Demo payment:')}</strong> {t('Nothing is charged. The plan activates immediately and the transaction is marked DEMO.')}</span>}
             </div>
 
             {error && (
@@ -352,7 +354,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
                 onClick={() => setStep(2)}
                 className="px-4 py-2.5 text-slate-500 hover:text-slate-700 font-bold text-xs cursor-pointer"
               >
-                Back
+                {t('Back')}
               </button>
               <button
                 onClick={() => void handleCheckout()}
@@ -360,11 +362,11 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
                 className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 {isProcessing ? (
-                  <span>{fullyCoveredByCredits ? 'Activating...' : selectedMethod === 'fpx' ? 'Redirecting to ToyyibPay...' : 'Activating demo...'}</span>
+                  <span>{fullyCoveredByCredits ? t('Activating...') : selectedMethod === 'fpx' ? t('Redirecting to ToyyibPay...') : t('Activating demo...')}</span>
                 ) : isSuccess ? (
-                  <span className="flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4" /> Activated!</span>
+                  <span className="flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4" /> {t('Activated!')}</span>
                 ) : (
-                  <span>{fullyCoveredByCredits ? `Pay with ${split.credits} AI credits` : selectedMethod === 'fpx' ? `Pay RM ${totalCharged.toFixed(2)} with ToyyibPay` : 'Confirm & Activate'}</span>
+                  <span>{fullyCoveredByCredits ? t('Pay with {count} AI credits', { count: split.credits }) : selectedMethod === 'fpx' ? t('Pay RM {amount} with ToyyibPay', { amount: totalCharged.toFixed(2) }) : t('Confirm & Activate')}</span>
                 )}
               </button>
             </div>

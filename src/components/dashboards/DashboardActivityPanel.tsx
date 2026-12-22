@@ -51,7 +51,7 @@ export const DashboardActivityPanel: React.FC<{ setTab: (tab: NavTab) => void }>
                     <span className="min-w-0 flex-1">
                       <span className={`block text-xs ${item.readAt ? 'text-slate-600 dark:text-slate-300' : 'font-bold text-slate-900 dark:text-white'}`}>{serverText(item.title)}</span>
                       <span className="block text-[11px] text-slate-500 line-clamp-2">{serverText(item.message)}</span>
-                      <span className="block text-[10px] text-slate-400">{timeAgo(item.createdAt)}</span>
+                      <span className="block text-[10px] text-slate-400">{timeAgo(item.createdAt, t)}</span>
                     </span>
                     {linked && <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 mt-1" />}
                   </button>

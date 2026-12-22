@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { PDPApplication, PDPDocument } from '../pdpTypes';
 import { pdpService } from '../pdpService';
+import { useT } from '../../mobile/i18n';
 
 interface StepProps {
   formData: Partial<PDPApplication>;
@@ -28,6 +29,7 @@ interface StepProps {
 
 // STEP 6: KYB Status Overview
 export const Step6KYBStatus: React.FC<StepProps> = ({ formData }) => {
+  const { t } = useT();
   const steps = [
     { title: 'Identity & Entity Profile', status: formData.organisationName ? 'COMPLETED' : 'PENDING' },
     { title: 'Representative Authorization', status: formData.representative?.fullName ? 'COMPLETED' : 'PENDING' },
@@ -40,8 +42,8 @@ export const Step6KYBStatus: React.FC<StepProps> = ({ formData }) => {
   return (
     <div className="space-y-4 animate-fadeIn text-xs">
       <div>
-        <h4 className="text-sm font-black text-slate-900 dark:text-white">KYB Verification Status Tracker</h4>
-        <p className="text-slate-500">Real-time validation of your PDP onboarding dossier.</p>
+        <h4 className="text-sm font-black text-slate-900 dark:text-white">{t('KYB Verification Status Tracker')}</h4>
+        <p className="text-slate-500">{t('Real-time validation of your PDP onboarding dossier.')}</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -61,14 +63,14 @@ export const Step6KYBStatus: React.FC<StepProps> = ({ formData }) => {
                   <Check className="w-3.5 h-3.5" />
                 </div>
                 <div>
-                  <h5 className="font-bold text-slate-900 dark:text-white">{st.title}</h5>
-                  <span className="text-[10px] text-slate-500">Stage {idx + 1} of 6</span>
+                  <h5 className="font-bold text-slate-900 dark:text-white">{t(st.title)}</h5>
+                  <span className="text-[10px] text-slate-500">{t('Stage {stage} of 6', { stage: idx + 1 })}</span>
                 </div>
               </div>
               <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
                 isDone ? 'bg-emerald-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
               }`}>
-                {st.status}
+                {t(st.status.replace('_', ' ').toLowerCase())}
               </span>
             </div>
           );
@@ -78,9 +80,9 @@ export const Step6KYBStatus: React.FC<StepProps> = ({ formData }) => {
       <div className="bg-purple-50 dark:bg-purple-950/30 p-4 rounded-2xl border border-purple-200 dark:border-purple-800 flex items-center gap-3">
         <ShieldCheck className="w-6 h-6 text-purple-600 dark:text-purple-400 shrink-0" />
         <div>
-          <h5 className="font-extrabold text-purple-900 dark:text-purple-200">Dual-Key Governance Verification</h5>
+          <h5 className="font-extrabold text-purple-900 dark:text-purple-200">{t('Dual-Key Governance Verification')}</h5>
           <p className="text-purple-700 dark:text-purple-300 text-[11px] mt-0.5">
-            Upon submission, compliance screening (AML/CFT & Sanctions) is executed before Country Admin final authorization.
+            {t('Upon submission, compliance screening (AML/CFT & Sanctions) is executed before Country Admin final authorization.')}
           </p>
         </div>
       </div>
@@ -90,6 +92,7 @@ export const Step6KYBStatus: React.FC<StepProps> = ({ formData }) => {
 
 // STEP 7: Document Upload (Country & PDP-Type Aware)
 export const Step7Documents: React.FC<StepProps> = ({ formData, setFormData }) => {
+  const { t } = useT();
   const config = pdpService.getCountryConfig(formData.countryCode || 'MYS');
   const requiredList = config?.requiredDocuments || [];
   const currentDocs = formData.documents || [];
@@ -101,12 +104,12 @@ export const Step7Documents: React.FC<StepProps> = ({ formData, setFormData }) =
     const file = event.target.files?.[0];
     if (!file || !uploadTarget) return;
     if (file.type !== 'application/pdf' && !file.type.startsWith('image/')) {
-      setUploadError('Only PDF or scan image files are supported.');
+      setUploadError(t('Only PDF or scan image files are supported.'));
       event.target.value = '';
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      setUploadError('Files must be 10 MB or smaller.');
+      setUploadError(t('Files must be 10 MB or smaller.'));
       event.target.value = '';
       return;
     }
@@ -135,7 +138,7 @@ export const Step7Documents: React.FC<StepProps> = ({ formData, setFormData }) =
       setUploadTarget(null);
       event.target.value = '';
     };
-    reader.onerror = () => setUploadError('The selected file could not be read.');
+    reader.onerror = () => setUploadError(t('The selected file could not be read.'));
     reader.readAsDataURL(file);
   };
 
@@ -181,10 +184,10 @@ export const Step7Documents: React.FC<StepProps> = ({ formData, setFormData }) =
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-extrabold text-xs text-slate-900 dark:text-white">{req.label}</span>
+                    <span className="font-extrabold text-xs text-slate-900 dark:text-white">{t(req.label)}</span>
                     {req.mandatory && (
                       <span className="px-2 py-0.5 text-[9px] font-black rounded bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400">
-                        Required
+                        {t('Required')}
                       </span>
                     )}
                   </div>
@@ -216,7 +219,7 @@ export const Step7Documents: React.FC<StepProps> = ({ formData, setFormData }) =
                       className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-sm"
                     >
                       <Upload className="w-3.5 h-3.5" />
-                      <span>Upload PDF / Scan</span>
+                      <span>{t('Upload PDF / Scan')}</span>
                     </button>
                   )}
                 </div>
@@ -231,6 +234,7 @@ export const Step7Documents: React.FC<StepProps> = ({ formData, setFormData }) =
 
 // STEP 8: Bank & Settlement Information
 export const Step8BankInfo: React.FC<StepProps> = ({ formData, setFormData }) => {
+  const { t } = useT();
   const [showRawAccount, setShowRawAccount] = useState(false);
   const bank = formData.bankInfo || {
     bankName: '',
@@ -269,21 +273,21 @@ export const Step8BankInfo: React.FC<StepProps> = ({ formData, setFormData }) =>
   return (
     <div className="space-y-4 animate-fadeIn text-xs">
       <div>
-        <h4 className="text-sm font-black text-slate-900 dark:text-white">Bank & Settlement Account Details</h4>
+        <h4 className="text-sm font-black text-slate-900 dark:text-white">{t('Bank & Settlement Account Details')}</h4>
         <p className="text-slate-500">
-          Designated commercial account for capital disbursements, pool funding, and profit distributions.
+          {t('Designated commercial account for capital disbursements, pool funding, and profit distributions.')}
         </p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <div>
           <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            Commercial / Islamic Bank Name <span className="text-red-500">*</span>
+            {t('Commercial / Islamic Bank Name')} <span className="text-red-500">*</span>
           </label>
           <input
             type="text"
             required
-            placeholder="e.g. Maybank Islamic Berhad / Bank Muamalat"
+            placeholder={t('e.g. Maybank Islamic Berhad / Bank Muamalat')}
             value={bank.bankName}
             onChange={e => updateBank('bankName', e.target.value)}
             className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500"
@@ -292,12 +296,12 @@ export const Step8BankInfo: React.FC<StepProps> = ({ formData, setFormData }) =>
 
         <div>
           <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            Account Holder Name (must match Legal Entity) <span className="text-red-500">*</span>
+            {t('Account Holder Name (must match Legal Entity)')} <span className="text-red-500">*</span>
           </label>
           <input
             type="text"
             required
-            placeholder="e.g. FELDA TECHNOPLANT SDN BHD"
+            placeholder={t('e.g. FELDA TECHNOPLANT SDN BHD')}
             value={bank.accountHolderName}
             onChange={e => updateBank('accountHolderName', e.target.value)}
             className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-semibold text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500"
@@ -307,7 +311,7 @@ export const Step8BankInfo: React.FC<StepProps> = ({ formData, setFormData }) =>
         <div>
           <div className="flex items-center justify-between mb-1">
             <label className="block font-bold text-slate-700 dark:text-slate-300">
-              Account Number / IBAN <span className="text-red-500">*</span>
+              {t('Account Number / IBAN')} <span className="text-red-500">*</span>
             </label>
             <button
               type="button"
@@ -315,7 +319,7 @@ export const Step8BankInfo: React.FC<StepProps> = ({ formData, setFormData }) =>
               className="text-purple-600 hover:text-purple-700 text-[10px] font-bold flex items-center gap-1 cursor-pointer"
             >
               {showRawAccount ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-              <span>{showRawAccount ? 'Mask Account' : 'Show Account'}</span>
+              <span>{showRawAccount ? t('Mask Account') : t('Show Account')}</span>
             </button>
           </div>
           <input
@@ -330,12 +334,12 @@ export const Step8BankInfo: React.FC<StepProps> = ({ formData, setFormData }) =>
 
         <div>
           <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            SWIFT / BIC / Clearing Code <span className="text-red-500">*</span>
+            {t('SWIFT / BIC / Clearing Code')} <span className="text-red-500">*</span>
           </label>
           <input
             type="text"
             required
-            placeholder="e.g. MBBEMYKLXXX"
+            placeholder={t('e.g. MBBEMYKLXXX')}
             value={bank.swiftBicCode}
             onChange={e => updateBank('swiftBicCode', e.target.value)}
             className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-mono text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500"
@@ -344,23 +348,23 @@ export const Step8BankInfo: React.FC<StepProps> = ({ formData, setFormData }) =>
 
         <div>
           <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            Settlement Method <span className="text-red-500">*</span>
+            {t('Settlement Method')} <span className="text-red-500">*</span>
           </label>
           <select
             value={bank.settlementMethod}
             onChange={e => updateBank('settlementMethod', e.target.value)}
             className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500"
           >
-            <option value="Corporate FPX">Corporate FPX Direct Debit</option>
-            <option value="RTGS / Central Wire">RTGS / Central Bank Direct Wire</option>
-            <option value="D-8 Cross-Border Clearing">D-8 Cross-Border Clearing Node</option>
-            <option value="Digital Treasury Escrow">Digital Treasury Multi-Sig Escrow</option>
+            <option value="Corporate FPX">{t('Corporate FPX Direct Debit')}</option>
+            <option value="RTGS / Central Wire">{t('RTGS / Central Bank Direct Wire')}</option>
+            <option value="D-8 Cross-Border Clearing">{t('D-8 Cross-Border Clearing Node')}</option>
+            <option value="Digital Treasury Escrow">{t('Digital Treasury Multi-Sig Escrow')}</option>
           </select>
         </div>
 
         <div>
           <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            Settlement Currency
+            {t('Settlement Currency')}
           </label>
           <input
             type="text"
@@ -376,6 +380,7 @@ export const Step8BankInfo: React.FC<StepProps> = ({ formData, setFormData }) =>
 
 // STEP 9: Compliance & Declarations
 export const Step9Compliance: React.FC<StepProps> = ({ formData, setFormData }) => {
+  const { t } = useT();
   const comp = formData.compliance || {
     amlCftDeclaration: false,
     sourceOfFundsDeclaration: false,
@@ -466,15 +471,15 @@ export const Step9Compliance: React.FC<StepProps> = ({ formData, setFormData }) 
     <div className="space-y-4 animate-fadeIn text-xs">
       <div className="flex items-center justify-between">
         <div>
-          <h4 className="text-sm font-black text-slate-900 dark:text-white">Compliance, AML & Shariah Attestations</h4>
-          <p className="text-slate-500">Legal declarations required for PDP activation across D-8 member nations.</p>
+          <h4 className="text-sm font-black text-slate-900 dark:text-white">{t('Compliance, AML & Shariah Attestations')}</h4>
+          <p className="text-slate-500">{t('Legal declarations required for PDP activation across D-8 member nations.')}</p>
         </div>
         <button
           type="button"
           onClick={handleSelectAll}
           className="text-xs font-extrabold text-purple-600 hover:text-purple-700 cursor-pointer"
         >
-          {allChecked ? 'Unselect All' : 'Select All Declarations'}
+          {allChecked ? t('Unselect All') : t('Select All Declarations')}
         </button>
       </div>
 
@@ -498,8 +503,8 @@ export const Step9Compliance: React.FC<StepProps> = ({ formData, setFormData }) 
                 className="mt-0.5 rounded text-purple-600 focus:ring-purple-500 cursor-pointer"
               />
               <div className="flex-1">
-                <h5 className="font-extrabold text-xs text-slate-900 dark:text-white">{d.title}</h5>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{d.desc}</p>
+                <h5 className="font-extrabold text-xs text-slate-900 dark:text-white">{t(d.title)}</h5>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{t(d.desc)}</p>
               </div>
             </div>
           );
@@ -511,11 +516,12 @@ export const Step9Compliance: React.FC<StepProps> = ({ formData, setFormData }) 
 
 // STEP 10: Review & Submit
 export const Step10ReviewSubmit: React.FC<StepProps> = ({ formData, onGoToStep }) => {
+  const { t } = useT();
   return (
     <div className="space-y-5 animate-fadeIn text-xs">
       <div>
-        <h4 className="text-sm font-black text-slate-900 dark:text-white">Review PDP Application Dossier</h4>
-        <p className="text-slate-500">Verify all information before final submission for compliance review.</p>
+        <h4 className="text-sm font-black text-slate-900 dark:text-white">{t('Review PDP Application Dossier')}</h4>
+        <p className="text-slate-500">{t('Verify all information before final submission for compliance review.')}</p>
       </div>
 
       {/* Summary Cards */}
@@ -525,20 +531,20 @@ export const Step10ReviewSubmit: React.FC<StepProps> = ({ formData, onGoToStep }
           <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
             <span className="font-extrabold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
               <Building2 className="w-4 h-4 text-purple-600" />
-              Organisation & Entity
+              {t('Organisation & Entity')}
             </span>
             {onGoToStep && (
               <button onClick={() => onGoToStep(2)} className="text-purple-600 hover:text-purple-700 font-bold flex items-center gap-1 cursor-pointer">
-                <Edit2 className="w-3 h-3" /> Edit
+                <Edit2 className="w-3 h-3" /> {t('Edit')}
               </button>
             )}
           </div>
           <p className="font-extrabold text-sm text-slate-900 dark:text-white">{formData.organisationName || 'Not Provided'}</p>
           <div className="text-slate-500 space-y-0.5 text-[11px]">
-            <p>Type: <span className="font-bold text-slate-700 dark:text-slate-300">{formData.pdpType}</span></p>
-            <p>Reg No: <span className="font-mono text-slate-700 dark:text-slate-300">{formData.registrationNumber}</span></p>
-            <p>Node: <span className="font-bold text-slate-700 dark:text-slate-300">{formData.countryName} ({formData.countryCode})</span></p>
-            <p>Category: <span className="font-bold text-slate-700 dark:text-slate-300">{formData.businessCategory}</span></p>
+            <p>{t('Type:')} <span className="font-bold text-slate-700 dark:text-slate-300">{formData.pdpType}</span></p>
+            <p>{t('Reg No:')} <span className="font-mono text-slate-700 dark:text-slate-300">{formData.registrationNumber}</span></p>
+            <p>{t('Node:')} <span className="font-bold text-slate-700 dark:text-slate-300">{formData.countryName} ({formData.countryCode})</span></p>
+            <p>{t('Category:')} <span className="font-bold text-slate-700 dark:text-slate-300">{formData.businessCategory}</span></p>
           </div>
         </div>
 
@@ -547,20 +553,20 @@ export const Step10ReviewSubmit: React.FC<StepProps> = ({ formData, onGoToStep }
           <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
             <span className="font-extrabold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-purple-600" />
-              Authorised Signatory
+              {t('Authorised Signatory')}
             </span>
             {onGoToStep && (
               <button onClick={() => onGoToStep(3)} className="text-purple-600 hover:text-purple-700 font-bold flex items-center gap-1 cursor-pointer">
-                <Edit2 className="w-3 h-3" /> Edit
+                <Edit2 className="w-3 h-3" /> {t('Edit')}
               </button>
             )}
           </div>
           <p className="font-extrabold text-sm text-slate-900 dark:text-white">{formData.representative?.fullName || 'Not Provided'}</p>
           <div className="text-slate-500 space-y-0.5 text-[11px]">
-            <p>Position: <span className="font-bold text-slate-700 dark:text-slate-300">{formData.representative?.position}</span></p>
-            <p>ID/Passport: <span className="font-mono text-slate-700 dark:text-slate-300">{formData.representative?.idPassportNumber}</span></p>
-            <p>Email: <span className="font-bold text-slate-700 dark:text-slate-300">{formData.representative?.email}</span></p>
-            <p>Phone: <span className="font-bold text-slate-700 dark:text-slate-300">{formData.representative?.mobile}</span></p>
+            <p>{t('Position:')} <span className="font-bold text-slate-700 dark:text-slate-300">{formData.representative?.position}</span></p>
+            <p>{t('ID/Passport:')} <span className="font-mono text-slate-700 dark:text-slate-300">{formData.representative?.idPassportNumber}</span></p>
+            <p>{t('Email:')} <span className="font-bold text-slate-700 dark:text-slate-300">{formData.representative?.email}</span></p>
+            <p>{t('Phone:')} <span className="font-bold text-slate-700 dark:text-slate-300">{formData.representative?.mobile}</span></p>
           </div>
         </div>
 
@@ -569,20 +575,20 @@ export const Step10ReviewSubmit: React.FC<StepProps> = ({ formData, onGoToStep }
           <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
             <span className="font-extrabold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
               <CreditCard className="w-4 h-4 text-purple-600" />
-              Settlement Account
+              {t('Settlement Account')}
             </span>
             {onGoToStep && (
               <button onClick={() => onGoToStep(7)} className="text-purple-600 hover:text-purple-700 font-bold flex items-center gap-1 cursor-pointer">
-                <Edit2 className="w-3 h-3" /> Edit
+                <Edit2 className="w-3 h-3" /> {t('Edit')}
               </button>
             )}
           </div>
           <p className="font-extrabold text-sm text-slate-900 dark:text-white">{formData.bankInfo?.bankName || 'Not Provided'}</p>
           <div className="text-slate-500 space-y-0.5 text-[11px]">
-            <p>Holder: <span className="font-bold text-slate-700 dark:text-slate-300">{formData.bankInfo?.accountHolderName}</span></p>
-            <p>Account: <span className="font-mono text-slate-700 dark:text-slate-300">{formData.bankInfo?.accountNumber}</span></p>
-            <p>Method: <span className="font-bold text-slate-700 dark:text-slate-300">{formData.bankInfo?.settlementMethod}</span></p>
-            <p>Currency: <span className="font-bold text-purple-600">{formData.bankInfo?.currency}</span></p>
+            <p>{t('Holder:')} <span className="font-bold text-slate-700 dark:text-slate-300">{formData.bankInfo?.accountHolderName}</span></p>
+            <p>{t('Account:')} <span className="font-mono text-slate-700 dark:text-slate-300">{formData.bankInfo?.accountNumber}</span></p>
+            <p>{t('Method:')} <span className="font-bold text-slate-700 dark:text-slate-300">{formData.bankInfo?.settlementMethod}</span></p>
+            <p>{t('Currency:')} <span className="font-bold text-purple-600">{formData.bankInfo?.currency}</span></p>
           </div>
         </div>
 
@@ -591,19 +597,19 @@ export const Step10ReviewSubmit: React.FC<StepProps> = ({ formData, onGoToStep }
           <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
             <span className="font-extrabold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
               <FileSpreadsheet className="w-4 h-4 text-purple-600" />
-              Documents & Compliance
+              {t('Documents & Compliance')}
             </span>
             {onGoToStep && (
               <button onClick={() => onGoToStep(6)} className="text-purple-600 hover:text-purple-700 font-bold flex items-center gap-1 cursor-pointer">
-                <Edit2 className="w-3 h-3" /> Edit
+                <Edit2 className="w-3 h-3" /> {t('Edit')}
               </button>
             )}
           </div>
           <p className="font-extrabold text-sm text-emerald-600">{formData.documents?.length || 0} Documents Uploaded</p>
           <div className="text-slate-500 space-y-0.5 text-[11px]">
-            <p>UBOs Disclosed: <span className="font-bold text-slate-700 dark:text-slate-300">{formData.beneficialOwners?.length || 0} Individual(s)</span></p>
-            <p>AML/CFT Declaration: <span className="font-bold text-emerald-600">✓ Declared</span></p>
-            <p>AAOIFI Shariah: <span className="font-bold text-emerald-600">✓ Certified</span></p>
+            <p>{t('UBOs Disclosed:')} <span className="font-bold text-slate-700 dark:text-slate-300">{formData.beneficialOwners?.length || 0} Individual(s)</span></p>
+            <p>{t('AML/CFT Declaration:')} <span className="font-bold text-emerald-600">{t('✓ Declared')}</span></p>
+            <p>{t('AAOIFI Shariah:')} <span className="font-bold text-emerald-600">{t('✓ Certified')}</span></p>
           </div>
         </div>
       </div>
@@ -612,9 +618,9 @@ export const Step10ReviewSubmit: React.FC<StepProps> = ({ formData, onGoToStep }
         <div className="flex items-center gap-3">
           <CheckCircle2 className="w-6 h-6 shrink-0" />
           <div>
-            <h5 className="font-black text-sm">Ready for Regulatory Review</h5>
+            <h5 className="font-black text-sm">{t('Ready for Regulatory Review')}</h5>
             <p className="text-xs text-purple-100 mt-0.5">
-              By clicking "Submit for Compliance Approval", your dossier will be routed to the {formData.countryName} Country Compliance Office for dual-key verification.
+              {t('By clicking "Submit for Compliance Approval", your dossier will be routed to the {country} Country Compliance Office for dual-key verification.', { country: formData.countryName ?? '' })}
             </p>
           </div>
         </div>

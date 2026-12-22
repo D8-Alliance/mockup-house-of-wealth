@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { InvestorDistribution } from '../../services/apiClient';
 import { formatProjectMoney } from '../sponsor/sponsorMoney';
+import { useT } from '../../mobile/i18n';
 
 /**
  * The investor's profit per distribution period, one stacked bar per period: paid to the bank at the base,
@@ -59,13 +60,14 @@ const earnedMonth = (value: string) => { const d = new Date(value); return d.get
 const shortLabel = (name: string) => (name.length > 12 ? `${name.slice(0, 11)}…` : name);
 
 export const ProfitHistoryChart: React.FC<{ rows: InvestorDistribution[]; currency: string }> = ({ rows, currency }) => {
+  const { t } = useT();
   const [hover, setHover] = useState<number | null>(null);
   // One bar per period name (the same period across pools is added up), in time order: the period the name
   // reads as, or the month it was first earned when the name has no date in it. The latest MAX_PERIODS are shown.
   const periods = useMemo(() => {
     const byName = new Map<string, { name: string; order: number; paid: number; waiting: number }>();
     for (const row of rows) {
-      const name = row.periodName.trim() || 'Unnamed period';
+      const name = row.periodName.trim() || t('Unnamed period');
       const period = byName.get(name) ?? { name, order: Infinity, paid: 0, waiting: 0 };
       period.order = Math.min(period.order, periodMonth(name) ?? earnedMonth(row.earnedAt));
       if (row.paid) period.paid += row.amount; else period.waiting += row.amount;
@@ -92,14 +94,14 @@ export const ProfitHistoryChart: React.FC<{ rows: InvestorDistribution[]; curren
   return (
     <figure className="space-y-2">
       <figcaption className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-bold text-slate-700">Profit by period ({currency})</span>
+        <span className="font-bold text-slate-700">{t('Profit by period ({currency})', { currency })}</span>
         <span className="flex items-center gap-3 text-slate-600">
-          <span className="flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: PAID }} />Paid to your bank</span>
-          <span className="flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: WAITING }} />Waiting for payout</span>
+          <span className="flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: PAID }} />{t('Paid to your bank')}</span>
+          <span className="flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: WAITING }} />{t('Waiting for payout')}</span>
         </span>
       </figcaption>
       <div className="relative">
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={`Profit by period: ${periods.map((period) => `${period.name} ${money(period.paid + period.waiting)}`).join('; ')}`} onMouseLeave={() => setHover(null)}>
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={`${t('Profit by period:')} ${periods.map((period) => `${period.name} ${money(period.paid + period.waiting)}`).join('; ')}`} onMouseLeave={() => setHover(null)}>
           {ticks.map((value) => (
             <g key={value}>
               <line x1={PAD.left} x2={W - PAD.right} y1={y(value)} y2={y(value)} stroke={value === 0 ? MUTED : GRID} strokeWidth={value === 0 ? 1 : 0.75} />
@@ -129,9 +131,9 @@ export const ProfitHistoryChart: React.FC<{ rows: InvestorDistribution[]; curren
         {hover !== null && periods[hover] && (
           <div className="pointer-events-none absolute top-1 rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-md text-slate-700 space-y-0.5" style={{ left: `${Math.min(68, Math.max(2, ((PAD.left + slot * hover + slot / 2) / W) * 100 - 14))}%` }}>
             <p className="font-black text-slate-900">{periods[hover].name}</p>
-            <p className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-sm" style={{ background: PAID }} />Paid <span className="font-mono ml-auto pl-3">{money(periods[hover].paid)}</span></p>
-            <p className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-sm" style={{ background: WAITING }} />Waiting <span className="font-mono ml-auto pl-3">{money(periods[hover].waiting)}</span></p>
-            <p className="flex items-center gap-1 border-t border-slate-100 pt-0.5 font-bold">Total <span className="font-mono ml-auto pl-3">{money(periods[hover].paid + periods[hover].waiting)}</span></p>
+            <p className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-sm" style={{ background: PAID }} />{t('Paid')} <span className="font-mono ml-auto pl-3">{money(periods[hover].paid)}</span></p>
+            <p className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-sm" style={{ background: WAITING }} />{t('Waiting')} <span className="font-mono ml-auto pl-3">{money(periods[hover].waiting)}</span></p>
+            <p className="flex items-center gap-1 border-t border-slate-100 pt-0.5 font-bold">{t('Total')} <span className="font-mono ml-auto pl-3">{money(periods[hover].paid + periods[hover].waiting)}</span></p>
           </div>
         )}
       </div>

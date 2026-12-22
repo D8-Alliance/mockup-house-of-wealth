@@ -32,6 +32,7 @@ import { useEditablePageContent, EditablePageAdminBar } from './useEditablePageC
 import { PAGE_CONTENT_SCHEMAS } from './pageContentSchemas';
 import { pageContentService } from './pageContentService';
 import { PageContentEditor } from './PageContentEditor';
+import { useT } from '../../mobile/i18n';
 
 export type PublicPageId = 'home' | 'about' | 'members' | 'shariah' | 'news' | 'contact';
 
@@ -60,11 +61,12 @@ function SectionHeading({
   title: string;
   subtitle?: string;
 }) {
+  const { t } = useT();
   return (
     <div className="mb-8">
       <div className="flex items-center gap-2 text-emerald-500 mb-2">
         {icon}
-        <span className="text-xs font-black uppercase tracking-widest">D-8 Wealth Pooling</span>
+        <span className="text-xs font-black uppercase tracking-widest">{t('D-8 Wealth Pooling')}</span>
       </div>
       <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900 dark:text-white">{title}</h1>
       {subtitle && <p className="mt-3 text-sm text-slate-500 dark:text-slate-400 max-w-2xl">{subtitle}</p>}
@@ -81,13 +83,14 @@ function Card({ children }: { children: React.ReactNode }) {
 }
 
 function PageBanner({ title, blurb }: { title: string; blurb: string }) {
+  const { t } = useT();
   return (
     <section className="relative overflow-hidden">
       <div className="absolute top-0 right-0 w-120 h-120 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
       <div className="relative max-w-[2400px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-12 sm:py-16">
         <div className="max-w-3xl">
           <span className="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
-            Islamic Circular Economy Platform
+            {t('Islamic Circular Economy Platform')}
           </span>
           <h1 className="mt-4 text-3xl sm:text-5xl font-black tracking-tight leading-tight text-slate-900 dark:text-white">
             {title}
@@ -108,27 +111,28 @@ function InfoHeader({
   onNavigate: (page: PublicPageId) => void;
   onSignIn: () => void;
 }) {
+  const { t } = useT();
   const countries = useNetworkCountries();
   return (
     <>
       <div className="bg-slate-950 text-white border-b border-slate-800 py-2.5 px-4 sm:px-6 lg:px-8 2xl:px-12">
         <div className="max-w-[2400px] mx-auto flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2.5">
-            <span className="text-slate-400 font-medium">D-8 Member States:</span>
+            <span className="text-slate-400 font-medium">{t('D-8 Member States:')}</span>
             <span className="text-emerald-400 font-extrabold uppercase tracking-wider text-[10px]">
               {countries.length} Nations • Islamic Circular Economy
             </span>
           </div>
           <div className="flex items-center gap-2.5">
             <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-mono text-[10px] font-bold">
-              PUBLIC VISITOR — GUEST ACCESS
+              {t('PUBLIC VISITOR — GUEST ACCESS')}
             </span>
             <button
               onClick={onSignIn}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow cursor-pointer"
             >
               <Mail className="w-3.5 h-3.5" />
-              <span>Sign In to System</span>
+              <span>{t('Sign In to System')}</span>
             </button>
           </div>
         </div>
@@ -150,7 +154,7 @@ function InfoHeader({
                     pageId === link.id ? 'text-emerald-600 dark:text-emerald-400' : ''
                   }`}
                 >
-                  {link.label}
+                  {t(link.label)}
                 </button>
               ))}
             </div>
@@ -160,7 +164,7 @@ function InfoHeader({
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 transition-all cursor-pointer"
             >
               <Sparkles className="w-4 h-4" />
-              <span>Sign In / Register</span>
+              <span>{t('Sign In / Register')}</span>
             </button>
           </div>
         </div>
@@ -170,6 +174,7 @@ function InfoHeader({
 }
 
 export function InfoPageLayout({ children, pageId, onNavigate, onSignIn }: InfoPageLayoutProps) {
+  const { t } = useT();
   const countries = useNetworkCountries();
   return (
     <div className="min-h-screen bg-[#f8fafc] dark:bg-[#0f172a] text-slate-800 dark:text-slate-100 font-sans flex flex-col">
@@ -187,7 +192,7 @@ export function InfoPageLayout({ children, pageId, onNavigate, onSignIn }: InfoP
                   : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
               }`}
             >
-              {link.label}
+              {t(link.label)}
             </button>
           ))}
         </div>
@@ -199,20 +204,19 @@ export function InfoPageLayout({ children, pageId, onNavigate, onSignIn }: InfoP
         <div className="max-w-[2400px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 flex flex-col md:flex-row justify-between items-center gap-4 text-xs">
           <div className="flex items-center gap-2">
             <Building2 className="w-4 h-4 text-emerald-500" />
-            <span className="font-bold text-white">Wealth Pooling</span>
-            <span>· Islamic Circular Economy Platform</span>
+            <span className="font-bold text-white">{t('Wealth Pooling')}</span>
+            <span>{t('· Islamic Circular Economy Platform')}</span>
           </div>
           <div className="flex items-center gap-4">
-            <span>D-8 {countries.length} Member States</span>
+            <span>{t('D-8 {count} Member States', { count: countries.length })}</span>
             <span>·</span>
-            <span>Shariah Governance</span>
+            <span>{t('Shariah Governance')}</span>
             <span>·</span>
-            <span>AAOIFI standards referenced</span>
+            <span>{t('AAOIFI standards referenced')}</span>
           </div>
         </div>
         <div className="max-w-[2400px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 mt-4 text-[10px] text-slate-600">
-          Public demonstration portal. Guest-tier content is limited to marketplace & ecosystem overview.
-          Authorised roles unlock role-scoped financial workspaces after identity gateway sign-in.
+          {t('Public demonstration portal. Guest-tier content is limited to marketplace & ecosystem overview. Authorised roles unlock role-scoped financial workspaces after identity gateway sign-in.')}
         </div>
       </footer>
     </div>
@@ -223,6 +227,7 @@ export function InfoPageLayout({ children, pageId, onNavigate, onSignIn }: InfoP
 /* About D-8                                                           */
 /* ------------------------------------------------------------------ */
 export function AboutD8Page() {
+  const { t } = useT();
   const countries = useNetworkCountries();
   const { content, status, canEdit, editorName, editorOpen, openEditor, closeEditor } = useEditablePageContent('about');
 
@@ -256,19 +261,19 @@ export function AboutD8Page() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <Card>
             <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">{countries.length}</p>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Member States</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{t('Member States')}</p>
           </Card>
           <Card>
             <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">{stats.projects}</p>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Active Projects</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{t('Active Projects')}</p>
           </Card>
           <Card>
             <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">{stats.pools}</p>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Wealth Pools</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{t('Wealth Pools')}</p>
           </Card>
           <Card>
             <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">{stats.users.toLocaleString()}</p>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Verified Users</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{t('Verified Users')}</p>
           </Card>
         </div>
       </section>
@@ -276,7 +281,7 @@ export function AboutD8Page() {
       <section className="max-w-[2400px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8">
         <SectionHeading
           icon={<Landmark className="w-4 h-4" />}
-          title="Our Four Strategic Pillars"
+          title={t('Our Four Strategic Pillars')}
         />
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {pillars.map((p, i) => (
@@ -294,8 +299,8 @@ export function AboutD8Page() {
       <section className="max-w-[2400px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8">
         <SectionHeading
           icon={<ScrollText className="w-4 h-4" />}
-          title="Our Journey"
-          subtitle="From a shared economic vision to a live digital marketplace."
+          title={t('Our Journey')}
+          subtitle={t('From a shared economic vision to a live digital marketplace.')}
         />
         <div className="relative border-l border-slate-200 dark:border-slate-700 ml-3 pl-8 space-y-8">
           {milestones.map((m) => (
@@ -331,6 +336,7 @@ export function AboutD8Page() {
 /* Member States                                                       */
 /* ------------------------------------------------------------------ */
 export function MemberStatesPage() {
+  const { t } = useT();
   const countries = useNetworkCountries();
   const { content, status, canEdit, editorName, editorOpen, openEditor, closeEditor } = useEditablePageContent('members');
 
@@ -385,19 +391,19 @@ export function MemberStatesPage() {
           <p className="text-xs text-slate-300 leading-relaxed mb-5">{contributions[active.countryNodeId]}</p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-              <p className="text-slate-400">Regulator</p>
+              <p className="text-slate-400">{t('Regulator')}</p>
               <p className="font-bold mt-0.5 text-[10px] leading-snug">{active.regulatoryProfile}</p>
             </div>
             <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-              <p className="text-slate-400">Organisations</p>
+              <p className="text-slate-400">{t('Organisations')}</p>
               <p className="font-bold mt-0.5 text-emerald-400">{active.activeOrganisationsCount}</p>
             </div>
             <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-              <p className="text-slate-400">Projects</p>
+              <p className="text-slate-400">{t('Projects')}</p>
               <p className="font-bold mt-0.5 text-emerald-400">{active.activeProjectsCount}</p>
             </div>
             <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-              <p className="text-slate-400">Wealth Pools</p>
+              <p className="text-slate-400">{t('Wealth Pools')}</p>
               <p className="font-bold mt-0.5 text-emerald-400">{active.activePoolsCount}</p>
             </div>
           </div>
@@ -405,7 +411,7 @@ export function MemberStatesPage() {
       </section>
 
       <section className="max-w-[2400px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8">
-        <SectionHeading icon={<Users className="w-4 h-4" />} title="Member States Overview" />
+        <SectionHeading icon={<Users className="w-4 h-4" />} title={t('Member States Overview')} />
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {countries.map((c) => (
             <Card key={c.countryNodeId}>
@@ -419,15 +425,15 @@ export function MemberStatesPage() {
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-700">
                   <p className="text-base font-black text-emerald-600 dark:text-emerald-400">{c.activeProjectsCount}</p>
-                  <p className="text-[9px] font-bold uppercase text-slate-500">Projects</p>
+                  <p className="text-[9px] font-bold uppercase text-slate-500">{t('Projects')}</p>
                 </div>
                 <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-700">
                   <p className="text-base font-black text-emerald-600 dark:text-emerald-400">{c.activePoolsCount}</p>
-                  <p className="text-[9px] font-bold uppercase text-slate-500">Pools</p>
+                  <p className="text-[9px] font-bold uppercase text-slate-500">{t('Pools')}</p>
                 </div>
                 <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-700">
                   <p className="text-base font-black text-emerald-600 dark:text-emerald-400">{c.activeUsersCount}</p>
-                  <p className="text-[9px] font-bold uppercase text-slate-500">Users</p>
+                  <p className="text-[9px] font-bold uppercase text-slate-500">{t('Users')}</p>
                 </div>
               </div>
             </Card>
@@ -453,6 +459,7 @@ export function MemberStatesPage() {
 /* Shariah Governance                                                  */
 /* ------------------------------------------------------------------ */
 export function ShariahGovernancePage() {
+  const { t } = useT();
   const [content, setContent] = useState(shariahContentService.getPublishedContent());
   const [status, setStatus] = useState<ContentStatus>(shariahContentService.getStatus());
   const [editorOpen, setEditorOpen] = useState(false);
@@ -508,17 +515,17 @@ export function ShariahGovernancePage() {
                 ? 'bg-emerald-500/15 text-emerald-600 border-emerald-500/30'
                 : 'bg-amber-500/15 text-amber-600 border-amber-500/30'
             }`}>
-              {status === 'published' ? '● Published' : '● Draft — preview only'}
+              {status === 'published' ? `● ${t('Published')}` : `● ${t('Draft — preview only')}`}
             </span>
             <span className="text-xs text-slate-600 dark:text-slate-300 font-bold">
-              You are viewing as an administrator. Visitors see the published version.
+              {t('You are viewing as an administrator. Visitors see the published version.')}
             </span>
             <div className="ml-auto flex items-center gap-2">
               <button
                 onClick={() => setEditorOpen(true)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer"
               >
-                <PencilLine className="w-3.5 h-3.5" /> Edit Page
+                <PencilLine className="w-3.5 h-3.5" /> {t('Edit Page')}
               </button>
             </div>
           </div>
@@ -529,8 +536,8 @@ export function ShariahGovernancePage() {
       <section className="max-w-[2400px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8">
         <SectionHeading
           icon={<Award className="w-4 h-4" />}
-          title="The 10 Islamic Intangible Core Values"
-          subtitle="Ten standard digital-culture values adapted for the Islamic Digital Economy — selected to align with Islamic ethics, Muamalat, and responsible economic practice."
+          title={t('The 10 Islamic Intangible Core Values')}
+          subtitle={t('Ten standard digital-culture values adapted for the Islamic Digital Economy — selected to align with Islamic ethics, Muamalat, and responsible economic practice.')}
         />
         <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-w-3xl -mt-2 mb-6">{content.intro}</p>
 
@@ -550,7 +557,7 @@ export function ShariahGovernancePage() {
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-300 font-medium mb-2">{v.meaning}</p>
               <div className="mb-3">
-                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">For D-8 IDEAS</span>
+                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">{t('For D-8 IDEAS')}</span>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{v.whatItMeans}</p>
               </div>
               {v.applications.length > 0 && (
@@ -570,7 +577,7 @@ export function ShariahGovernancePage() {
               )}
               {v.simpleExample && (
                 <p className="text-[11px] text-slate-400 mt-3 leading-relaxed">
-                  <span className="font-bold text-slate-500 dark:text-slate-300">Example: </span>{v.simpleExample}
+                  <span className="font-bold text-slate-500 dark:text-slate-300">{t('Example:')} </span>{v.simpleExample}
                 </p>
               )}
             </Card>
@@ -579,15 +586,15 @@ export function ShariahGovernancePage() {
       </section>
 
       <section className="max-w-[2400px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8">
-        <SectionHeading icon={<ShieldCheck className="w-4 h-4" />} title="Core Shariah Principles" />
+        <SectionHeading icon={<ShieldCheck className="w-4 h-4" />} title={t('Core Shariah Principles')} />
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {principles.map((p) => (
             <Card key={p.title}>
               <div className="flex items-start gap-3">
                 <ShieldCheck className="w-5 h-5 text-emerald-500 mt-0.5 shrink-0" />
                 <div>
-                  <h3 className="font-black text-sm mb-1.5">{p.title}</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{p.detail}</p>
+                  <h3 className="font-black text-sm mb-1.5">{t(p.title)}</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{t(p.detail)}</p>
                 </div>
               </div>
             </Card>
@@ -598,8 +605,8 @@ export function ShariahGovernancePage() {
       <section className="max-w-[2400px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8">
         <SectionHeading
           icon={<BookOpen className="w-4 h-4" />}
-          title="Shariah-Compliant Structures"
-          subtitle="The building blocks behind every registered asset and wealth pool on the platform."
+          title={t('Shariah-Compliant Structures')}
+          subtitle={t('The building blocks behind every registered asset and wealth pool on the platform.')}
         />
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {structures.map((s) => (
@@ -609,25 +616,25 @@ export function ShariahGovernancePage() {
                   {s.name}
                 </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{s.detail}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{t(s.detail)}</p>
             </Card>
           ))}
         </div>
       </section>
 
       <section className="max-w-[2400px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8">
-        <SectionHeading icon={<Scale className="w-4 h-4" />} title="Three-Tier Assurance Framework" />
+        <SectionHeading icon={<Scale className="w-4 h-4" />} title={t('Three-Tier Assurance Framework')} />
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {reassurance.map((t) => (
-            <Card key={t.step}>
+          {reassurance.map((r) => (
+            <Card key={r.step}>
               <div className="flex items-center justify-between mb-4">
                 <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20">
-                  {t.icon}
+                  {r.icon}
                 </div>
-                <span className="font-mono text-3xl font-black text-slate-100 dark:text-slate-800">{t.step}</span>
+                <span className="font-mono text-3xl font-black text-slate-100 dark:text-slate-800">{r.step}</span>
               </div>
-              <h3 className="font-black text-sm mb-2">{t.title}</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{t.detail}</p>
+              <h3 className="font-black text-sm mb-2">{t(r.title)}</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{t(r.detail)}</p>
             </Card>
           ))}
         </div>
@@ -654,6 +661,7 @@ export function ShariahGovernancePage() {
 /* News & Updates                                                      */
 /* ------------------------------------------------------------------ */
 export function NewsUpdatesPage() {
+  const { t } = useT();
   const { content, status, canEdit, editorName, editorOpen, openEditor, closeEditor } = useEditablePageContent('news');
 
   const featured = content.sections.featured[0]
@@ -688,7 +696,7 @@ export function NewsUpdatesPage() {
               <h2 className="text-xl sm:text-2xl font-black mb-3">{featured.title}</h2>
               <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">{featured.excerpt}</p>
               <button className="mt-5 flex items-center gap-1.5 text-xs font-extrabold text-emerald-600 dark:text-emerald-400 cursor-pointer hover:underline">
-                <span>Read Announcement</span>
+                <span>{t('Read Announcement')}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -697,7 +705,7 @@ export function NewsUpdatesPage() {
       </section>
 
       <section className="max-w-[2400px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8">
-        <SectionHeading icon={<Newspaper className="w-4 h-4" />} title="Latest Updates" />
+        <SectionHeading icon={<Newspaper className="w-4 h-4" />} title={t('Latest Updates')} />
         <div className="space-y-4">
           {items.map((n, i) => (
             <Card key={`${n.title}-${i}`}>
@@ -732,6 +740,7 @@ export function NewsUpdatesPage() {
 /* Contact                                                             */
 /* ------------------------------------------------------------------ */
 export function ContactPage() {
+  const { t } = useT();
   const { content, status, canEdit, editorName, editorOpen, openEditor, closeEditor } = useEditablePageContent('contact');
 
   const [form, setForm] = React.useState({ name: '', email: '', subject: 'General Enquiry', message: '' });
@@ -753,13 +762,13 @@ export function ContactPage() {
           <Card>
             <SectionHeading
               icon={<Mail className="w-4 h-4" />}
-              title="Send a Message"
-              subtitle="Our team responds within one business day."
+              title={t('Send a Message')}
+              subtitle={t('Our team responds within one business day.')}
             />
             {sent ? (
               <div className="p-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-center">
                 <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto mb-3" />
-                <h3 className="font-black text-sm mb-1">Message Sent</h3>
+                <h3 className="font-black text-sm mb-1">{t('Message Sent')}</h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Thank you, {form.name || 'there'}. We have received your enquiry and will be in touch shortly.
                 </p>
@@ -774,50 +783,50 @@ export function ContactPage() {
               >
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">Full Name</label>
+                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">{t('Full Name')}</label>
                     <input
                       value={form.name}
                       onChange={(e) => setForm({ ...form, name: e.target.value })}
                       required
                       className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-                      placeholder="Your name"
+                      placeholder={t('Your name')}
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">Email</label>
+                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">{t('Email')}</label>
                     <input
                       type="email"
                       value={form.email}
                       onChange={(e) => setForm({ ...form, email: e.target.value })}
                       required
                       className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-                      placeholder="you@organisation.org"
+                      placeholder={t('you@organisation.org')}
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">Subject</label>
+                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">{t('Subject')}</label>
                   <select
                     value={form.subject}
                     onChange={(e) => setForm({ ...form, subject: e.target.value })}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                   >
-                    <option>General Enquiry</option>
-                    <option>List an Offering</option>
-                    <option>Institutional Investment</option>
-                    <option>Shariah Governance</option>
-                    <option>Media & Partnerships</option>
+                    <option>{t('General Enquiry')}</option>
+                    <option>{t('List an Offering')}</option>
+                    <option>{t('Institutional Investment')}</option>
+                    <option>{t('Shariah Governance')}</option>
+                    <option>{t('Media & Partnerships')}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">Message</label>
+                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">{t('Message')}</label>
                   <textarea
                     value={form.message}
                     onChange={(e) => setForm({ ...form, message: e.target.value })}
                     required
                     rows={5}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-                    placeholder="How can we help?"
+                    placeholder={t('How can we help?')}
                   />
                 </div>
                 <button
@@ -825,7 +834,7 @@ export function ContactPage() {
                   className="flex items-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs rounded-xl shadow-lg shadow-emerald-600/20 transition-all cursor-pointer"
                 >
                   <Send className="w-4 h-4" />
-                  <span>Send Message</span>
+                  <span>{t('Send Message')}</span>
                 </button>
               </form>
             )}
@@ -833,33 +842,33 @@ export function ContactPage() {
 
           <div className="space-y-5">
             <Card>
-              <SectionHeading icon={<Phone className="w-4 h-4" />} title="Direct Lines" />
+              <SectionHeading icon={<Phone className="w-4 h-4" />} title={t('Direct Lines')} />
               <ul className="space-y-3 text-xs">
                 <li className="flex items-center gap-3">
                   <Mail className="w-4 h-4 text-emerald-500" />
-                  <span className="text-slate-500">General:</span>
-                  <span className="font-bold">secretariat@houseofwealth.d8.org</span>
+                  <span className="text-slate-500">{t('General:')}</span>
+                  <span className="font-bold">{t('secretariat@houseofwealth.d8.org')}</span>
                 </li>
                 <li className="flex items-center gap-3">
                   <Handshake className="w-4 h-4 text-emerald-500" />
-                  <span className="text-slate-500">Partnerships:</span>
-                  <span className="font-bold">partners@houseofwealth.d8.org</span>
+                  <span className="text-slate-500">{t('Partnerships:')}</span>
+                  <span className="font-bold">{t('partners@houseofwealth.d8.org')}</span>
                 </li>
                 <li className="flex items-center gap-3">
                   <Scale className="w-4 h-4 text-emerald-500" />
-                  <span className="text-slate-500">Shariah:</span>
-                  <span className="font-bold">shariah@houseofwealth.d8.org</span>
+                  <span className="text-slate-500">{t('Shariah:')}</span>
+                  <span className="font-bold">{t('shariah@houseofwealth.d8.org')}</span>
                 </li>
                 <li className="flex items-center gap-3">
                   <Phone className="w-4 h-4 text-emerald-500" />
-                  <span className="text-slate-500">Hotline:</span>
+                  <span className="text-slate-500">{t('Hotline:')}</span>
                   <span className="font-bold">+60 3 2191 2100</span>
                 </li>
               </ul>
             </Card>
 
             <Card>
-              <SectionHeading icon={<MapPin className="w-4 h-4" />} title="Regional Offices" />
+              <SectionHeading icon={<MapPin className="w-4 h-4" />} title={t('Regional Offices')} />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {offices.map((o) => (
                   <div key={o.region} className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-700">

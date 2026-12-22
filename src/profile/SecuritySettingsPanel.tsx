@@ -2,6 +2,7 @@ import React from 'react';
 import { ExternalLink, History, Lock, Smartphone } from 'lucide-react';
 import { accountConsoleUrl } from '../auth/services/oidcAuthProvider';
 import { AuthMode } from '../auth/types/authTypes';
+import { useT } from '../mobile/i18n';
 
 interface SecuritySettingsPanelProps {
   authMode?: AuthMode;
@@ -15,6 +16,7 @@ const CARD = 'bg-white dark:bg-slate-800 rounded-3xl p-6 sm:p-8 border border-sl
  * pretending to change them here.
  */
 export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({ authMode }) => {
+  const { t } = useT();
   const signingIn = accountConsoleUrl('signing-in');
   const devices = accountConsoleUrl('device-activity');
   const live = authMode === 'PRODUCTION' && signingIn && devices;
@@ -24,10 +26,10 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({ au
       <div className={`${CARD} space-y-3`}>
         <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
           <Lock className="w-5 h-5 text-emerald-500" />
-          <span>Security & Sign-in</span>
+          <span>{t('Security & Sign-in')}</span>
         </h3>
         <p className="text-xs text-slate-500 dark:text-slate-400 max-w-2xl">
-          Demo personas have no password, one-time code or devices to manage. On the live platform, this tab opens the secure D-8 sign-in service, where you change your password, set up your authenticator app and sign out other devices.
+          {t('Demo personas have no password, one-time code or devices to manage. On the live platform, this tab opens the secure D-8 sign-in service, where you change your password, set up your authenticator app and sign out other devices.')}
         </p>
       </div>
     );
@@ -46,9 +48,9 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({ au
           <div className="space-y-1">
             <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
               {item.icon}
-              <span>{item.title}</span>
+              <span>{t(item.title)}</span>
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xl">{item.text}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xl">{t(item.text)}</p>
           </div>
           <a
             href={item.href}
@@ -56,13 +58,13 @@ export const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({ au
             rel="noopener noreferrer"
             className="shrink-0 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-md flex items-center gap-1.5"
           >
-            <span>{item.action}</span>
+            <span>{t(item.action)}</span>
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
         </div>
       ))}
       <p className="text-[11px] text-slate-500 dark:text-slate-400 px-2">
-        These open the secure D-8 sign-in service in a new tab. Your sign-in there is the same as here.
+        {t('These open the secure D-8 sign-in service in a new tab. Your sign-in there is the same as here.')}
       </p>
     </div>
   );

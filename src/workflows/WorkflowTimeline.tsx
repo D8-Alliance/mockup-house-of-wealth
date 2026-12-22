@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { ProjectStatus } from '../projects/projectTypes';
 import { PoolStatus } from '../pooling/poolTypes';
+import { useT } from '../mobile/i18n';
 
 interface WorkflowTimelineProps {
   projectStatus?: ProjectStatus;
@@ -70,6 +71,7 @@ export const WorkflowTimeline: React.FC<WorkflowTimelineProps> = ({
   hideFutureSteps = false,
   mutedPastSteps = false
 }) => {
+  const { t } = useT();
   // Without an explicit step, place the project roughly by its server status (and its pool's).
   let activeIndex = currentStepIndex ?? 0;
   if (currentStepIndex === undefined) {
@@ -91,10 +93,10 @@ export const WorkflowTimeline: React.FC<WorkflowTimelineProps> = ({
         <div>
           <h3 className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
             <Activity className="w-4 h-4 text-purple-600" />
-            {title}
+            {t(title)}
           </h3>
           <p className="text-[11px] text-slate-500">
-            Current Stage: <span className="font-bold text-purple-600 dark:text-purple-400">{WORKFLOW_STEPS[activeIndex]?.label}</span> ({WORKFLOW_STEPS[activeIndex]?.role})
+            {t('Current Stage:')} <span className="font-bold text-purple-600 dark:text-purple-400">{WORKFLOW_STEPS[activeIndex]?.label}</span> ({WORKFLOW_STEPS[activeIndex]?.role})
           </p>
         </div>
         <span className="px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-purple-500/10 text-purple-600 dark:text-purple-300">
@@ -132,10 +134,10 @@ export const WorkflowTimeline: React.FC<WorkflowTimelineProps> = ({
                       ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
                       : 'bg-slate-100 dark:bg-slate-900 text-slate-400 border border-slate-200 dark:border-slate-800'
                   } ${isSelected ? 'ring-2 ring-slate-500 ring-offset-2 dark:ring-offset-slate-800 text-slate-700 dark:text-slate-200' : ''}`}
-                  title={`${step.label} - Assigned to: ${step.role}${isClickable ? '' : ' (not reached yet)'}`}
+                  title={`${t(step.label)} - ${t('Assigned to:')} ${t(step.role)}${isClickable ? '' : ` (${t('not reached yet')})`}`}
                 >
                   <StepIcon className={`w-3.5 h-3.5 ${isCurrent ? 'animate-pulse' : ''}`} />
-                  <span className="truncate max-w-35">{step.label}</span>
+                  <span className="truncate max-w-35">{t(step.label)}</span>
                 </button>
               </React.Fragment>
             );

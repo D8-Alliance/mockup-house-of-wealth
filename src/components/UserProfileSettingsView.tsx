@@ -35,8 +35,9 @@ import { useRBAC } from '../rbac/RBACContext';
 import { authService } from '../auth/services/authService';
 import { displayPhone, phoneFormatFor } from '../countryNodes/countryPhone';
 import { KycApplicationPanel } from '../kyc/KycApplicationPanel';
-import { kycBadgeText, roleNeedsKyc } from '../kyc/kycLabels';
+import { KYC_LEVEL_LABELS, KYC_STATUS_LABELS, kycBadgeText, roleNeedsKyc } from '../kyc/kycLabels';
 import { PROFILE_SECTION_EVENT, peekProfileSectionRequest, takeProfileSectionRequest } from './profileNavigation';
+import { useT } from '../mobile/i18n';
 
 interface UserProfileSettingsViewProps {
   user: UserProfile;
@@ -59,6 +60,7 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
   setBeneficiaries,
   setTab
 }) => {
+  const { t } = useT();
   const { updateBackendUser, canAccessTab, currentRole, authMode } = useRBAC();
   const needsKyc = roleNeedsKyc(currentRole);
   const signInAccountUrl = authMode === 'PRODUCTION' ? accountConsoleUrl('personal-info') : null;
@@ -101,7 +103,13 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
       .finally(() => { if (!cancelled) setKycLoading(false); });
     return () => { cancelled = true; };
   }, [user.id]);
-  const kycBadge = kycBadgeText(kycApplication);
+  const kycBadgeRaw = kycBadgeText(kycApplication);
+  const kycBadge = {
+    verified: kycBadgeRaw.verified,
+    text: !kycApplication ? t('KYC not started')
+      : kycApplication.status === 'APPROVED' ? t('KYC {level} Verified', { level: kycApplication.kycLevel ? t(KYC_LEVEL_LABELS[kycApplication.kycLevel]) : '' }).replace(/\s+/g, ' ')
+      : `KYC: ${t(KYC_STATUS_LABELS[kycApplication.status])}`,
+  };
 
   // Beneficiary Modal state
   const [beneficiaryModalOpen, setBeneficiaryModalOpen] = useState(false);
@@ -145,14 +153,14 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
       isPrimary: b.id === id
     }));
     handleBeneficiariesUpdate(updated);
-    showToast('Primary beneficiary set successfully.');
+    showToast(t('Primary beneficiary set successfully.'));
   };
 
   const handleDeleteBeneficiary = (id: string) => {
-    if (confirm('Are you sure you want to remove this beneficiary preference?')) {
+    if (confirm(t('Are you sure you want to remove this beneficiary preference?'))) {
       const updated = beneficiaries.filter(b => b.id !== id);
       handleBeneficiariesUpdate(updated);
-      showToast('Beneficiary preference removed.');
+      showToast(t('Beneficiary preference removed.'));
     }
   };
 
@@ -172,7 +180,7 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
       }));
     }
     handleBeneficiariesUpdate(updated);
-    showToast('Beneficiary & Wasiyyah preference saved successfully.');
+    showToast(t('Beneficiary & Wasiyyah preference saved successfully.'));
   };
 
   const handleAvatarChange = async (newAvatarUrl: string) => {
@@ -183,9 +191,9 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
       const updated = { ...formData, avatarUrl: newAvatarUrl };
       setFormData(updated);
       handleUserUpdate(updated);
-      showToast('Profile picture updated successfully!');
+      showToast(t('Profile picture updated successfully!'));
     } catch (cause) {
-      showToast(apiErrorMessage(cause, 'Unable to save your profile picture.'));
+      showToast(apiErrorMessage(cause, t('Unable to save your profile picture.')));
     }
   };
   
@@ -202,7 +210,7 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
       const saved = await apiClient.updateMyProfile({ preferences: change });
       setPreferences(readPreferences(saved.profile));
     } catch (cause) {
-      showToast(apiErrorMessage(cause, 'Unable to save your preferences.'));
+      showToast(apiErrorMessage(cause, t('Unable to save your preferences.')));
       throw cause;
     }
   };
@@ -221,9 +229,9 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
         ...formData,
         phone: savedPhone
       });
-      showToast('Personal profile and settings updated successfully.');
+      showToast(t('Personal profile and settings updated successfully.'));
     } catch (cause) {
-      setPhoneError(apiErrorMessage(cause, 'Unable to save your phone number.'));
+      setPhoneError(apiErrorMessage(cause, t('Unable to save your phone number.')));
     }
   };
 
@@ -247,7 +255,7 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
           
           <div className="relative z-10 flex items-center gap-2 bg-white/10 backdrop-blur-md px-3 py-1 rounded-full text-white border border-white/20 text-xs font-semibold">
             <Globe className="w-3.5 h-3.5" />
-            <span>D-8 Islamic Circular Economy Node</span>
+            <span>{t('D-8 Islamic Circular Economy Node')}</span>
           </div>
 
           {needsKyc && !kycLoading && (
@@ -255,7 +263,7 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
               type="button"
               onClick={() => setActiveTab('kyc')}
               className={`relative z-10 backdrop-blur-md px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 cursor-pointer ${kycBadge.verified ? 'bg-emerald-900/60 text-emerald-200 border-emerald-400/30' : 'bg-slate-900/50 text-amber-200 border-amber-300/30'}`}
-              title="Open identity verification"
+              title={t('Open identity verification')}
             >
               {kycBadge.verified ? <ShieldCheck className="w-4 h-4 text-emerald-400" /> : <AlertCircle className="w-4 h-4 text-amber-300" />}
               <span>{kycBadge.text}</span>
@@ -280,7 +288,7 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
                   setIsAvatarModalOpen(true);
                 }}
                 className="absolute bottom-1 right-1 bg-emerald-600 text-white p-2.5 rounded-2xl shadow-lg hover:bg-emerald-700 hover:scale-105 transition-all cursor-pointer"
-                title="Change Profile Picture"
+                title={t('Change Profile Picture')}
               >
                 <Camera className="w-4 h-4" />
               </button>
@@ -296,7 +304,7 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
                 </span>
               </div>
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-center sm:justify-start gap-2">
-                <span>{formData.organization || 'Wealth Pooling Sovereign Fund'}</span>
+                <span>{formData.organization || t('Wealth Pooling Sovereign Fund')}</span>
                 <span>•</span>
                 <span className="flex items-center gap-1 font-bold text-slate-700 dark:text-slate-300">
                   <MapPin className="w-3.5 h-3.5 text-emerald-500" />
@@ -312,14 +320,14 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
                 type="button"
                 onClick={() => setTab('membership')}
                 className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-slate-700 dark:text-slate-200 hover:text-emerald-600 border border-slate-200 dark:border-slate-700 font-bold text-xs rounded-2xl flex items-center gap-1.5 transition-all cursor-pointer"
-              title="Manage Wealth Pooling Membership & AI Credits"
+              title={t('Manage Wealth Pooling Membership & AI Credits')}
               >
                 <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
                 <span>{userMembership.tier} Plan ({creditBalance.availableCredits} Cr)</span>
               </button>
             )}
             <div className="text-right hidden md:block text-xs">
-              <span className="text-slate-400 font-medium block">Member ID</span>
+              <span className="text-slate-400 font-medium block">{t('Member ID')}</span>
               <span className="font-mono font-bold text-slate-900 dark:text-white">{formData.id}</span>
             </div>
             <button 
@@ -327,7 +335,7 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
               className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-2xl shadow-lg shadow-emerald-600/20 flex items-center gap-2 transition-all cursor-pointer"
             >
               <Save className="w-4 h-4" />
-              <span>Save Changes</span>
+              <span>{t('Save Changes')}</span>
             </button>
           </div>
 
@@ -355,7 +363,7 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
                 }`}
               >
                 {tab.icon}
-                <span>{tab.label}</span>
+                <span>{t(tab.label)}</span>
               </button>
             );
           })}
@@ -374,10 +382,10 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
             <div>
               <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
                 <User className="w-5 h-5 text-emerald-500" />
-                <span>Personal Details & Identity</span>
+                <span>{t('Personal Details & Identity')}</span>
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Manage your personal identity information registered with the D-8 Wealth Pooling network.
+                {t('Manage your personal identity information registered with the D-8 Wealth Pooling network.')}
               </p>
             </div>
 
@@ -385,18 +393,18 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
             <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-900 p-2.5 rounded-2xl border border-slate-200 dark:border-slate-700">
               <img 
                 src={formData.avatarUrl} 
-                alt="Current Avatar" 
+                alt={t('Current Avatar')} 
                 className="w-10 h-10 rounded-xl object-cover border border-slate-200 dark:border-slate-700" 
               />
               <div>
-                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block">Profile Picture</span>
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block">{t('Profile Picture')}</span>
                 <button
                   type="button"
                   onClick={() => setIsAvatarModalOpen(true)}
                   className="text-xs text-emerald-600 dark:text-emerald-400 font-extrabold hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <Camera className="w-3.5 h-3.5" />
-                  <span>Change Photo</span>
+                  <span>{t('Change Photo')}</span>
                 </button>
               </div>
             </div>
@@ -405,14 +413,14 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div>
               <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1.5">
-                Full Legal Name
+                {t('Full Legal Name')}
               </label>
               <div className="relative">
                 <input 
                   type="text"
                   value={formData.name}
                   readOnly
-                  aria-label="Full legal name"
+                  aria-label={t('Full legal name')}
                   className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-700 dark:text-slate-300 cursor-not-allowed"
                 />
                 <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
@@ -421,26 +429,26 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
 
             <div>
               <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1.5">
-                Official Email Address
+                {t('Official Email Address')}
               </label>
               <div className="relative">
                 <input 
                   type="email"
                   value={formData.email}
                   readOnly
-                  aria-label="Official email address"
+                  aria-label={t('Official email address')}
                   className="w-full pl-10 pr-24 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-700 dark:text-slate-300 cursor-not-allowed"
                 />
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                 <span className="absolute right-3 top-2.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-500/20">
-                  Verified
+                  {t('Verified')}
                 </span>
               </div>
             </div>
 
             <div>
               <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1.5">
-                Phone Number
+                {t('Phone Number')}
               </label>
               <div className="relative">
                 <input 
@@ -452,20 +460,20 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
                 />
                 <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
               </div>
-              <p className="mt-1 text-[11px] text-slate-500">Include the country code, e.g. {phoneFormat.example}. A local number (starting with 0) gets {phoneFormat.dialCode} added automatically.</p>
+              <p className="mt-1 text-[11px] text-slate-500">{t('Include the country code, e.g. {example}. A local number (starting with 0) gets {code} added automatically.', { example: phoneFormat.example, code: phoneFormat.dialCode })}</p>
               {phoneError && <p className="mt-1 text-[11px] font-semibold text-rose-600">{phoneError}</p>}
             </div>
 
             <div>
               <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1.5">
-                Organisation
+                {t('Organisation')}
               </label>
               <div className="relative">
                 <input 
                   type="text"
                   value={organisationLabel}
                   readOnly
-                  aria-label="Organisation"
+                  aria-label={t('Organisation')}
                   className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-700 dark:text-slate-300 cursor-not-allowed"
                 />
                 <Building2 className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
@@ -474,12 +482,12 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
 
             <div>
               <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1.5">
-                Primary D-8 Member Country
+                {t('Primary D-8 Member Country')}
               </label>
               <div className="relative">
                 <input
                   type="text"
-                  aria-label="Primary D-8 member country"
+                  aria-label={t('Primary D-8 member country')}
                   value={formData.countryCode ? `${formData.country} (${formData.countryCode})` : formData.country}
                   readOnly
                   className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-700 dark:text-slate-300 cursor-not-allowed"
@@ -490,36 +498,36 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
 
             <div>
               <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1.5">
-                Preferred Timezone
+                {t('Preferred Timezone')}
               </label>
               <select
                 value={formData.timezone || 'Asia/Kuala_Lumpur'}
                 onChange={e => setFormData({ ...formData, timezone: e.target.value })}
                 className="w-full px-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
               >
-                <option value="Asia/Kuala_Lumpur">(GMT+08:00) Malaysia Time - Kuala Lumpur</option>
-                <option value="Europe/Istanbul">(GMT+03:00) Turkey Time - Istanbul</option>
-                <option value="Asia/Jakarta">(GMT+07:00) Western Indonesia Time - Jakarta</option>
-                <option value="Asia/Dhaka">(GMT+06:00) Bangladesh Standard Time - Dhaka</option>
-                <option value="Africa/Cairo">(GMT+02:00) Eastern European Time - Cairo</option>
-                <option value="Africa/Lagos">(GMT+01:00) West Africa Time - Lagos</option>
+                <option value="Asia/Kuala_Lumpur">{t('(GMT+08:00) Malaysia Time - Kuala Lumpur')}</option>
+                <option value="Europe/Istanbul">{t('(GMT+03:00) Turkey Time - Istanbul')}</option>
+                <option value="Asia/Jakarta">{t('(GMT+07:00) Western Indonesia Time - Jakarta')}</option>
+                <option value="Asia/Dhaka">{t('(GMT+06:00) Bangladesh Standard Time - Dhaka')}</option>
+                <option value="Africa/Cairo">{t('(GMT+02:00) Eastern European Time - Cairo')}</option>
+                <option value="Africa/Lagos">{t('(GMT+01:00) West Africa Time - Lagos')}</option>
               </select>
             </div>
           </div>
 
           <p className="text-[11px] text-slate-500 dark:text-slate-400 -mt-2">
-            Your name and email come from your sign-in account{signInAccountUrl ? <>: change them on the <a href={signInAccountUrl} target="_blank" rel="noopener noreferrer" className="font-bold text-emerald-600 dark:text-emerald-400 hover:underline">secure sign-in service</a> and they update here at your next sign-in</> : null}. Your organisation and country are set by your administrator.
+            Your name and email come from your sign-in account{signInAccountUrl ? <>: change them on the <a href={signInAccountUrl} target="_blank" rel="noopener noreferrer" className="font-bold text-emerald-600 dark:text-emerald-400 hover:underline">{t('secure sign-in service')}</a> {t('and they update here at your next sign-in')}</> : null}. Your organisation and country are set by your administrator.
           </p>
 
           <div>
             <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1.5">
-              Professional & Shariah Mandate Bio
+              {t('Professional & Shariah Mandate Bio')}
             </label>
             <textarea
               rows={3}
               value={formData.bio || ''}
               maxLength={1000}
-              placeholder="A short description of your role, shown to colleagues on the platform."
+              placeholder={t('A short description of your role, shown to colleagues on the platform.')}
               onChange={e => setFormData({ ...formData, bio: e.target.value })}
               className="w-full px-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
@@ -531,7 +539,7 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
               className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-2xl shadow-lg shadow-emerald-600/20 flex items-center gap-2 cursor-pointer"
             >
               <Save className="w-4 h-4" />
-              <span>Update Profile</span>
+              <span>{t('Update Profile')}</span>
             </button>
           </div>
         </form>
@@ -548,7 +556,7 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
         <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-700 shadow-md space-y-4">
           <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
             <HeartHandshake className="w-5 h-5 text-emerald-500" />
-            <span>Beneficiaries & Estate Instructions</span>
+            <span>{t('Beneficiaries & Estate Instructions')}</span>
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 max-w-2xl">
             Your heirs, hibah, wasiyyah (or will) and charitable giving are managed on one screen, so the platform knows how your investments and assets pass on. You have {beneficiaries.length} beneficiaries listed.
@@ -558,7 +566,7 @@ export const UserProfileSettingsView: React.FC<UserProfileSettingsViewProps> = (
             onClick={() => setTab?.('beneficiaries')}
             className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-md cursor-pointer"
           >
-            Open Beneficiaries & Estate Instructions
+            {t('Open Beneficiaries & Estate Instructions')}
           </button>
         </div>
       )}

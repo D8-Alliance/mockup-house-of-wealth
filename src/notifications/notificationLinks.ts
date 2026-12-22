@@ -31,11 +31,15 @@ export function prepareNotificationTarget(notification: { resourceType?: string 
   openAiEngineSection('project-analyzer');
 }
 
-export function timeAgo(iso: string): string {
+type Translate = (text: string, vars?: Record<string, string | number>) => string;
+const plain: Translate = (text, vars) => text.replace(/\{(\w+)\}/g, (match, key: string) => String(vars?.[key] ?? match));
+
+/** "5 d ago"; pass the screen's t() for Malay. */
+export function timeAgo(iso: string, t: Translate = plain): string {
   const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1) return t('just now');
+  if (minutes < 60) return t('{count} min ago', { count: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  return `${Math.round(hours / 24)} d ago`;
+  if (hours < 24) return t('{count} h ago', { count: hours });
+  return t('{count} d ago', { count: Math.round(hours / 24) });
 }

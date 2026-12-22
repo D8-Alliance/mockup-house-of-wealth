@@ -12,6 +12,7 @@ import {
 import { HoWCreditBalance, CreditTransaction } from '../../revenue/revenueTypes';
 import { CREDIT_TOPUP_PACKAGES, TOYYIBPAY_FPX_FEE_MYR } from '../../revenue/revenueConfig';
 import { apiErrorMessage } from '../../services/apiClient';
+import { useT } from '../../mobile/i18n';
 
 interface CreditBalanceModalProps {
   creditBalance: HoWCreditBalance;
@@ -26,6 +27,7 @@ export const CreditBalanceModal: React.FC<CreditBalanceModalProps> = ({
   onClose,
   onTopUp
 }) => {
+  const { t } = useT();
   const [selectedPack, setSelectedPack] = useState(CREDIT_TOPUP_PACKAGES[1]);
   const [activeTab, setActiveTab] = useState<'topup' | 'history'>('topup');
   const [paymentMethod, setPaymentMethod] = useState<'TOYYIBPAY' | 'D-8 Wealth Wallet'>('TOYYIBPAY');
@@ -40,7 +42,7 @@ export const CreditBalanceModal: React.FC<CreditBalanceModalProps> = ({
       await onTopUp(selectedPack.id, paymentMethod);
       if (paymentMethod !== 'TOYYIBPAY') onClose();
     } catch (cause) {
-      setError(apiErrorMessage(cause, 'Unable to start the credit top-up.'));
+      setError(apiErrorMessage(cause, t('Unable to start the credit top-up.')));
     } finally {
       setIsProcessing(false);
     }
@@ -65,10 +67,10 @@ export const CreditBalanceModal: React.FC<CreditBalanceModalProps> = ({
           </div>
           <div>
             <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
-              Wealth Pooling AI Utility Credits
+              {t('Wealth Pooling AI Utility Credits')}
             </h2>
             <p className="text-xs text-slate-500">
-              Platform computational utility units for AI advisory, due diligence & report unlocking.
+              {t('Platform computational utility units for AI advisory, due diligence & report unlocking.')}
             </p>
           </div>
         </div>
@@ -77,15 +79,15 @@ export const CreditBalanceModal: React.FC<CreditBalanceModalProps> = ({
         <div className="p-4 rounded-2xl bg-linear-to-r from-amber-500/10 via-emerald-500/10 to-transparent border border-amber-500/20 flex items-center justify-between">
           <div>
             <span className="text-[11px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300 block">
-              Available Credit Balance
+              {t('Available Credit Balance')}
             </span>
             <div className="text-3xl font-black text-slate-900 dark:text-white mt-0.5">
-              {creditBalance.availableCredits} <span className="text-xs font-normal text-slate-400">Credits</span>
+              {creditBalance.availableCredits} <span className="text-xs font-normal text-slate-400">{t('Credits')}</span>
             </div>
           </div>
           <div className="text-right text-xs text-slate-500 space-y-0.5">
-            <div>Monthly Grant: <strong>{creditBalance.monthlyAllowance}</strong></div>
-            <div>Used This Cycle: <strong>{creditBalance.usedCredits}</strong></div>
+            <div>{t('Monthly Grant:')} <strong>{creditBalance.monthlyAllowance}</strong></div>
+            <div>{t('Used This Cycle:')} <strong>{creditBalance.usedCredits}</strong></div>
           </div>
         </div>
 
@@ -93,10 +95,10 @@ export const CreditBalanceModal: React.FC<CreditBalanceModalProps> = ({
         <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-400 space-y-1">
           <div className="flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
             <ShieldAlert className="w-3.5 h-3.5 text-amber-500" />
-            <span>Platform Utility Credit Disclaimer</span>
+            <span>{t('Platform Utility Credit Disclaimer')}</span>
           </div>
           <p className="leading-relaxed">
-              Wealth Pooling Credits are platform utility/usage credits only. They are <strong>NOT</strong> cryptocurrency, securities, investment products, shares, guaranteed returns, or tradable investment assets. They expire or refresh per your monthly plan rules.
+              {t('Wealth Pooling Credits are platform utility/usage credits only. They are')} <strong>{t('NOT')}</strong> {t('cryptocurrency, securities, investment products, shares, guaranteed returns, or tradable investment assets. They expire or refresh per your monthly plan rules.')}
           </p>
         </div>
 
@@ -110,7 +112,7 @@ export const CreditBalanceModal: React.FC<CreditBalanceModalProps> = ({
                 : 'text-slate-500 hover:text-slate-700'
             }`}
           >
-            Top Up Packages
+            {t('Top Up Packages')}
           </button>
           <button
             onClick={() => setActiveTab('history')}
@@ -121,7 +123,7 @@ export const CreditBalanceModal: React.FC<CreditBalanceModalProps> = ({
             }`}
           >
             <History className="w-3.5 h-3.5" />
-            <span>Credit History ({transactions.length})</span>
+            <span>{t('Credit History ({count})', { count: transactions.length })}</span>
           </button>
         </div>
 
@@ -141,7 +143,7 @@ export const CreditBalanceModal: React.FC<CreditBalanceModalProps> = ({
                 >
                   {pack.popular && (
                     <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-500 text-white shadow">
-                      Best Value
+                      {t('Best Value')}
                     </span>
                   )}
                   <div className="text-lg font-black text-slate-900 dark:text-white">
@@ -176,8 +178,8 @@ export const CreditBalanceModal: React.FC<CreditBalanceModalProps> = ({
                       : 'border-slate-200 dark:border-slate-700'
                   }`}
                 >
-                  <div className="text-xs font-extrabold text-slate-900 dark:text-white">{method.name}</div>
-                  <div className="text-[10px] text-slate-500">{method.desc}</div>
+                  <div className="text-xs font-extrabold text-slate-900 dark:text-white">{t(method.name)}</div>
+                  <div className="text-[10px] text-slate-500">{t(method.desc)}</div>
                 </button>
               ))}
             </div>
@@ -201,11 +203,11 @@ export const CreditBalanceModal: React.FC<CreditBalanceModalProps> = ({
             >
               {isProcessing ? (
                 <span className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4" /> {paymentMethod === 'TOYYIBPAY' ? 'Redirecting to ToyyibPay…' : 'Adding credits…'}
+                  <CheckCircle2 className="w-4 h-4" /> {paymentMethod === 'TOYYIBPAY' ? t('Redirecting to ToyyibPay…') : t('Adding credits…')}
                 </span>
               ) : (
                 <span className="flex items-center gap-1.5">
-                  <Plus className="w-4 h-4" /> Top Up {selectedPack.credits + selectedPack.bonusCredits} Credits for RM {(selectedPack.priceMYR + (paymentMethod === 'TOYYIBPAY' ? TOYYIBPAY_FPX_FEE_MYR : 0)).toFixed(2)}
+                  <Plus className="w-4 h-4" /> {t('Top Up {count} Credits for RM {amount}', { count: selectedPack.credits + selectedPack.bonusCredits, amount: (selectedPack.priceMYR + (paymentMethod === 'TOYYIBPAY' ? TOYYIBPAY_FPX_FEE_MYR : 0)).toFixed(2) })}
                 </span>
               )}
             </button>

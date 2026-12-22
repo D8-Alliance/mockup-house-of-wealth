@@ -3,6 +3,7 @@ import { Bell, CheckCheck } from 'lucide-react';
 import { useRBAC } from '../../rbac/RBACContext';
 import { apiClient, BackendNotification } from '../../services/apiClient';
 import { prepareNotificationTarget, TAB_FOR_RESOURCE, timeAgo } from '../../notifications/notificationLinks';
+import { useT } from '../../mobile/i18n';
 import { NavTab } from '../../types';
 
 const POLL_MS = 60_000;
@@ -10,6 +11,7 @@ const POLL_MS = 60_000;
 /** The bell: the user's unread count from the server, and their latest notifications, each opening its screen. */
 export const NotificationBell: React.FC<{ setTab: (tab: NavTab) => void }> = ({ setTab }) => {
   const { isAuthenticated, canAccessTab, currentRole } = useRBAC();
+  const { t, serverText } = useT();
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(0);
   const [items, setItems] = useState<BackendNotification[] | null>(null);
@@ -59,24 +61,24 @@ export const NotificationBell: React.FC<{ setTab: (tab: NavTab) => void }> = ({ 
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-4 z-50 animate-fadeIn">
             <div className="flex justify-between items-center mb-3">
-              <h4 className="font-bold text-sm text-slate-900 dark:text-white">Notifications</h4>
+              <h4 className="font-bold text-sm text-slate-900 dark:text-white">{t('Notifications')}</h4>
               <div className="flex items-center gap-2">
-                {unread > 0 && <span className="text-[10px] bg-emerald-500/10 text-emerald-600 font-bold px-2 py-0.5 rounded-full">{unread} new</span>}
-                {unread > 0 && <button type="button" onClick={markAll} title="Mark all read" className="text-slate-400 hover:text-blue-600 cursor-pointer"><CheckCheck className="w-4 h-4" /></button>}
+                {unread > 0 && <span className="text-[10px] bg-emerald-500/10 text-emerald-600 font-bold px-2 py-0.5 rounded-full">{t('{count} new', { count: unread })}</span>}
+                {unread > 0 && <button type="button" onClick={markAll} title={t('Mark all read')} className="text-slate-400 hover:text-blue-600 cursor-pointer"><CheckCheck className="w-4 h-4" /></button>}
               </div>
             </div>
             {items === null ? (
-              <p className="text-xs text-slate-400">Loading…</p>
+              <p className="text-xs text-slate-400">{t('Loading…')}</p>
             ) : items.length === 0 ? (
-              <p className="text-xs text-slate-400">No notifications yet.</p>
+              <p className="text-xs text-slate-400">{t('No notifications yet.')}</p>
             ) : (
               <ul className="space-y-2 max-h-96 overflow-y-auto text-xs">
                 {items.map((item) => (
                   <li key={item.id}>
                     <button type="button" onClick={() => openItem(item)} className={`w-full text-left p-2.5 rounded-xl border cursor-pointer ${item.readAt ? 'border-slate-100 dark:border-slate-700' : 'border-blue-200 bg-blue-50/60 dark:border-blue-900 dark:bg-blue-950/20'}`}>
-                      <p className={`text-slate-800 dark:text-slate-200 ${item.readAt ? '' : 'font-bold'}`}>{item.title}</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-3">{item.message}</p>
-                      <span className="text-[10px] text-slate-400">{timeAgo(item.createdAt)}</span>
+                      <p className={`text-slate-800 dark:text-slate-200 ${item.readAt ? '' : 'font-bold'}`}>{serverText(item.title)}</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-3">{serverText(item.message)}</p>
+                      <span className="text-[10px] text-slate-400">{timeAgo(item.createdAt, t)}</span>
                     </button>
                   </li>
                 ))}

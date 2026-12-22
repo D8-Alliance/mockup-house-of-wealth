@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Bell } from 'lucide-react';
 import { ProfilePreferences } from '../services/apiClient';
+import { useT } from '../mobile/i18n';
 
 type Channel = 'email' | 'push' | 'sms';
 
@@ -16,6 +17,7 @@ const CHANNELS: { key: Channel; label: string; text: string }[] = [
 
 /** Saved on the server; the notification sender skips any channel switched off here. */
 export const NotificationPreferencesPanel: React.FC<NotificationPreferencesPanelProps> = ({ preferences, onSave }) => {
+  const { t } = useT();
   const [saving, setSaving] = useState<Channel | null>(null);
   const choices = preferences.notifications ?? {};
 
@@ -33,10 +35,10 @@ export const NotificationPreferencesPanel: React.FC<NotificationPreferencesPanel
       <div>
         <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
           <Bell className="w-5 h-5 text-emerald-500" />
-          <span>Notification Preferences</span>
+          <span>{t('Notification Preferences')}</span>
         </h3>
         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-          Notifications always appear in the app. Choose whether they also reach you by email.
+          {t('Notifications always appear in the app. Choose whether they also reach you by email.')}
         </p>
       </div>
 
@@ -46,14 +48,14 @@ export const NotificationPreferencesPanel: React.FC<NotificationPreferencesPanel
           return (
             <div key={item.key} className="p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200 dark:border-slate-700 flex justify-between items-center gap-4">
               <div>
-                <span className="text-xs font-extrabold text-slate-900 dark:text-white block">{item.label}</span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 block max-w-xl">{item.text}</span>
+                <span className="text-xs font-extrabold text-slate-900 dark:text-white block">{t(item.label)}</span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 block max-w-xl">{t(item.text)}</span>
               </div>
               <button
                 type="button"
                 role="switch"
                 aria-checked={on}
-                aria-label={item.label}
+                aria-label={t(item.label)}
                 disabled={saving !== null}
                 onClick={() => void toggle(item.key)}
                 className={`w-12 h-6 rounded-full transition-colors relative cursor-pointer shrink-0 disabled:opacity-60 ${on ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-700'}`}

@@ -79,6 +79,8 @@ export const waitingSince = (iso?: string, t: T = plain) => {
 export function useDashboardTasks(setTab: (tab: NavTab) => void) {
   const { currentRole: role, canAccessTab, tenantContext, isAuthenticated } = useRBAC();
   const { t, serverText } = useT();
+  // The server's agreement buttons, e.g. "Agree to version 2".
+  const actionLabel = (label: string) => { const version = /^Agree to version (\d+)$/.exec(label); return version ? t('Agree to version {version}', { version: version[1] }) : t(label); };
   const [tasks, setTasks] = useState<DashboardTask[] | null>(null);
   const [idle, setIdle] = useState<IdleStep | null>(null);
   const [loading, setLoading] = useState(false);
@@ -124,8 +126,8 @@ export function useDashboardTasks(setTab: (tab: NavTab) => void) {
     if (canAccessTab('contracts') || has(role, AGREEMENT_REVIEWERS)) {
       add(apiClient.listAgreements().then((list) => list.flatMap((item) => {
         const party = item.signingBlocked ? (item.partyActions ?? []).filter((a) => a.action !== 'UPLOAD_SIGNED') : (item.partyActions ?? []);
-        const review = has(role, AGREEMENT_REVIEWERS) ? item.availableActions.map((a) => t(a.label)).concat(item.signedCopyToCheck ? [t('Check the signed copies')] : []) : [];
-        const labels = [...party.map((a) => t(a.label)), ...review];
+        const review = has(role, AGREEMENT_REVIEWERS) ? item.availableActions.map((a) => actionLabel(a.label)).concat(item.signedCopyToCheck ? [t('Check the signed copies')] : []) : [];
+        const labels = [...party.map((a) => actionLabel(a.label)), ...review];
         if (!labels.length) return [];
         return [{
           key: `agr-${item.id}`, kind: t('Agreement'), title: `${item.title ?? item.contractType} ${item.contractNumber}`,

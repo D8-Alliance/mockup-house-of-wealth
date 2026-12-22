@@ -12,6 +12,7 @@ import { LoginForm } from '../../auth/components/LoginForm';
 import { MfaStep } from '../../auth/components/MfaStep';
 import { ForgotPasswordStep } from '../../auth/components/ForgotPasswordStep';
 import { RegisterForm } from '../../auth/components/RegisterForm';
+import { useT } from '../../mobile/i18n';
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -20,6 +21,7 @@ interface LoginModalProps {
 }
 
 export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSuccessLogin }) => {
+  const { t } = useT();
   const { currentRole, authMode, loginUser } = useRBAC();
   const { filterEnabled } = useRoleAvailability();
 
@@ -43,7 +45,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
     setError(null);
 
     if (authMode !== 'PRODUCTION' && !email) {
-      setError('Please enter your email address.');
+      setError(t('Please enter your email address.'));
       return;
     }
 
@@ -65,7 +67,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
         // A registered account keeps its own role and email, whatever the persona dropdown shows.
         performLoginSuccess(res.session.user.activeRole, res.session.user.email);
       } else {
-        setError(res.error || 'Authentication failed. Please check your credentials.');
+        setError(res.error || t('Authentication failed. Please check your credentials.'));
       }
     }, 600);
   };
@@ -73,7 +75,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
   const handleVerifyOtp = (e: React.FormEvent) => {
     e.preventDefault();
     if (otp.join('').length < 6) {
-      setError('Please enter full 6-digit MFA verification code.');
+      setError(t('Please enter full 6-digit MFA verification code.'));
       return;
     }
     setLoading(true);
@@ -83,7 +85,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
       if (res.success && res.session) {
         performLoginSuccess(selectedRole);
       } else {
-        setError(res.error || 'Invalid MFA Code.');
+        setError(res.error || t('Invalid MFA Code.'));
       }
     }, 600);
   };
@@ -91,7 +93,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
   const handleForgotPassword = (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) {
-      setError('Please enter your email address to receive reset instructions.');
+      setError(t('Please enter your email address to receive reset instructions.'));
       return;
     }
     setLoading(true);
@@ -108,7 +110,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
 
   const performLoginSuccess = (role: UserRole, signedInEmail?: string) => {
     loginUser(role, signedInEmail);
-    setSuccessMsg(`Authenticated successfully as ${role}`);
+    setSuccessMsg(t('Authenticated successfully as {role}', { role: t(role) }));
     setTimeout(() => {
       setSuccessMsg(null);
       if (onSuccessLogin) onSuccessLogin();
@@ -118,7 +120,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
 
   const performRegisterSuccess = (role: UserRole, email: string) => {
     loginUser(role, email);
-    setSuccessMsg(`Account registered successfully. Signed in as ${role}.`);
+    setSuccessMsg(t('Account registered successfully. Signed in as {role}.', { role: t(role) }));
     setTimeout(() => {
       setSuccessMsg(null);
       if (onSuccessLogin) onSuccessLogin();
@@ -142,17 +144,17 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
           <div className="flex items-center gap-3 mb-2">
             <WealthPoolingLogo compact />
             <div>
-              <h3 className="text-lg font-black tracking-tight text-white">Wealth Pooling</h3>
+              <h3 className="text-lg font-black tracking-tight text-white">{t('Wealth Pooling')}</h3>
               <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
                 D-8 Enterprise Identity Gateway ({authMode || 'DEMO'} MODE)
               </span>
             </div>
           </div>
           <p className="text-xs text-slate-300 font-medium mt-1">
-            {mode === 'login' && 'Sign in to access your role-based financial workspace'}
-            {mode === 'register' && 'Create a new organisation account on the D-8 network'}
-            {mode === 'mfa' && 'Two-Factor Authentication (2FA / MFA Required)'}
-            {mode === 'forgot' && 'Reset your Wealth Pooling account password'}
+            {mode === 'login' && t('Sign in to access your role-based financial workspace')}
+            {mode === 'register' && t('Create a new organisation account on the D-8 network')}
+            {mode === 'mfa' && t('Two-Factor Authentication (2FA / MFA Required)')}
+            {mode === 'forgot' && t('Reset your Wealth Pooling account password')}
           </p>
         </div>
         {/* Tabs */}
@@ -167,7 +169,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
                     : 'text-slate-500 hover:text-slate-700'
                 }`}
               >
-                Sign In
+                {t('Sign In')}
               </button>
               <button
                 onClick={() => { setMode('register'); setError(null); }}
@@ -177,7 +179,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
                     : 'text-slate-500 hover:text-slate-700'
                 }`}
               >
-                Register
+                {t('Register')}
               </button>
             </div>
           </div>
@@ -188,7 +190,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
                 onClick={() => { setMode('login'); setError(null); }}
                 className="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
               >
-                ← Back to Sign In
+                {t('← Back to Sign In')}
               </button>
             </div>
           </div>
@@ -228,7 +230,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
               <p className="text-center text-[11px] text-slate-500 dark:text-slate-400">
                 New to Wealth Pooling?{' '}
                 <button type="button" onClick={() => { setMode('register'); setError(null); }} className="font-extrabold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer">
-                  Create an account
+                  {t('Create an account')}
                 </button>
               </p>
             </>

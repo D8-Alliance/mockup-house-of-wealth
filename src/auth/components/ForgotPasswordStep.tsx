@@ -1,4 +1,5 @@
 import React from 'react';
+import { useT } from '../../mobile/i18n';
 
 interface ForgotPasswordStepProps {
   email: string;
@@ -15,15 +16,16 @@ export const ForgotPasswordStep: React.FC<ForgotPasswordStepProps> = ({
   onSubmitForgot,
   onCancel
 }) => {
+  const { t } = useT();
   return (
     <form onSubmit={onSubmitForgot} className="space-y-4">
       <p className="text-xs text-slate-600 dark:text-slate-400">
-        Enter your registered corporate email address. A cryptographic password reset link will be dispatched.
+        {t('Enter your registered corporate email address. A cryptographic password reset link will be dispatched.')}
       </p>
 
       <div className="space-y-1.5">
         <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-          Registered Corporate Email
+          {t('Registered Corporate Email')}
         </label>
         <input
           type="email"
@@ -40,14 +42,14 @@ export const ForgotPasswordStep: React.FC<ForgotPasswordStepProps> = ({
           onClick={onCancel}
           className="flex-1 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-bold text-xs rounded-xl cursor-pointer"
         >
-          Cancel
+          {t('Cancel')}
         </button>
         <button
           type="submit"
           disabled={loading}
           className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl cursor-pointer shadow-md disabled:opacity-50"
         >
-          {loading ? 'Sending Reset Link...' : 'Send Reset Link'}
+          {loading ? t('Sending Reset Link...') : t('Send Reset Link')}
         </button>
       </div>
     </form>

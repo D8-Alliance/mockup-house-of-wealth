@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, CheckCircle2, CreditCard, RefreshCw, ScanFace, X } from 'lucide-react';
 import { apiClient, apiErrorMessage, LivenessSession, LivenessStep } from '../services/apiClient';
+import { useT } from '../mobile/i18n';
 
 const STEP_TEXT: Record<LivenessStep, { title: string; hint: string }> = {
   ALIGN: { title: 'Position your face inside the oval', hint: 'Look straight at the camera. Remove sunglasses or a face mask.' },
@@ -41,6 +42,7 @@ function faceOval(aspect: number, withCard: boolean): { cx: number; rx: number; 
   return { cx: withCard ? 38 : 50, rx, ry };
 }
 export const KycLivenessCapture: React.FC<KycLivenessCaptureProps> = ({ onFinished, onCancel }) => {
+  const { t } = useT();
   const [phase, setPhase] = useState<'consent' | 'starting' | 'running' | 'passed' | 'failed'>('consent');
   const [consent, setConsent] = useState(false);
   const [session, setSession] = useState<LivenessSession | null>(null);
@@ -79,7 +81,7 @@ export const KycLivenessCapture: React.FC<KycLivenessCaptureProps> = ({ onFinish
     canvas.width = Math.round(video.videoWidth * scale);
     canvas.height = Math.round(video.videoHeight * scale);
     canvas.getContext('2d')!.drawImage(video, 0, 0, canvas.width, canvas.height);
-    return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Could not capture a camera frame.'))), 'image/jpeg', 0.85));
+    return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(t('Could not capture a camera frame.')))), 'image/jpeg', 0.85));
   };
 
   const run = async (initial: LivenessSession) => {
@@ -104,7 +106,7 @@ export const KycLivenessCapture: React.FC<KycLivenessCaptureProps> = ({ onFinish
         await sleep(result.accepted ? 1000 : 350);
       } catch (cause) {
         if (!runningRef.current) return;
-        setError(apiErrorMessage(cause, 'Face verification stopped. Please try again.'));
+        setError(apiErrorMessage(cause, t('Face verification stopped. Please try again.')));
         setPhase('failed');
         stopCamera();
         return;
@@ -117,18 +119,18 @@ export const KycLivenessCapture: React.FC<KycLivenessCaptureProps> = ({ onFinish
       setPhase('passed');
       onFinished(current);
     } else {
-      setError(current.result?.failureReason || 'Face verification did not finish. Please try again.');
+      setError(current.result?.failureReason || t('Face verification did not finish. Please try again.'));
       setPhase('failed');
     }
   };
 
   const start = async () => {
     setPhase('starting');
-    setError('');
+    setError(t(''));
     setMessage('');
     setAccepted(false);
     try {
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser cannot use the camera. Use a recent Chrome, Edge or Safari over https.');
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error(t('This browser cannot use the camera. Use a recent Chrome, Edge or Safari over https.'));
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
       streamRef.current = stream;
       const video = videoRef.current!;
@@ -142,9 +144,9 @@ export const KycLivenessCapture: React.FC<KycLivenessCaptureProps> = ({ onFinish
     } catch (cause) {
       stopCamera();
       const name = cause instanceof DOMException ? cause.name : '';
-      setError(name === 'NotAllowedError' ? 'Camera permission was denied. Allow camera access in your browser and try again.'
-        : name === 'NotFoundError' ? 'No camera was found on this device.'
-          : apiErrorMessage(cause, 'Face verification could not start.'));
+      setError(name === 'NotAllowedError' ? t('Camera permission was denied. Allow camera access in your browser and try again.')
+        : name === 'NotFoundError' ? t('No camera was found on this device.')
+          : apiErrorMessage(cause, t('Face verification could not start.')));
       setPhase('failed');
     }
   };
@@ -162,25 +164,25 @@ export const KycLivenessCapture: React.FC<KycLivenessCaptureProps> = ({ onFinish
   return (
     <div className="p-4 rounded-2xl border border-purple-200 dark:border-purple-800/50 bg-purple-50/40 dark:bg-purple-950/20 space-y-3">
       <div className="flex items-center justify-between">
-        <h5 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2"><ScanFace className="w-4 h-4 text-purple-600" />Face verification</h5>
-        <button type="button" onClick={cancel} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer" aria-label="Close face verification"><X className="w-4 h-4" /></button>
+        <h5 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2"><ScanFace className="w-4 h-4 text-purple-600" />{t('Face verification')}</h5>
+        <button type="button" onClick={cancel} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer" aria-label={t('Close face verification')}><X className="w-4 h-4" /></button>
       </div>
 
       {phase === 'consent' && (
         <div className="space-y-3 text-xs text-slate-600 dark:text-slate-300">
           <ul className="list-disc pl-5 space-y-1">
-            <li>Your camera is used to confirm you are a real person and match the photo on your ID card.</li>
-            <li>You will be asked to follow a few random head movements, then show your ID card.</li>
-            <li>Captured images are stored with your KYC application and can only be viewed by authorised KYC officers.</li>
-            <li>Have your ID card ready, and use a well-lit place.</li>
+            <li>{t('Your camera is used to confirm you are a real person and match the photo on your ID card.')}</li>
+            <li>{t('You will be asked to follow a few random head movements, then show your ID card.')}</li>
+            <li>{t('Captured images are stored with your KYC application and can only be viewed by authorised KYC officers.')}</li>
+            <li>{t('Have your ID card ready, and use a well-lit place.')}</li>
           </ul>
           <label className="flex items-start gap-2 cursor-pointer">
             <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-0.5" />
-            <span>I agree to the use of my camera and the storage of these images for identity verification.</span>
+            <span>{t('I agree to the use of my camera and the storage of these images for identity verification.')}</span>
           </label>
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={cancel} className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-xs font-bold cursor-pointer">Cancel</button>
-            <button type="button" disabled={!consent} onClick={() => void start()} className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"><Camera className="w-3.5 h-3.5" />Start camera</button>
+            <button type="button" onClick={cancel} className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-xs font-bold cursor-pointer">{t('Cancel')}</button>
+            <button type="button" disabled={!consent} onClick={() => void start()} className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"><Camera className="w-3.5 h-3.5" />{t('Start camera')}</button>
           </div>
         </div>
       )}
@@ -202,40 +204,40 @@ export const KycLivenessCapture: React.FC<KycLivenessCaptureProps> = ({ onFinish
               {(isCardStep(step) || step === 'FACE_WITH_ID') && <rect x={step === 'FACE_WITH_ID' ? 62 : 18} y={step === 'FACE_WITH_ID' ? 40 : 22} width={step === 'FACE_WITH_ID' ? 30 : 64} height={step === 'FACE_WITH_ID' ? 30 : 56} rx="3" fill="none" stroke={guideColour} strokeWidth="0.8" strokeDasharray="2 1" />}
             </svg>
           )}
-          {phase === 'starting' && <div className="absolute inset-0 flex items-center justify-center text-white text-xs gap-2"><RefreshCw className="w-4 h-4 animate-spin" />Starting camera...</div>}
+          {phase === 'starting' && <div className="absolute inset-0 flex items-center justify-center text-white text-xs gap-2"><RefreshCw className="w-4 h-4 animate-spin" />{t('Starting camera...')}</div>}
         </div>
 
         {phase === 'running' && session && text && (
           <div className="space-y-2 text-center">
-            <div className="flex justify-center gap-1.5" aria-label={`Step ${session.currentStep + 1} of ${session.steps.length}`}>
+            <div className="flex justify-center gap-1.5" aria-label={t('Step {step} of {total}', { step: session.currentStep + 1, total: session.steps.length })}>
               {session.steps.map((item, index) => <span key={`${item}-${index}`} className={`h-1.5 w-8 rounded-full ${index < session.currentStep ? 'bg-emerald-500' : index === session.currentStep ? 'bg-purple-600' : 'bg-slate-300 dark:bg-slate-600'}`} />)}
             </div>
             <div className="text-base font-black text-slate-900 dark:text-white flex items-center justify-center gap-2">
               {isCardStep(step) || step === 'FACE_WITH_ID' ? <CreditCard className="w-5 h-5 text-purple-600" /> : <ScanFace className="w-5 h-5 text-purple-600" />}
-              {text.title}
+              {t(text.title)}
             </div>
-            <div className="text-xs text-slate-500">{text.hint}</div>
+            <div className="text-xs text-slate-500">{t(text.hint)}</div>
             {message && <div className={`text-xs font-bold ${accepted ? 'text-emerald-600' : 'text-amber-600'}`}>{message}</div>}
             {progress !== null && (
-              <div className="mx-auto w-48 h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden" role="progressbar" aria-label="Movement progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
+              <div className="mx-auto w-48 h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden" role="progressbar" aria-label={t('Movement progress')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
                 <div className="h-full rounded-full bg-purple-600 transition-all duration-300" style={{ width: `${Math.round(progress * 100)}%` }} />
               </div>
             )}
-            <div className="text-[11px] text-slate-400">Step {session.currentStep + 1} of {session.steps.length} · {secondsLeft}s left</div>
+            <div className="text-[11px] text-slate-400">{t('Step {step} of {total}', { step: session.currentStep + 1, total: session.steps.length })} · {t('{seconds}s left', { seconds: secondsLeft })}</div>
           </div>
         )}
       </div>
 
       {phase === 'passed' && (
-        <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-2"><CheckCircle2 className="w-4 h-4" />Face verification completed. A KYC officer will review it with your application.</div>
+        <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-2"><CheckCircle2 className="w-4 h-4" />{t('Face verification completed. A KYC officer will review it with your application.')}</div>
       )}
 
       {phase === 'failed' && (
         <div className="space-y-2">
           <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 text-xs font-semibold">{error}</div>
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={cancel} className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-xs font-bold cursor-pointer">Close</button>
-            <button type="button" onClick={() => void start()} className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"><RefreshCw className="w-3.5 h-3.5" />Try again</button>
+            <button type="button" onClick={cancel} className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-xs font-bold cursor-pointer">{t('Close')}</button>
+            <button type="button" onClick={() => void start()} className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"><RefreshCw className="w-3.5 h-3.5" />{t('Try again')}</button>
           </div>
         </div>
       )}

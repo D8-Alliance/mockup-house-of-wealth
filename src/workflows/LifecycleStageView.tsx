@@ -9,6 +9,7 @@ import {
   BackendDistribution, BackendFeasibilityAssessment, BackendFundingRequest, BackendPoolAkadTerms, BackendProjectLifecycle,
 } from '../services/apiClient';
 import { AKAD_LABELS, AkadType } from '../services/akadApi';
+import { useT } from '../mobile/i18n';
 
 /**
  * Read-only detail views for each lifecycle stage, styled like the original stage consoles
@@ -116,7 +117,9 @@ export interface NextAction {
 
 const NextActionContext = createContext<NextAction | null>(null);
 
-const NextActionPanel: React.FC<{ action: NextAction }> = ({ action }) => (
+const NextActionPanel: React.FC<{ action: NextAction }> = ({ action }) => {
+  const { t } = useT();
+  return (
   <div className="p-5 rounded-2xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/70 dark:bg-purple-950/20 flex flex-col md:flex-row md:items-center justify-between gap-4">
     <div>
       <h4 className="text-sm font-black text-purple-700 dark:text-purple-300 flex items-center gap-2">
@@ -133,23 +136,25 @@ const NextActionPanel: React.FC<{ action: NextAction }> = ({ action }) => (
         disabled={action.busy}
         className="shrink-0 px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-black flex items-center gap-2 shadow-md disabled:opacity-50"
       >
-        {action.busy ? 'Working…' : action.buttonLabel}
+        {action.busy ? t('Working…') : action.buttonLabel}
         <ArrowRight className="w-3.5 h-3.5" />
       </button>
     )}
   </div>
-);
+  );
+};
 
 const StageCard: React.FC<{ index: number; title: string; status: React.ReactNode; children: React.ReactNode }> = ({ index, title, status, children }) => {
+  const { t } = useT();
   const meta = STAGES[index];
   const nextAction = useContext(NextActionContext);
   return (
     <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-slate-100 dark:border-slate-700/60 pb-5">
         <div>
-          <span className={`px-3 py-1 rounded-full text-[10px] font-extrabold border ${TONES[meta.tone]}`}>{meta.badge}</span>
-          <h3 className="text-xl font-black text-slate-900 dark:text-white mt-2">{title}</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">{meta.description}</p>
+          <span className={`px-3 py-1 rounded-full text-[10px] font-extrabold border ${TONES[meta.tone]}`}>{t(meta.badge)}</span>
+          <h3 className="text-xl font-black text-slate-900 dark:text-white mt-2">{t(title)}</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">{t(meta.description)}</p>
         </div>
         <div className="shrink-0">{status}</div>
       </div>
@@ -163,41 +168,52 @@ const StatusPill: React.FC<{ tone: Tone; children: React.ReactNode }> = ({ tone,
   <span className={`inline-block px-3 py-1.5 rounded-xl text-xs font-black border ${TONES[tone]}`}>{children}</span>
 );
 
-const Section: React.FC<{ icon: React.ElementType; iconClass?: string; title: string; aside?: React.ReactNode; children: React.ReactNode }> = ({ icon: Icon, iconClass = 'text-purple-600', title, aside, children }) => (
+const Section: React.FC<{ icon: React.ElementType; iconClass?: string; title: string; aside?: React.ReactNode; children: React.ReactNode }> = ({ icon: Icon, iconClass = 'text-purple-600', title, aside, children }) => {
+  const { t } = useT();
+  return (
   <div className="bg-slate-50 dark:bg-slate-900/50 p-5 rounded-2xl border border-slate-100 dark:border-slate-800 space-y-4">
     <div className="flex items-center justify-between gap-2">
       <h4 className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
         <Icon className={`w-4 h-4 ${iconClass}`} />
-        {title}
+        {t(title)}
       </h4>
       {aside}
     </div>
     {children}
   </div>
-);
+  );
+};
 
-const Field: React.FC<{ name: string; value: React.ReactNode; sub?: React.ReactNode }> = ({ name, value, sub }) => (
+const Field: React.FC<{ name: string; value: React.ReactNode; sub?: React.ReactNode }> = ({ name, value, sub }) => {
+  const { t } = useT();
+  return (
   <div>
-    <span className="text-slate-400 font-bold block">{name}</span>
+    <span className="text-slate-400 font-bold block">{t(name)}</span>
     <span className="font-extrabold text-slate-800 dark:text-slate-200 wrap-break-word">{value}</span>
     {sub && <span className="text-[10px] text-slate-400 block">{sub}</span>}
   </div>
-);
+  );
+};
 
-const Metric: React.FC<{ name: string; value: React.ReactNode; valueClass?: string; sub?: React.ReactNode }> = ({ name, value, valueClass = 'text-slate-900 dark:text-white', sub }) => (
+const Metric: React.FC<{ name: string; value: React.ReactNode; valueClass?: string; sub?: React.ReactNode }> = ({ name, value, valueClass = 'text-slate-900 dark:text-white', sub }) => {
+  const { t } = useT();
+  return (
   <div className="p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
-    <span className="text-[10px] text-slate-400 font-bold block">{name}</span>
+    <span className="text-[10px] text-slate-400 font-bold block">{t(name)}</span>
     <span className={`text-sm font-black ${valueClass}`}>{value}</span>
     {sub && <span className="text-[10px] text-slate-400 block mt-0.5">{sub}</span>}
   </div>
-);
+  );
+};
 
 /** Side card: when this step happened, and any note left with it. */
-const RecordCard: React.FC<{ title: string; at?: string | null; by?: string | null; note?: string | null; fallback: string }> = ({ title, at, by, note, fallback }) => (
+const RecordCard: React.FC<{ title: string; at?: string | null; by?: string | null; note?: string | null; fallback: string }> = ({ title, at, by, note, fallback }) => {
+  const { t } = useT();
+  return (
   <div className="p-5 rounded-2xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/60 dark:bg-purple-950/20 space-y-3">
     <h4 className="text-xs font-black text-purple-700 dark:text-purple-300 uppercase tracking-wider flex items-center gap-2">
       <History className="w-4 h-4" />
-      {title}
+      {t(title)}
     </h4>
     {at ? (
       <div className="space-y-2 text-xs">
@@ -206,17 +222,21 @@ const RecordCard: React.FC<{ title: string; at?: string | null; by?: string | nu
         {note ? <Field name="Note" value={<span className="italic font-semibold">"{note}"</span>} /> : null}
       </div>
     ) : (
-      <p className="text-xs text-purple-900/70 dark:text-purple-200/80">{fallback}</p>
+      <p className="text-xs text-purple-900/70 dark:text-purple-200/80">{t(fallback)}</p>
     )}
   </div>
-);
+  );
+};
 
-const Waiting: React.FC<{ text: string }> = ({ text }) => (
+const Waiting: React.FC<{ text: string }> = ({ text }) => {
+  const { t } = useT();
+  return (
   <div className="p-5 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 text-xs text-slate-500 flex items-center gap-2">
     <Clock className="w-4 h-4 shrink-0" />
-    {text}
+    {t(text)}
   </div>
-);
+  );
+};
 
 // ---------------------------------------------------------------------------
 
@@ -227,6 +247,7 @@ export const LifecycleStageView: React.FC<LifecycleStageViewProps & { nextAction
 );
 
 const StageBody: React.FC<LifecycleStageViewProps> = ({ index, project, pool, lifecycle, feasibility, akadTerms, funding, distributions }) => {
+  const { t } = useT();
   const events = lifecycle.data?.events || [];
   const statusEvent = (status: string) => [...events].reverse().find(e => e.toStatus === status);
   const c = project.currency;
@@ -234,10 +255,10 @@ const StageBody: React.FC<LifecycleStageViewProps> = ({ index, project, pool, li
   // 1. Project created
   if (index === 0) {
     return (
-      <StageCard index={0} title={project.projectName} status={<StatusPill tone="amber">Status: {label(project.status)}</StatusPill>}>
+      <StageCard index={0} title={project.projectName} status={<StatusPill tone="amber">{t('Status:')} {t(label(project.status))}</StatusPill>}>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-5">
-            <Section icon={Building} title="Sponsor & Organisation">
+            <Section icon={Building} title={t('Sponsor & Organisation')}>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <Field name="Organisation" value={orDash(project.organisationName)} />
                 <Field name="Sector" value={orDash(project.sector)} sub={project.location || undefined} />
@@ -245,7 +266,7 @@ const StageBody: React.FC<LifecycleStageViewProps> = ({ index, project, pool, li
                 <Field name="Country" value={orDash(project.countryNodeId)} />
               </div>
             </Section>
-            <Section icon={DollarSign} iconClass="text-emerald-600" title="Financial Architecture & Capital Ratios">
+            <Section icon={DollarSign} iconClass="text-emerald-600" title={t('Financial Architecture & Capital Ratios')}>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <Metric name="Total project cost" value={short(c, project.totalProjectCost)} />
                 <Metric name="Sponsor equity" value={short(c, project.sponsorContribution)} valueClass="text-purple-600 dark:text-purple-400" sub={`${pctOf(project.sponsorContribution, project.totalProjectCost)} of cost`} />
@@ -255,7 +276,7 @@ const StageBody: React.FC<LifecycleStageViewProps> = ({ index, project, pool, li
               </div>
             </Section>
             {project.description && (
-              <Section icon={FileText} iconClass="text-sky-600" title="Business Summary">
+              <Section icon={FileText} iconClass="text-sky-600" title={t('Business Summary')}>
                 <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{project.description}</p>
               </Section>
             )}
@@ -263,11 +284,11 @@ const StageBody: React.FC<LifecycleStageViewProps> = ({ index, project, pool, li
           <div className="space-y-5">
             <div className="p-5 rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/60 dark:bg-emerald-950/20">
               <h4 className="text-xs font-black text-emerald-700 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-2">
-                <BookOpen className="w-4 h-4" /> Proposed Shariah Contract
+                <BookOpen className="w-4 h-4" /> {t('Proposed Shariah Contract')}
               </h4>
               <p className="text-2xl font-black text-emerald-700 dark:text-emerald-300 mt-2">{orDash(project.proposedShariahContract)}</p>
             </div>
-            <RecordCard title="Registered" at={project.createdAt} fallback="Registration date not recorded." />
+            <RecordCard title={t('Registered')} at={project.createdAt} fallback="Registration date not recorded." />
           </div>
         </div>
       </StageCard>
@@ -279,18 +300,18 @@ const StageBody: React.FC<LifecycleStageViewProps> = ({ index, project, pool, li
     const rec = statusEvent('DUE_DILIGENCE');
     const stage = feasibility.data?.reviewStage;
     return (
-      <StageCard index={1} title={STAGES[1].title!} status={<StatusPill tone="indigo">Submitted</StatusPill>}>
+      <StageCard index={1} title={STAGES[1].title!} status={<StatusPill tone="indigo">{t('Submitted')}</StatusPill>}>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2">
-            <Section icon={FileSignature} title="Submission">
+            <Section icon={FileSignature} title={t('Submission')}>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                 <Metric name="Submitted on" value={rec ? when(rec.createdAt) : '—'} />
                 <Metric name="Project status now" value={label(project.status)} valueClass="text-purple-600 dark:text-purple-400" />
-                <Metric name="Feasibility review" value={feasibility.loading ? 'Loading…' : stage ? label(stage) : 'Not run yet'} />
+                <Metric name="Feasibility review" value={feasibility.loading ? t('Loading…') : stage ? t(label(stage)) : t('Not run yet')} />
               </div>
             </Section>
           </div>
-          <RecordCard title="Submission record" at={rec?.createdAt} note={rec?.note} fallback="Submitted for review." />
+          <RecordCard title={t('Submission record')} at={rec?.createdAt} note={rec?.note} fallback="Submitted for review." />
         </div>
       </StageCard>
     );
@@ -305,17 +326,17 @@ const StageBody: React.FC<LifecycleStageViewProps> = ({ index, project, pool, li
     const decision = decided?.decision || decided?.status;
     const outcome =
       project.status === 'REJECTED' && current === review.stage ? { tone: 'rose' as Tone, text: 'Rejected', icon: XCircle }
-      : current === review.stage ? { tone: 'amber' as Tone, text: 'In review', icon: Clock }
+      : current === review.stage ? { tone: 'amber' as Tone, text: t('In review'), icon: Clock }
       : decided ? { tone: 'emerald' as Tone, text: decision ? label(decision) : 'Done', icon: CheckCircle2 }
-      : { tone: 'slate' as Tone, text: 'No decision recorded', icon: Clock };
+      : { tone: 'slate' as Tone, text: t('No decision recorded'), icon: Clock };
     const OutcomeIcon = outcome.icon;
     return (
       <StageCard index={index} title={STAGES[index].title!} status={<StatusPill tone={outcome.tone}>{outcome.text}</StatusPill>}>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2">
-            <Section icon={History} title="Review History">
+            <Section icon={History} title={t('Review History')}>
               {history.length === 0 ? (
-                <p className="text-xs text-slate-500">{feasibility.loading ? 'Loading…' : feasibility.error ? 'The feasibility review is not available to your account.' : 'No decision recorded at this stage yet.'}</p>
+                <p className="text-xs text-slate-500">{feasibility.loading ? t('Loading…') : feasibility.error ? t('The feasibility review is not available to your account.') : t('No decision recorded at this stage yet.')}</p>
               ) : (
                 <ol className="relative border-l-2 border-purple-200 dark:border-purple-800 ml-1.5 space-y-4">
                   {history.map((h, i) => (
@@ -333,7 +354,7 @@ const StageBody: React.FC<LifecycleStageViewProps> = ({ index, project, pool, li
           <div className={`p-5 rounded-2xl border ${TONES[outcome.tone]} flex flex-col items-center justify-center text-center gap-2`}>
             <OutcomeIcon className="w-10 h-10" />
             <span className="text-lg font-black">{outcome.text}</span>
-            <span className="text-[11px]">Decided by: {review.who}</span>
+            <span className="text-[11px]">{t('Decided by:')} {t(review.who)}</span>
           </div>
         </div>
       </StageCard>
@@ -344,10 +365,10 @@ const StageBody: React.FC<LifecycleStageViewProps> = ({ index, project, pool, li
   if (index === 7) {
     const rec = statusEvent('APPROVED');
     return (
-      <StageCard index={7} title={STAGES[7].title!} status={<StatusPill tone="emerald">Approved</StatusPill>}>
+      <StageCard index={7} title={STAGES[7].title!} status={<StatusPill tone="emerald">{t('Approved')}</StatusPill>}>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2">
-            <Section icon={CheckCircle2} iconClass="text-emerald-600" title="Approval">
+            <Section icon={CheckCircle2} iconClass="text-emerald-600" title={t('Approval')}>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                 <Metric name="Approved on" value={rec ? when(rec.createdAt) : '—'} />
                 <Metric name="Project status now" value={label(project.status)} />
@@ -355,7 +376,7 @@ const StageBody: React.FC<LifecycleStageViewProps> = ({ index, project, pool, li
               </div>
             </Section>
           </div>
-          <RecordCard title="Approval record" at={rec?.createdAt} note={rec?.note} fallback="The project is approved." />
+          <RecordCard title={t('Approval record')} at={rec?.createdAt} note={rec?.note} fallback="The project is approved." />
         </div>
       </StageCard>
     );
@@ -364,9 +385,9 @@ const StageBody: React.FC<LifecycleStageViewProps> = ({ index, project, pool, li
   // Pool stages need a pool.
   if (!pool) {
     return (
-      <StageCard index={index} title={STAGES[index].title || 'Pool Structuring'} status={<StatusPill tone="amber">No pool yet</StatusPill>}>
-        <Section icon={Layers} title="Wealth Pool">
-          <p className="text-xs text-slate-600 dark:text-slate-300">No pool has been structured for this project yet.</p>
+      <StageCard index={index} title={STAGES[index].title || 'Pool Structuring'} status={<StatusPill tone="amber">{t('No pool yet')}</StatusPill>}>
+        <Section icon={Layers} title={t('Wealth Pool')}>
+          <p className="text-xs text-slate-600 dark:text-slate-300">{t('No pool has been structured for this project yet.')}</p>
         </Section>
       </StageCard>
     );
@@ -379,10 +400,10 @@ const StageBody: React.FC<LifecycleStageViewProps> = ({ index, project, pool, li
     const terms = akadTerms.data;
     const share = terms ? Number(terms.investorProfitSharePct) : 0;
     return (
-      <StageCard index={8} title={pool.poolName} status={<StatusPill tone="purple">Pool: {label(pool.status)}</StatusPill>}>
+      <StageCard index={8} title={pool.poolName} status={<StatusPill tone="purple">{t('Pool:')} {t(label(pool.status))}</StatusPill>}>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-5">
-            <Section icon={Layers} title="Pool Parameters" aside={<span className="text-[10px] font-bold text-slate-400">{pool.poolCode}</span>}>
+            <Section icon={Layers} title={t('Pool Parameters')} aside={<span className="text-[10px] font-bold text-slate-400">{pool.poolCode}</span>}>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <Metric name="Target" value={short(pc, pool.targetAmount)} valueClass="text-emerald-600 dark:text-emerald-400" />
                 <Metric name="Indicative return" value={`${pool.indicativeExpectedReturn}% p.a.`} valueClass="text-emerald-600 dark:text-emerald-400" />
@@ -390,7 +411,7 @@ const StageBody: React.FC<LifecycleStageViewProps> = ({ index, project, pool, li
                 <Metric name="Organisation" value={orDash(pool.organisationName)} />
               </div>
             </Section>
-            <Section icon={BookOpen} iconClass="text-emerald-600" title="Akad Terms" aside={terms && <span className="text-[10px] font-bold text-slate-400">Version {terms.version}</span>}>
+            <Section icon={BookOpen} iconClass="text-emerald-600" title={t('Akad Terms')} aside={terms && <span className="text-[10px] font-bold text-slate-400">{t('Version {version}', { version: terms.version })}</span>}>
               {terms ? (
                 <>
                   <div className="grid grid-cols-3 gap-3 text-xs">
@@ -399,16 +420,16 @@ const StageBody: React.FC<LifecycleStageViewProps> = ({ index, project, pool, li
                     <Metric name="Manager share" value={`${100 - share}%`} />
                   </div>
                   <details className="text-xs">
-                    <summary className="cursor-pointer font-bold text-purple-600">Read the full terms investors accept</summary>
+                    <summary className="cursor-pointer font-bold text-purple-600">{t('Read the full terms investors accept')}</summary>
                     <p className="mt-2 whitespace-pre-line text-slate-600 dark:text-slate-300 leading-relaxed">{terms.termsText}</p>
                   </details>
                 </>
               ) : (
-                <p className="text-xs text-slate-500">{akadTerms.loading ? 'Loading…' : akadTerms.error ? `Akad terms could not be loaded: ${akadTerms.error}` : 'No akad terms recorded.'}</p>
+                <p className="text-xs text-slate-500">{akadTerms.loading ? t('Loading…') : akadTerms.error ? `${t('Akad terms could not be loaded:')} ${akadTerms.error}` : t('No akad terms recorded.')}</p>
               )}
             </Section>
           </div>
-          <RecordCard title="Structured" at={pool.createdAt} fallback="Structuring date not recorded." />
+          <RecordCard title={t('Structured')} at={pool.createdAt} fallback="Structuring date not recorded." />
         </div>
       </StageCard>
     );
@@ -425,20 +446,20 @@ const StageBody: React.FC<LifecycleStageViewProps> = ({ index, project, pool, li
     ];
     const signed = keys.filter(k => k[2]).length;
     return (
-      <StageCard index={9} title={STAGES[9].title!} status={<StatusPill tone={signed === 4 ? 'emerald' : 'purple'}>{signed} of 4 signatures</StatusPill>}>
+      <StageCard index={9} title={STAGES[9].title!} status={<StatusPill tone={signed === 4 ? 'emerald' : 'purple'}>{t('{count} of 4 signatures', { count: signed })}</StatusPill>}>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {keys.map(([name, scope, ok, by, at], i) => (
             <div key={name} className={`p-4 rounded-2xl border ${ok ? 'border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/10' : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40'}`}>
               <div className="flex items-center justify-between">
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300">Key #{i + 1}</span>
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300">{t('Key #{n}', { n: i + 1 })}</span>
                 <span className={`px-2 py-0.5 rounded-md text-[10px] font-black flex items-center gap-1 ${ok ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-600'}`}>
                   {ok ? <CheckCircle2 className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
                   {ok ? 'Signed' : 'Pending'}
                 </span>
               </div>
-              <h5 className="text-sm font-black text-slate-900 dark:text-white mt-3">{name}</h5>
-              <p className="text-[10px] text-slate-400">{scope}</p>
-              <p className="text-xs font-bold text-slate-700 dark:text-slate-200 mt-3">{ok ? by || 'Unknown signer' : 'Not signed yet'}</p>
+              <h5 className="text-sm font-black text-slate-900 dark:text-white mt-3">{t(name)}</h5>
+              <p className="text-[10px] text-slate-400">{t(scope)}</p>
+              <p className="text-xs font-bold text-slate-700 dark:text-slate-200 mt-3">{ok ? by || t('Unknown signer') : t('Not signed yet')}</p>
               {ok && <p className="text-[10px] text-slate-400">{when(at)}</p>}
             </div>
           ))}
@@ -450,10 +471,10 @@ const StageBody: React.FC<LifecycleStageViewProps> = ({ index, project, pool, li
   // 11. Pool open
   if (index === 10) {
     return (
-      <StageCard index={10} title={STAGES[10].title!} status={<StatusPill tone="emerald">Pool: {label(pool.status)}</StatusPill>}>
+      <StageCard index={10} title={STAGES[10].title!} status={<StatusPill tone="emerald">{t('Pool:')} {t(label(pool.status))}</StatusPill>}>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2">
-            <Section icon={Unlock} iconClass="text-emerald-600" title="Marketplace Listing">
+            <Section icon={Unlock} iconClass="text-emerald-600" title={t('Marketplace Listing')}>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                 <Metric name="Pool status" value={label(pool.status)} valueClass="text-emerald-600 dark:text-emerald-400" />
                 <Metric name="Target" value={short(pc, pool.targetAmount)} valueClass="text-emerald-600 dark:text-emerald-400" />
@@ -462,8 +483,8 @@ const StageBody: React.FC<LifecycleStageViewProps> = ({ index, project, pool, li
             </Section>
           </div>
           <div className="p-5 rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/60 dark:bg-emerald-950/20 text-xs text-emerald-900 dark:text-emerald-200 space-y-2">
-            <h4 className="font-black uppercase tracking-wider flex items-center gap-2"><ShieldCheck className="w-4 h-4" /> Who can see it</h4>
-            <p>Investor accounts in {pool.countryNodeId} see an open pool, whichever organisation runs it. Draft and approved pools stay hidden from investors.</p>
+            <h4 className="font-black uppercase tracking-wider flex items-center gap-2"><ShieldCheck className="w-4 h-4" /> {t('Who can see it')}</h4>
+            <p>{t('Investor accounts in {country} see an open pool, whichever organisation runs it. Draft and approved pools stay hidden from investors.', { country: pool.countryNodeId })}</p>
           </div>
         </div>
       </StageCard>
@@ -473,7 +494,7 @@ const StageBody: React.FC<LifecycleStageViewProps> = ({ index, project, pool, li
   // 12–13. Orders, allocation and settlement
   if (index === 11 || index === 12) {
     return (
-      <StageCard index={index} title={STAGES[index].title!} status={<StatusPill tone="sky">{raisedPct}% raised</StatusPill>}>
+      <StageCard index={index} title={STAGES[index].title!} status={<StatusPill tone="sky">{t('{pct}% raised', { pct: raisedPct })}</StatusPill>}>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2">
             <Section icon={index === 11 ? Users : TrendingUp} iconClass="text-sky-600" title={index === 11 ? 'Subscription Book' : 'Capital Settled'}>
@@ -486,16 +507,16 @@ const StageBody: React.FC<LifecycleStageViewProps> = ({ index, project, pool, li
                 <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-2.5 overflow-hidden">
                   <div className="bg-emerald-500 h-2.5 rounded-full" style={{ width: `${raisedPct}%` }} />
                 </div>
-                <span className="text-[10px] font-bold text-slate-400">{raisedPct}% of target</span>
+                <span className="text-[10px] font-bold text-slate-400">{t('{pct}% of target', { pct: raisedPct })}</span>
               </div>
             </Section>
           </div>
           <div className="p-5 rounded-2xl border border-sky-200 dark:border-sky-800/60 bg-sky-50/60 dark:bg-sky-950/20 text-xs text-sky-900 dark:text-sky-200 space-y-2">
-            <h4 className="font-black uppercase tracking-wider flex items-center gap-2"><ShieldCheck className="w-4 h-4" /> How this works</h4>
+            <h4 className="font-black uppercase tracking-wider flex items-center gap-2"><ShieldCheck className="w-4 h-4" /> {t('How this works')}</h4>
             <p>
               {index === 11
-                ? 'Only investor roles with approved KYC can subscribe. Each investor accepts the pool\'s akad terms, and the accepted version is stored with their order.'
-                : 'A settlement officer confirms each order\'s payment in the settlement queue. Only settled amounts count as raised; when the target is met the pool is marked full.'}
+                ? t('Only investor roles with approved KYC can subscribe. Each investor accepts the pool\'s akad terms, and the accepted version is stored with their order.')
+                : t('A settlement officer confirms each order\'s payment in the settlement queue. Only settled amounts count as raised; when the target is met the pool is marked full.')}
             </p>
           </div>
         </div>
@@ -509,22 +530,22 @@ const StageBody: React.FC<LifecycleStageViewProps> = ({ index, project, pool, li
     const disbursed = list.filter(f => f.status === 'DISBURSED');
     const total = disbursed.reduce((sum, f) => sum + Number(f.requestedAmount), 0);
     return (
-      <StageCard index={13} title={STAGES[13].title!} status={<StatusPill tone="amber">{disbursed.length} released</StatusPill>}>
+      <StageCard index={13} title={STAGES[13].title!} status={<StatusPill tone="amber">{t('{count} released', { count: disbursed.length })}</StatusPill>}>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
           <Metric name="Requests" value={String(list.length)} />
           <Metric name="Released" value={String(disbursed.length)} valueClass="text-emerald-600 dark:text-emerald-400" />
           <Metric name="Released amount" value={money(c, total)} valueClass="text-emerald-600 dark:text-emerald-400" />
         </div>
-        <Section icon={ArrowUpRight} iconClass="text-amber-600" title="Tranche Requests">
+        <Section icon={ArrowUpRight} iconClass="text-amber-600" title={t('Tranche Requests')}>
           {funding.error ? (
-            <p className="text-xs text-slate-500">Funding requests are not available to your account.</p>
+            <p className="text-xs text-slate-500">{t('Funding requests are not available to your account.')}</p>
           ) : list.length === 0 ? (
-            <p className="text-xs text-slate-500">{funding.loading ? 'Loading…' : 'No tranche release requested yet.'}</p>
+            <p className="text-xs text-slate-500">{funding.loading ? t('Loading…') : t('No tranche release requested yet.')}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead className="text-left text-slate-400">
-                  <tr><th className="p-2">Tranche</th><th className="p-2">Status</th><th className="p-2">Requested</th><th className="p-2">Released</th><th className="p-2 text-right">Amount</th></tr>
+                  <tr><th className="p-2">{t('Tranche')}</th><th className="p-2">{t('Status')}</th><th className="p-2">{t('Requested')}</th><th className="p-2">{t('Released')}</th><th className="p-2 text-right">{t('Amount')}</th></tr>
                 </thead>
                 <tbody>
                   {list.map(f => (
@@ -549,10 +570,10 @@ const StageBody: React.FC<LifecycleStageViewProps> = ({ index, project, pool, li
   if (index === 14) {
     const milestones = lifecycle.data?.milestones || [];
     return (
-      <StageCard index={14} title={STAGES[14].title!} status={<StatusPill tone="slate">Project: {label(project.status)}</StatusPill>}>
-        <Section icon={Activity} iconClass="text-slate-500" title="Milestones">
+      <StageCard index={14} title={STAGES[14].title!} status={<StatusPill tone="slate">{t('Project:')} {t(label(project.status))}</StatusPill>}>
+        <Section icon={Activity} iconClass="text-slate-500" title={t('Milestones')}>
           {milestones.length === 0 ? (
-            <p className="text-xs text-slate-500">{lifecycle.loading ? 'Loading…' : 'No milestones recorded.'}</p>
+            <p className="text-xs text-slate-500">{lifecycle.loading ? t('Loading…') : t('No milestones recorded.')}</p>
           ) : (
             <div className="space-y-3">
               {milestones.map(m => (
@@ -580,22 +601,22 @@ const StageBody: React.FC<LifecycleStageViewProps> = ({ index, project, pool, li
     const settled = list.filter(d => ['SETTLED', 'PAID', 'COMPLETED'].includes(d.status));
     const paid = settled.reduce((sum, d) => sum + Number(d.investorProfit ?? d.totalAmount), 0);
     return (
-      <StageCard index={15} title={STAGES[15].title!} status={<StatusPill tone="emerald">{settled.length} settled</StatusPill>}>
+      <StageCard index={15} title={STAGES[15].title!} status={<StatusPill tone="emerald">{t('{count} settled', { count: settled.length })}</StatusPill>}>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
           <Metric name="Periods recorded" value={String(list.length)} />
           <Metric name="Settled" value={String(settled.length)} valueClass="text-emerald-600 dark:text-emerald-400" />
           <Metric name="Paid to investors" value={money(pc, paid)} valueClass="text-emerald-600 dark:text-emerald-400" />
         </div>
-        <Section icon={Coins} iconClass="text-emerald-600" title="Distribution Periods">
+        <Section icon={Coins} iconClass="text-emerald-600" title={t('Distribution Periods')}>
           {distributions.error ? (
-            <p className="text-xs text-slate-500">Profit distributions are not available to your account.</p>
+            <p className="text-xs text-slate-500">{t('Profit distributions are not available to your account.')}</p>
           ) : list.length === 0 ? (
-            <p className="text-xs text-slate-500">{distributions.loading ? 'Loading…' : 'No profit distributions recorded yet.'}</p>
+            <p className="text-xs text-slate-500">{distributions.loading ? t('Loading…') : t('No profit distributions recorded yet.')}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead className="text-left text-slate-400">
-                  <tr><th className="p-2">Period</th><th className="p-2">Status</th><th className="p-2 text-right">Total</th><th className="p-2 text-right">Investor profit</th></tr>
+                  <tr><th className="p-2">{t('Period')}</th><th className="p-2">{t('Status')}</th><th className="p-2 text-right">{t('Total')}</th><th className="p-2 text-right">{t('Investor profit')}</th></tr>
                 </thead>
                 <tbody>
                   {list.map(d => (
@@ -617,10 +638,10 @@ const StageBody: React.FC<LifecycleStageViewProps> = ({ index, project, pool, li
 
   // 17. Maturity and exit
   return (
-    <StageCard index={16} title={STAGES[16].title!} status={<StatusPill tone="slate">Pool: {label(pool.status)}</StatusPill>}>
+    <StageCard index={16} title={STAGES[16].title!} status={<StatusPill tone="slate">{t('Pool:')} {t(label(pool.status))}</StatusPill>}>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
-          <Section icon={Award} iconClass="text-slate-500" title="Final Settlement">
+          <Section icon={Award} iconClass="text-slate-500" title={t('Final Settlement')}>
             <p className="text-xs text-slate-600 dark:text-slate-300">
               The pool is {label(pool.status)} and the project is {label(project.status)}.
             </p>

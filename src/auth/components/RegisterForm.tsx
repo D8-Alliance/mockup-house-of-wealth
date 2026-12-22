@@ -8,6 +8,7 @@ import { INITIAL_COUNTRY_NODES } from '../../countryNodes/mockCountryNodes';
 import { authService } from '../../auth/services/authService';
 import { RegisterCredentials } from '../../auth/types/authTypes';
 import { apiClient, apiErrorMessage } from '../../services/apiClient';
+import { useT } from '../../mobile/i18n';
 
 interface RegisterFormProps {
   authMode?: AuthMode;
@@ -35,6 +36,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
   onRegistered,
   onLoginClick
 }) => {
+  const { t } = useT();
   const [form, setForm] = useState({
     name: '',
     email: '',
@@ -58,19 +60,19 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name || !form.email || !form.organisation || !form.password) {
-      onError('Please complete all required fields.');
+      onError(t('Please complete all required fields.'));
       return;
     }
     if (form.password.length < 8) {
-      onError('Password must be at least 8 characters long.');
+      onError(t('Password must be at least 8 characters long.'));
       return;
     }
     if (form.password !== form.confirm) {
-      onError('Passwords do not match.');
+      onError(t('Passwords do not match.'));
       return;
     }
     if (!agree) {
-      onError('Please accept the Terms of Service and Shariah-compliant data policy.');
+      onError(t('Please accept the Terms of Service and Shariah-compliant data policy.'));
       return;
     }
 
@@ -97,10 +99,10 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
       if (res.success) {
         onRegistered(selectedRole, form.email);
       } else {
-        onError(res.error || 'Registration failed. Please try again.');
+        onError(res.error || t('Registration failed. Please try again.'));
       }
     } catch (cause) {
-      onError(apiErrorMessage(cause, 'Registration failed. Please try again.'));
+      onError(apiErrorMessage(cause, t('Registration failed. Please try again.')));
     } finally {
       setLoading(false);
     }
@@ -114,12 +116,12 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
         <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-start gap-3">
           <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
           <div className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed space-y-2">
-            <p className="font-bold text-slate-800 dark:text-slate-100">Accounts are opened by the platform administrator.</p>
-            <p>Self sign-up is not open yet. To join as an investor, project delivery partner (PDP) or asset owner, contact the D-8 Wealth Pooling team with your name, email, organisation and the role you are applying for. You will receive an email to set your password, then sign in here.</p>
+            <p className="font-bold text-slate-800 dark:text-slate-100">{t('Accounts are opened by the platform administrator.')}</p>
+            <p>{t('Self sign-up is not open yet. To join as an investor, project delivery partner (PDP) or asset owner, contact the D-8 Wealth Pooling team with your name, email, organisation and the role you are applying for. You will receive an email to set your password, then sign in here.')}</p>
           </div>
         </div>
         <button type="button" onClick={onLoginClick} className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs rounded-xl shadow-lg flex items-center justify-center gap-2 cursor-pointer">
-          <span>I already have an account</span>
+          <span>{t('I already have an account')}</span>
           <ArrowRight className="w-4 h-4" />
         </button>
       </div>
@@ -130,7 +132,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
     <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
       {/* Name */}
       <div className="space-y-1.5">
-        <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Full Name</label>
+        <label className="text-xs font-bold text-slate-700 dark:text-slate-300">{t('Full Name')}</label>
         <div className="relative">
           <UserIcon className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
           <input
@@ -140,7 +142,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
             value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
             required
-            placeholder="e.g. Amina Yusuf"
+            placeholder={t('e.g. Amina Yusuf')}
             className={inputCls}
           />
         </div>
@@ -148,7 +150,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
 
       {/* Email */}
       <div className="space-y-1.5">
-        <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Corporate Email</label>
+        <label className="text-xs font-bold text-slate-700 dark:text-slate-300">{t('Corporate Email')}</label>
         <div className="relative">
           <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
           <input
@@ -158,7 +160,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
             value={form.email}
             onChange={(e) => setForm({ ...form, email: e.target.value })}
             required
-            placeholder="name@organization.com"
+            placeholder={t('name@organization.com')}
             className={inputCls}
           />
         </div>
@@ -166,7 +168,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
 
       {/* Organisation */}
       <div className="space-y-1.5">
-        <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Organisation</label>
+        <label className="text-xs font-bold text-slate-700 dark:text-slate-300">{t('Organisation')}</label>
         <div className="relative">
           <Building2 className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
           <input
@@ -176,7 +178,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
             value={form.organisation}
             onChange={(e) => setForm({ ...form, organisation: e.target.value })}
             required
-            placeholder="Company / Institution name"
+            placeholder={t('Company / Institution name')}
             className={inputCls}
           />
         </div>
@@ -184,7 +186,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
 
       {/* Country Node */}
       <div className="space-y-1.5">
-        <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Country Node</label>
+        <label className="text-xs font-bold text-slate-700 dark:text-slate-300">{t('Country Node')}</label>
         <div className="relative">
           <Globe2 className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
           <select
@@ -204,7 +206,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
 
       {/* Password */}
       <div className="space-y-1.5">
-        <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Create Password</label>
+        <label className="text-xs font-bold text-slate-700 dark:text-slate-300">{t('Create Password')}</label>
         <div className="relative">
           <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
           <input
@@ -214,7 +216,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
             value={form.password}
             onChange={(e) => setForm({ ...form, password: e.target.value })}
             required
-            placeholder="Min. 8 characters"
+            placeholder={t('Min. 8 characters')}
             className={inputCls}
           />
         </div>
@@ -222,7 +224,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
 
       {/* Confirm Password */}
       <div className="space-y-1.5">
-        <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Confirm Password</label>
+        <label className="text-xs font-bold text-slate-700 dark:text-slate-300">{t('Confirm Password')}</label>
         <div className="relative">
           <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
           <input
@@ -232,7 +234,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
             value={form.confirm}
             onChange={(e) => setForm({ ...form, confirm: e.target.value })}
             required
-            placeholder="Re-enter password"
+            placeholder={t('Re-enter password')}
             className={inputCls}
           />
         </div>
@@ -240,7 +242,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
 
       {/* Role */}
       <div className="space-y-1.5">
-        <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Access Level / Role</label>
+        <label className="text-xs font-bold text-slate-700 dark:text-slate-300">{t('Access Level / Role')}</label>
         <div className="relative">
           <ShieldCheck className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
           <select
@@ -250,7 +252,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
           >
             {registrableRoles.map((r) => (
               <option key={r} value={r}>
-                {r} {ROLE_DEFINITIONS[r]?.category ? `(${ROLE_DEFINITIONS[r].category})` : ''}
+                {t(r)} {ROLE_DEFINITIONS[r]?.category ? `(${t(ROLE_DEFINITIONS[r].category)})` : ''}
               </option>
             ))}
           </select>
@@ -258,8 +260,8 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
         </div>
         <p className="text-[10px] text-slate-400">
           {authMode === 'DEMO'
-            ? 'Demo Mode — your account is provisioned locally and signed in immediately.'
-            : 'Production Mode — your application is routed to the backend onboarding pipeline.'}
+            ? t('Demo Mode — your account is provisioned locally and signed in immediately.')
+            : t('Production Mode — your application is routed to the backend onboarding pipeline.')}
         </p>
       </div>
 
@@ -272,7 +274,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
           className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 mt-0.5"
         />
         <span>
-          I agree to the Terms of Service and the D-8 Shariah-compliant data & governance policy.
+          {t('I agree to the Terms of Service and the D-8 Shariah-compliant data & governance policy.')}
         </span>
       </label>
 
@@ -285,11 +287,11 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
         {loading ? (
           <>
             <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-            <span>Creating Account...</span>
+            <span>{t('Creating Account...')}</span>
           </>
         ) : (
           <>
-            <span>Register & Access Dashboard</span>
+            <span>{t('Register & Access Dashboard')}</span>
             <ArrowRight className="w-4 h-4" />
           </>
         )}
@@ -298,7 +300,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
       <p className="text-center text-[11px] text-slate-500 dark:text-slate-400">
         Already have an account?{' '}
         <button type="button" onClick={onLoginClick} className="font-extrabold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer">
-          Sign In
+          {t('Sign In')}
         </button>
       </p>
     </form>

@@ -14,6 +14,7 @@ import { poolService } from '../pooling/poolService';
 import { Project } from '../projects/projectTypes';
 import { WealthPool } from '../pooling/poolTypes';
 import { Plus, ShieldCheck, ArrowRight, Layers, Lock, Unlock } from 'lucide-react';
+import { useT } from '../mobile/i18n';
 
 type PoolStatusMove = 'OPEN' | 'PAUSED' | 'FULL' | 'CLOSED';
 
@@ -27,7 +28,8 @@ interface PoolingViewProps {
 }
 
 export const PoolingView: React.FC<PoolingViewProps> = ({ lang }) => {
-  const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
+  const { t } = useT();
+  const tr = TRANSLATIONS[lang] || TRANSLATIONS.en;
   const { activeUser, currentRole } = useRBAC();
   const canApprovePools = canApprovePoolsFor(currentRole);
   const canInvest = canInvestFor(currentRole);
@@ -57,14 +59,14 @@ export const PoolingView: React.FC<PoolingViewProps> = ({ lang }) => {
       await poolService.openPool(pool.poolId, activeUser.id, currentRole);
       refreshData();
     } catch (err) {
-      setPoolError({ poolId: pool.poolId, message: err instanceof Error ? err.message : 'Failed to open the pool.' });
+      setPoolError({ poolId: pool.poolId, message: err instanceof Error ? err.message : t('Failed to open the pool.') });
     } finally {
       setOpeningPoolId(null);
     }
   };
 
   const handleStatusChange = async (pool: WealthPool, status: PoolStatusMove) => {
-    const note = window.prompt(`${STATUS_MOVE_LABEL[status]} "${pool.poolName}": reason (recorded in the audit trail)`);
+    const note = window.prompt(t('{action} "{pool}": reason (recorded in the audit trail)', { action: t(STATUS_MOVE_LABEL[status]), pool: pool.poolName }));
     if (note === null) return;
     setPoolError(null);
     setOpeningPoolId(pool.poolId);
@@ -72,7 +74,7 @@ export const PoolingView: React.FC<PoolingViewProps> = ({ lang }) => {
       await poolService.setStatus(pool.poolId, status, note.trim() || undefined);
       refreshData();
     } catch (err) {
-      setPoolError({ poolId: pool.poolId, message: err instanceof Error ? err.message : 'The pool status did not change.' });
+      setPoolError({ poolId: pool.poolId, message: err instanceof Error ? err.message : t('The pool status did not change.') });
     } finally {
       setOpeningPoolId(null);
     }
@@ -92,7 +94,7 @@ export const PoolingView: React.FC<PoolingViewProps> = ({ lang }) => {
         setPools(poolService.getAllPools());
       })
       .catch(err => {
-        if (!cancelled) setLoadError(err instanceof Error ? err.message : 'Failed to load pooling data.');
+        if (!cancelled) setLoadError(err instanceof Error ? err.message : t('Failed to load pooling data.'));
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -111,13 +113,13 @@ export const PoolingView: React.FC<PoolingViewProps> = ({ lang }) => {
       <div className="flex flex-col md:flex-row md:items-start justify-between gap-6">
         <div>
           <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 mb-2 border border-emerald-500/20">
-            Shariah Wealth Pooling & Liquidity Platform
+            {t('Shariah Wealth Pooling & Liquidity Platform')}
           </span>
           <h1 className="text-3xl md:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
-            {t.pooling} MVP Workflow Console
+            {tr.pooling} {t('MVP Workflow Console')}
           </h1>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 max-w-3xl leading-relaxed">
-            Multi-tier capital mobilization engine supporting Mudarabah, Musharakah, Wakalah, and Waqf liquidity pools across D-8 nations.
+            {t('Multi-tier capital mobilization engine supporting Mudarabah, Musharakah, Wakalah, and Waqf liquidity pools across D-8 nations.')}
           </p>
         </div>
 
@@ -127,7 +129,7 @@ export const PoolingView: React.FC<PoolingViewProps> = ({ lang }) => {
             className="px-4 py-2.5 text-xs font-black bg-purple-600 hover:bg-purple-500 text-white rounded-xl shadow-md cursor-pointer flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
-            <span>Submit New Project</span>
+            <span>{t('Submit New Project')}</span>
           </button>
         </div>}
       </div>
@@ -153,7 +155,7 @@ export const PoolingView: React.FC<PoolingViewProps> = ({ lang }) => {
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
             <Layers className="w-5 h-5 text-purple-600" />
-            Active Projects ({projects.length}){isLoading && ' · Loading...'}
+            {t('Active Projects ({count})', { count: projects.length })}{isLoading && ` · ${t('Loading...')}`}
           </h2>
         </div>
 
@@ -179,11 +181,11 @@ export const PoolingView: React.FC<PoolingViewProps> = ({ lang }) => {
 
                 <div className="grid grid-cols-2 gap-2 text-xs my-4 bg-slate-50 dark:bg-slate-900/60 p-2.5 rounded-xl">
                   <div>
-                    <span className="text-[10px] text-slate-400 font-bold block">Contract</span>
+                    <span className="text-[10px] text-slate-400 font-bold block">{t('Contract')}</span>
                     <span className="font-bold text-slate-800 dark:text-slate-200">{proj.proposedShariahContract}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-400 font-bold block">Expected Yield</span>
+                    <span className="text-[10px] text-slate-400 font-bold block">{t('Expected Yield')}</span>
                     <span className="font-bold text-purple-600 dark:text-purple-400">{proj.indicativeExpectedReturn ? `${proj.indicativeExpectedReturn}% p.a.` : '—'}</span>
                   </div>
                 </div>
@@ -194,7 +196,7 @@ export const PoolingView: React.FC<PoolingViewProps> = ({ lang }) => {
                   onClick={() => setSelectedProject(proj)}
                   className="px-3 py-1.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-200 font-bold rounded-xl"
                 >
-                  View Details
+                  {t('View Details')}
                 </button>
                 {['APPROVED', 'FUNDING_OPEN', 'POOLING'].includes(proj.status) && canManagePools(currentRole) && !pools.some(p => p.projectId === proj.projectId) && (
                   <button
@@ -202,7 +204,7 @@ export const PoolingView: React.FC<PoolingViewProps> = ({ lang }) => {
                     className="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded-xl flex items-center gap-1"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    Structure Pool
+                    {t('Structure Pool')}
                   </button>
                 )}
               </div>
@@ -231,7 +233,7 @@ export const PoolingView: React.FC<PoolingViewProps> = ({ lang }) => {
                       {pool.poolCode} • {pool.countryNodeId}
                     </span>
                     <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                      {pool.status}
+                      {t(pool.status)}
                     </span>
                   </div>
 
@@ -246,11 +248,11 @@ export const PoolingView: React.FC<PoolingViewProps> = ({ lang }) => {
 
                   <div className="grid grid-cols-2 gap-2 text-xs my-4 bg-slate-50 dark:bg-slate-900/60 p-2.5 rounded-xl">
                     <div>
-                      <span className="text-[10px] text-slate-400 font-bold block">Contract</span>
+                      <span className="text-[10px] text-slate-400 font-bold block">{t('Contract')}</span>
                       <span className="font-bold text-slate-800 dark:text-slate-200">{pool.investmentStructure}</span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-400 font-bold block">Indicative Return</span>
+                      <span className="text-[10px] text-slate-400 font-bold block">{t('Indicative Return')}</span>
                       <span className="font-bold text-emerald-600 dark:text-emerald-400">{pool.indicativeExpectedReturn}% p.a.</span>
                     </div>
                   </div>
@@ -258,7 +260,7 @@ export const PoolingView: React.FC<PoolingViewProps> = ({ lang }) => {
                   {/* Capital Raised Bar */}
                   <div className="space-y-1">
                     <div className="flex justify-between text-xs font-semibold">
-                      <span className="text-slate-500">Raised</span>
+                      <span className="text-slate-500">{t('Raised')}</span>
                       <span className="font-bold text-slate-900 dark:text-white">{pool.currency} {pool.amountRaised.toLocaleString()} / {pool.currency} {pool.targetAmount.toLocaleString()} ({pct}%)</span>
                     </div>
                     <div className="w-full bg-slate-100 dark:bg-slate-700 rounded-full h-2 overflow-hidden">
@@ -279,10 +281,10 @@ export const PoolingView: React.FC<PoolingViewProps> = ({ lang }) => {
                         className="w-full py-2 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 font-extrabold text-xs rounded-xl flex items-center justify-center gap-1.5"
                       >
                         <Lock className="w-3.5 h-3.5" />
-                        Multi-Sig Governance Approval
+                        {t('Multi-Sig Governance Approval')}
                       </button>
                     ) : (
-                      <p className="w-full text-center text-xs text-slate-500">Awaiting governance approval</p>
+                      <p className="w-full text-center text-xs text-slate-500">{t('Awaiting governance approval')}</p>
                     )
                   ) : pool.status === 'APPROVED' ? (
                     canApprovePools ? (
@@ -292,10 +294,10 @@ export const PoolingView: React.FC<PoolingViewProps> = ({ lang }) => {
                         className="w-full py-2 bg-purple-600 hover:bg-purple-500 text-white font-extrabold text-xs rounded-xl shadow flex items-center justify-center gap-1.5 disabled:opacity-50"
                       >
                         <Unlock className="w-3.5 h-3.5" />
-                        <span>{openingPoolId === pool.poolId ? 'Opening…' : 'Open Pool for Subscriptions'}</span>
+                        <span>{openingPoolId === pool.poolId ? t('Opening…') : t('Open Pool for Subscriptions')}</span>
                       </button>
                     ) : (
-                      <p className="w-full text-center text-xs text-slate-500">Approved, waiting to be opened</p>
+                      <p className="w-full text-center text-xs text-slate-500">{t('Approved, waiting to be opened')}</p>
                     )
                   ) : pool.status === 'OPEN' ? (
                     canInvest ? (
@@ -303,11 +305,11 @@ export const PoolingView: React.FC<PoolingViewProps> = ({ lang }) => {
                         onClick={() => setSelectedPoolForInvestment(pool)}
                         className="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs rounded-xl shadow flex items-center justify-center gap-1.5"
                       >
-                        <span>Subscribe to Pool</span>
+                        <span>{t('Subscribe to Pool')}</span>
                         <ArrowRight className="w-4 h-4" />
                       </button>
                     ) : (
-                      <p className="w-full text-center text-xs text-slate-500">Open for subscriptions (investor accounts only)</p>
+                      <p className="w-full text-center text-xs text-slate-500">{t('Open for subscriptions (investor accounts only)')}</p>
                     )
                   ) : (
                     <p className="w-full text-center text-xs text-slate-500">{pool.status.replace(/_/g, ' ')}</p>
@@ -324,7 +326,7 @@ export const PoolingView: React.FC<PoolingViewProps> = ({ lang }) => {
                         disabled={openingPoolId === pool.poolId}
                         className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900 disabled:opacity-50"
                       >
-                        {STATUS_MOVE_LABEL[status]}
+                        {t(STATUS_MOVE_LABEL[status])}
                       </button>
                     ))}
                   </div>

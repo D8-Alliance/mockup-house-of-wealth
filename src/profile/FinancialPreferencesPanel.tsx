@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Building2, Coins, Plus, ShieldCheck, Star, Trash2, X } from 'lucide-react';
 import { apiClient, apiErrorMessage, NewPayoutAccount, PayoutAccount, ProfilePreferences } from '../services/apiClient';
+import { useT } from '../mobile/i18n';
 
 interface FinancialPreferencesPanelProps {
   preferences: ProfilePreferences;
@@ -39,6 +40,7 @@ const INPUT = 'w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900 bo
 const LABEL = 'text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1.5';
 
 export const FinancialPreferencesPanel: React.FC<FinancialPreferencesPanelProps> = ({ preferences, onSave, showPayoutAccounts, notify }) => {
+  const { t } = useT();
   const [contracts, setContracts] = useState<string[]>(preferences.preferredContracts ?? CONTRACTS.map((c) => c.type));
   const [savingPrefs, setSavingPrefs] = useState(false);
 
@@ -50,7 +52,7 @@ export const FinancialPreferencesPanel: React.FC<FinancialPreferencesPanelProps>
     setSavingPrefs(true);
     try {
       await onSave({ preferredContracts: contracts });
-      notify('Preferences saved.');
+      notify(t('Preferences saved.'));
     } finally {
       setSavingPrefs(false);
     }
@@ -63,28 +65,28 @@ export const FinancialPreferencesPanel: React.FC<FinancialPreferencesPanelProps>
       <div>
         <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
           <Coins className="w-5 h-5 text-emerald-500" />
-          <span>Shariah & Financial Preferences</span>
+          <span>{t('Shariah & Financial Preferences')}</span>
         </h3>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Saved to your profile.</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t('Saved to your profile.')}</p>
       </div>
 
       <div>
-        <span className={LABEL}>Zakat</span>
+        <span className={LABEL}>{t('Zakat')}</span>
         <p className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300">
-          Zakat on wealth is 2.5% once your holdings reach the nisab and a full lunar year (hawl) has passed. The rate is set by Shariah, so it is not a setting. Amounts always show in each pool's own currency.
+          {t('Zakat on wealth is 2.5% once your holdings reach the nisab and a full lunar year (hawl) has passed. The rate is set by Shariah, so it is not a setting. Amounts always show in each pool\'s own currency.')}
         </p>
       </div>
 
       <div className="space-y-3">
-        <h4 className={LABEL}>Islamic contracts you are interested in</h4>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400 -mt-1">Open pools under these contracts are listed first in Investments.</p>
+        <h4 className={LABEL}>{t('Islamic contracts you are interested in')}</h4>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400 -mt-1">{t('Open pools under these contracts are listed first in Investments.')}</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {CONTRACTS.map((item) => (
             <label key={item.type} className="p-3.5 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-start gap-2.5 cursor-pointer">
               <input type="checkbox" checked={contracts.includes(item.type)} onChange={() => toggleContract(item.type)} className="mt-1 accent-emerald-600 rounded cursor-pointer" />
               <span>
                 <span className="text-xs font-extrabold text-slate-900 dark:text-white block">{item.type}</span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 block">{item.desc}</span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 block">{t(item.desc)}</span>
               </span>
             </label>
           ))}
@@ -93,7 +95,7 @@ export const FinancialPreferencesPanel: React.FC<FinancialPreferencesPanelProps>
 
       <div className="flex justify-end">
         <button type="button" disabled={savingPrefs} onClick={() => void savePreferences()} className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-md cursor-pointer disabled:opacity-60">
-          {savingPrefs ? 'Saving…' : 'Save preferences'}
+          {savingPrefs ? t('Saving…') : t('Save preferences')}
         </button>
       </div>
 
@@ -103,6 +105,7 @@ export const FinancialPreferencesPanel: React.FC<FinancialPreferencesPanelProps>
 };
 
 const PayoutAccountsSection: React.FC<{ notify: (message: string) => void }> = ({ notify }) => {
+  const { t } = useT();
   const [accounts, setAccounts] = useState<PayoutAccount[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -111,7 +114,7 @@ const PayoutAccountsSection: React.FC<{ notify: (message: string) => void }> = (
   useEffect(() => {
     apiClient.getMyPayoutAccounts()
       .then(setAccounts)
-      .catch((cause) => setError(apiErrorMessage(cause, 'Unable to load your payout accounts.')))
+      .catch((cause) => setError(apiErrorMessage(cause, t('Unable to load your payout accounts.'))))
       .finally(() => setLoading(false));
   }, []);
 
@@ -121,7 +124,7 @@ const PayoutAccountsSection: React.FC<{ notify: (message: string) => void }> = (
       setAccounts(await action());
       notify(done);
     } catch (cause) {
-      setError(apiErrorMessage(cause, 'The change was not saved.'));
+      setError(apiErrorMessage(cause, t('The change was not saved.')));
     }
   };
 
@@ -131,16 +134,16 @@ const PayoutAccountsSection: React.FC<{ notify: (message: string) => void }> = (
         <div>
           <h4 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
             <Building2 className="w-4 h-4 text-emerald-500" />
-            <span>Payout bank accounts</span>
+            <span>{t('Payout bank accounts')}</span>
           </h4>
           <p className="text-xs text-slate-500 dark:text-slate-400 max-w-2xl">
-            Where profit distributions and other payments to you are sent. The account number is stored encrypted, and a settlement officer verifies each new account before any money is paid into it.
+            {t('Where profit distributions and other payments to you are sent. The account number is stored encrypted, and a settlement officer verifies each new account before any money is paid into it.')}
           </p>
         </div>
         {!adding && (
           <button type="button" onClick={() => setAdding(true)} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-md flex items-center gap-1.5 cursor-pointer shrink-0">
             <Plus className="w-4 h-4" />
-            <span>Add bank account</span>
+            <span>{t('Add bank account')}</span>
           </button>
         )}
       </div>
@@ -156,18 +159,18 @@ const PayoutAccountsSection: React.FC<{ notify: (message: string) => void }> = (
               await apiClient.addMyPayoutAccount(input);
               setAccounts(await apiClient.getMyPayoutAccounts());
               setAdding(false);
-              notify('Bank account added. It will be used once a settlement officer verifies it.');
+              notify(t('Bank account added. It will be used once a settlement officer verifies it.'));
             } catch (cause) {
-              setError(apiErrorMessage(cause, 'Unable to add the bank account.'));
+              setError(apiErrorMessage(cause, t('Unable to add the bank account.')));
             }
           }}
         />
       )}
 
       {loading ? (
-        <p className="text-xs text-slate-500">Loading…</p>
+        <p className="text-xs text-slate-500">{t('Loading…')}</p>
       ) : accounts.length === 0 ? (
-        !adding && <p className="text-xs text-slate-500 dark:text-slate-400">You have no payout account yet.</p>
+        !adding && <p className="text-xs text-slate-500 dark:text-slate-400">{t('You have no payout account yet.')}</p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {accounts.map((account) => (
@@ -179,7 +182,7 @@ const PayoutAccountsSection: React.FC<{ notify: (message: string) => void }> = (
                     {account.isDefault && (
                       <span className="bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-extrabold px-2 py-0.5 rounded-md flex items-center gap-1 border border-amber-500/20">
                         <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
-                        Default
+                        {t('Default')}
                       </span>
                     )}
                   </div>
@@ -187,8 +190,8 @@ const PayoutAccountsSection: React.FC<{ notify: (message: string) => void }> = (
                 </div>
                 <button
                   type="button"
-                  title="Remove account"
-                  onClick={() => { if (confirm(`Remove ${account.provider} ${account.maskedReference ?? ''}?`)) void run(() => apiClient.removeMyPayoutAccount(account.id), 'Bank account removed.'); }}
+                  title={t('Remove account')}
+                  onClick={() => { if (confirm(t('Remove {account}?', { account: `${account.provider} ${account.maskedReference ?? ''}`.trim() }))) void run(() => apiClient.removeMyPayoutAccount(account.id), t('Bank account removed.')); }}
                   className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -196,17 +199,17 @@ const PayoutAccountsSection: React.FC<{ notify: (message: string) => void }> = (
               </div>
               <div className="p-2.5 bg-white dark:bg-slate-800 rounded-xl border border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between text-xs font-mono">
                 <span className="text-slate-700 dark:text-slate-300 font-bold">{account.maskedReference ?? '••••'}</span>
-                <span className="text-slate-400 text-[11px]">{account.destinationType === 'DUITNOW_PROXY' ? 'DuitNow' : 'Bank account'}{account.currency ? ` · ${account.currency}` : ''}</span>
+                <span className="text-slate-400 text-[11px]">{account.destinationType === 'DUITNOW_PROXY' ? 'DuitNow' : t('Bank account')}{account.currency ? ` · ${account.currency}` : ''}</span>
               </div>
               <div className="flex items-center justify-between text-[11px]">
                 {account.status === 'VERIFIED' ? (
-                  <span className="flex items-center gap-1.5 font-bold text-emerald-600 dark:text-emerald-400"><ShieldCheck className="w-3.5 h-3.5" />Verified</span>
+                  <span className="flex items-center gap-1.5 font-bold text-emerald-600 dark:text-emerald-400"><ShieldCheck className="w-3.5 h-3.5" />{t('Verified')}</span>
                 ) : (
-                  <span className="font-bold px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400">Awaiting verification</span>
+                  <span className="font-bold px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400">{t('Awaiting verification')}</span>
                 )}
                 {!account.isDefault && (
-                  <button type="button" onClick={() => void run(() => apiClient.setDefaultPayoutAccount(account.id), 'Default payout account changed.')} className="font-extrabold text-slate-600 dark:text-slate-300 hover:text-emerald-600 cursor-pointer">
-                    Make default
+                  <button type="button" onClick={() => void run(() => apiClient.setDefaultPayoutAccount(account.id), t('Default payout account changed.'))} className="font-extrabold text-slate-600 dark:text-slate-300 hover:text-emerald-600 cursor-pointer">
+                    {t('Make default')}
                   </button>
                 )}
               </div>
@@ -219,6 +222,7 @@ const PayoutAccountsSection: React.FC<{ notify: (message: string) => void }> = (
 };
 
 const AddPayoutAccountForm: React.FC<{ onAdd: (input: NewPayoutAccount) => Promise<void>; onCancel: () => void }> = ({ onAdd, onCancel }) => {
+  const { t } = useT();
   const [provider, setProvider] = useState('');
   const [destinationType, setDestinationType] = useState<NewPayoutAccount['destinationType']>('BANK_ACCOUNT');
   const [reference, setReference] = useState('');
@@ -240,45 +244,45 @@ const AddPayoutAccountForm: React.FC<{ onAdd: (input: NewPayoutAccount) => Promi
   return (
     <form onSubmit={(e) => void submit(e)} className="p-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 space-y-4">
       <div className="flex justify-between items-center">
-        <span className="text-xs font-black text-slate-900 dark:text-white">New payout account</span>
-        <button type="button" onClick={onCancel} title="Cancel" className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"><X className="w-4 h-4" /></button>
+        <span className="text-xs font-black text-slate-900 dark:text-white">{t('New payout account')}</span>
+        <button type="button" onClick={onCancel} title={t('Cancel')} className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"><X className="w-4 h-4" /></button>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label htmlFor="payout-bank" className={LABEL}>Bank</label>
-          <input id="payout-bank" list="payout-banks" required maxLength={40} value={provider} onChange={(e) => setProvider(e.target.value)} placeholder="e.g. Bank Islam Malaysia" className={INPUT} />
+          <label htmlFor="payout-bank" className={LABEL}>{t('Bank')}</label>
+          <input id="payout-bank" list="payout-banks" required maxLength={40} value={provider} onChange={(e) => setProvider(e.target.value)} placeholder={t('e.g. Bank Islam Malaysia')} className={INPUT} />
           <datalist id="payout-banks">{BANKS.map((bank) => <option key={bank} value={bank} />)}</datalist>
         </div>
         <div>
-          <label htmlFor="payout-type" className={LABEL}>Type</label>
+          <label htmlFor="payout-type" className={LABEL}>{t('Type')}</label>
           <select id="payout-type" value={destinationType} onChange={(e) => setDestinationType(e.target.value as NewPayoutAccount['destinationType'])} className={`${INPUT} cursor-pointer`}>
-            <option value="BANK_ACCOUNT">Bank account number</option>
-            <option value="DUITNOW_PROXY">DuitNow ID (phone, MyKad or business number)</option>
+            <option value="BANK_ACCOUNT">{t('Bank account number')}</option>
+            <option value="DUITNOW_PROXY">{t('DuitNow ID (phone, MyKad or business number)')}</option>
           </select>
         </div>
         <div>
-          <label htmlFor="payout-number" className={LABEL}>{destinationType === 'DUITNOW_PROXY' ? 'DuitNow ID' : 'Account number'}</label>
+          <label htmlFor="payout-number" className={LABEL}>{destinationType === 'DUITNOW_PROXY' ? t('DuitNow ID') : t('Account number')}</label>
           <input id="payout-number" required minLength={6} maxLength={40} inputMode="numeric" autoComplete="off" value={reference} onChange={(e) => setReference(e.target.value)} className={`${INPUT} font-mono`} />
         </div>
         <div>
-          <label htmlFor="payout-holder" className={LABEL}>Account holder name</label>
-          <input id="payout-holder" maxLength={120} value={accountHolder} onChange={(e) => setAccountHolder(e.target.value)} placeholder="As shown by the bank" className={INPUT} />
+          <label htmlFor="payout-holder" className={LABEL}>{t('Account holder name')}</label>
+          <input id="payout-holder" maxLength={120} value={accountHolder} onChange={(e) => setAccountHolder(e.target.value)} placeholder={t('As shown by the bank')} className={INPUT} />
         </div>
         <div>
-          <label htmlFor="payout-currency" className={LABEL}>Currency</label>
+          <label htmlFor="payout-currency" className={LABEL}>{t('Currency')}</label>
           <select id="payout-currency" value={currency} onChange={(e) => setCurrency(e.target.value)} className={`${INPUT} cursor-pointer`}>
-            {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+            {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{t(c.label)}</option>)}
           </select>
         </div>
         <label className="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300 self-end pb-3 cursor-pointer">
           <input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} className="accent-emerald-600" />
-          Make this my default account
+          {t('Make this my default account')}
         </label>
       </div>
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer">Cancel</button>
+        <button type="button" onClick={onCancel} className="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer">{t('Cancel')}</button>
         <button type="submit" disabled={saving} className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-md cursor-pointer disabled:opacity-60">
-          {saving ? 'Saving…' : 'Add account'}
+          {saving ? t('Saving…') : t('Add account')}
         </button>
       </div>
     </form>

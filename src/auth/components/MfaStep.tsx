@@ -1,6 +1,7 @@
 import React from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { UserRole } from '../../rbac/types';
+import { useT } from '../../mobile/i18n';
 
 interface MfaStepProps {
   otp: string[];
@@ -19,6 +20,7 @@ export const MfaStep: React.FC<MfaStepProps> = ({
   onVerifyMfa,
   onBackToLogin
 }) => {
+  const { t } = useT();
   const handleChangeDigit = (val: string, idx: number) => {
     const newOtp = [...otp];
     newOtp[idx] = val;
@@ -29,7 +31,7 @@ export const MfaStep: React.FC<MfaStepProps> = ({
     <form onSubmit={onVerifyMfa} className="space-y-5 text-center">
       <div className="p-3 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-2xl inline-flex items-center gap-2 text-xs font-bold">
         <ShieldCheck className="w-4 h-4" />
-        <span>Cryptographic MFA Token Required</span>
+        <span>{t('Cryptographic MFA Token Required')}</span>
       </div>
       <p className="text-xs text-slate-600 dark:text-slate-400">
         Enter the 6-digit authenticator code to finalize sign-in as{' '}
@@ -54,7 +56,7 @@ export const MfaStep: React.FC<MfaStepProps> = ({
         disabled={loading}
         className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs rounded-xl shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
       >
-        {loading ? 'Verifying MFA Token...' : 'Verify MFA & Continue'}
+        {loading ? t('Verifying MFA Token...') : t('Verify MFA & Continue')}
       </button>
 
       <button
@@ -62,7 +64,7 @@ export const MfaStep: React.FC<MfaStepProps> = ({
         onClick={onBackToLogin}
         className="text-xs font-bold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 underline cursor-pointer"
       >
-        Back to Sign In
+        {t('Back to Sign In')}
       </button>
     </form>
   );

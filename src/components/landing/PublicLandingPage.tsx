@@ -32,12 +32,14 @@ import {
   ContactPage,
   PublicPageId
 } from '../info/InfoPages';
+import { useT } from '../../mobile/i18n';
 
 interface PublicLandingPageProps {
   onEnterPublicGuest: () => void;
 }
 
 export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({ onEnterPublicGuest }) => {
+  const { t } = useT();
   const countries = INITIAL_COUNTRY_NODES;
   const [selectedCountryId, setSelectedCountryId] = useState<string>('CN-MYS');
   const [pageId, setPageId] = useState<PublicPageId>('home');
@@ -85,14 +87,14 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({ onEnterPub
       <div className="bg-slate-950 text-white border-b border-slate-800 py-2.5 px-4 sm:px-6 lg:px-8 2xl:px-12">
         <div className="w-full max-w-[2400px] mx-auto flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2.5">
-            <span className="text-slate-400 font-medium">D-8 Member States:</span>
+            <span className="text-slate-400 font-medium">{t('D-8 Member States:')}</span>
             <span className="text-emerald-400 font-extrabold uppercase tracking-wider text-[10px]">
               {countries.length} Nations • Islamic Circular Economy
             </span>
           </div>
           <div className="flex items-center gap-2.5">
             <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-mono text-[10px] font-bold">
-              PUBLIC VISITOR — GUEST ACCESS
+              {t('PUBLIC VISITOR — GUEST ACCESS')}
             </span>
           </div>
         </div>
@@ -107,11 +109,11 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({ onEnterPub
             </div>
 
             <div className="hidden lg:flex min-w-0 justify-end items-center gap-6 text-xs font-bold text-slate-600 dark:text-slate-300">
-              <span onClick={() => navigate('about')} className="cursor-pointer hover:text-emerald-600">About D-8</span>
-              <span onClick={() => navigate('members')} className="cursor-pointer hover:text-emerald-600">Member States</span>
-              <span onClick={() => navigate('shariah')} className="cursor-pointer hover:text-emerald-600">Shariah Governance</span>
+              <span onClick={() => navigate('about')} className="cursor-pointer hover:text-emerald-600">{t('About D-8')}</span>
+              <span onClick={() => navigate('members')} className="cursor-pointer hover:text-emerald-600">{t('Member States')}</span>
+              <span onClick={() => navigate('shariah')} className="cursor-pointer hover:text-emerald-600">{t('Shariah Governance')}</span>
               <span onClick={() => navigate('news')} className="cursor-pointer hover:text-emerald-600">News &amp; Updates</span>
-              <span onClick={() => navigate('contact')} className="cursor-pointer hover:text-emerald-600">Contact</span>
+              <span onClick={() => navigate('contact')} className="cursor-pointer hover:text-emerald-600">{t('Contact')}</span>
             </div>
 
             <button
@@ -119,12 +121,12 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({ onEnterPub
               className="hidden sm:flex shrink-0 items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 transition-all cursor-pointer"
             >
               <LogIn className="w-4 h-4" />
-              <span>Sign In / Register</span>
+              <span>{t('Sign In / Register')}</span>
             </button>
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="flex lg:hidden shrink-0 p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-label={mobileMenuOpen ? t('Close navigation menu') : t('Open navigation menu')}
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -133,10 +135,10 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({ onEnterPub
             <div className="lg:hidden w-full max-w-full overflow-hidden border-t border-slate-200 dark:border-slate-800 py-3 space-y-1">
               {(['about', 'members', 'shariah', 'news', 'contact'] as PublicPageId[]).map((page) => (
                 <button key={page} onClick={() => { navigate(page); setMobileMenuOpen(false); }} className="w-full rounded-xl px-4 py-2.5 text-left text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
-                  {page === 'about' ? 'About D-8' : page === 'members' ? 'Member States' : page === 'shariah' ? 'Shariah Governance' : page === 'news' ? 'News & Updates' : 'Contact'}
+                  {t(page === 'about' ? 'About D-8' : page === 'members' ? 'Member States' : page === 'shariah' ? 'Shariah Governance' : page === 'news' ? 'News & Updates' : 'Contact')}
                 </button>
               ))}
-              <button onClick={() => setShowLoginModal(true)} className="w-full rounded-xl px-4 py-2.5 text-left text-sm font-semibold text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/30">Sign In / Register</button>
+              <button onClick={() => setShowLoginModal(true)} className="w-full rounded-xl px-4 py-2.5 text-left text-sm font-semibold text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/30">{t('Sign In / Register')}</button>
             </div>
           )}
         </div>
@@ -148,7 +150,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({ onEnterPub
           <div className="flex flex-col md:flex-row md:items-center gap-4">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">
               <Globe2 className="w-4 h-4 text-emerald-500" />
-              <span>Select your country node:</span>
+              <span>{t('Select your country node:')}</span>
             </div>
             <div className="w-full min-w-0 flex flex-wrap gap-2">
               {countries.map((c) => {
@@ -186,39 +188,36 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({ onEnterPub
                   {selectedCountry.countryName} Node
                 </span>
                 <span className="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/30">
-                  {nodeStatus(selectedCountry.countryNodeId) === 'Pilot' ? 'Pilot node' : 'Planned node'}
+                  {nodeStatus(selectedCountry.countryNodeId) === 'Pilot' ? t('Pilot node') : t('Planned node')}
                 </span>
               </div>
 
               <h1 className="min-w-0 wrap-break-word text-3xl sm:text-5xl font-black tracking-tight leading-tight">
-                Cross-Border Islamic
-                <span className="text-transparent bg-clip-text bg-linear-to-r from-emerald-500 to-teal-400"> Circular Economy</span>
+                {t('Cross-Border Islamic')}
+                <span className="text-transparent bg-clip-text bg-linear-to-r from-emerald-500 to-teal-400"> {t('Circular Economy')}</span>
               </h1>
 
               <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-xl leading-relaxed">
-                Wealth Pooling connects institutional capital, asset owners, and sustainable projects
-                across the <strong>{countries.length} member states</strong> of the D-8 Organization for
-                Economic Cooperation — through Shariah-compliant contracts, a tamper-evident ledger, and
-                transparent wealth pooling.
+                {t('Wealth Pooling connects institutional capital, asset owners, and sustainable projects across the')} <strong>{t('{count} member states', { count: countries.length })}</strong> {t('of the D-8 Organization for Economic Cooperation — through Shariah-compliant contracts, a tamper-evident ledger, and transparent wealth pooling.')}
               </p>
 
               {/* Platform facts (not activity counts: the public page shows no sample numbers as if they were real) */}
               <div className="grid min-w-0 grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="min-w-0 p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                   <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">{countries.length}</p>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Member States</p>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{t('Member States')}</p>
                 </div>
                 <div className="min-w-0 p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                   <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">4</p>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Akad Types</p>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{t('Akad Types')}</p>
                 </div>
                 <div className="min-w-0 p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                   <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">2</p>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Review Stages (Legal, Shariah)</p>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{t('Review Stages (Legal, Shariah)')}</p>
                 </div>
                 <div className="min-w-0 p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                   <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">1</p>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Pilot Node (Malaysia)</p>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{t('Pilot Node (Malaysia)')}</p>
                 </div>
               </div>
 
@@ -228,7 +227,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({ onEnterPub
                   className="flex items-center gap-2 px-6 py-3 bg-slate-900 dark:bg-slate-800 text-white font-extrabold text-xs rounded-2xl border border-slate-200 dark:border-slate-700 hover:bg-slate-800 dark:hover:bg-slate-700 transition-all cursor-pointer"
                 >
                   <Compass className="w-4 h-4 text-emerald-400" />
-                  <span>Browse Public Marketplace as Guest</span>
+                  <span>{t('Browse Public Marketplace as Guest')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
                 <button
@@ -236,7 +235,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({ onEnterPub
                   className="flex items-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs rounded-2xl shadow-lg shadow-emerald-600/20 transition-all cursor-pointer"
                 >
                   <Sparkles className="w-4 h-4" />
-                  <span>Enter Your Organisation</span>
+                  <span>{t('Enter Your Organisation')}</span>
                   <LogIn className="w-4 h-4" />
                 </button>
               </div>
@@ -259,20 +258,20 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({ onEnterPub
 
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-                    <p className="text-slate-400">Relevant regulators</p>
+                    <p className="text-slate-400">{t('Relevant regulators')}</p>
                     <p className="font-bold mt-0.5 text-[10px] leading-snug">{selectedCountry.regulatoryProfile}</p>
                   </div>
                   <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-                    <p className="text-slate-400">Currency / TZ</p>
+                    <p className="text-slate-400">{t('Currency / TZ')}</p>
                     <p className="font-bold mt-0.5">{selectedCountry.currency} • {selectedCountry.timezone}</p>
                   </div>
                   <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-                    <p className="text-slate-400">Node status</p>
+                    <p className="text-slate-400">{t('Node status')}</p>
                     <p className="font-bold mt-0.5 text-emerald-400">{nodeStatus(selectedCountry.countryNodeId)}</p>
                   </div>
                   <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-                    <p className="text-slate-400">Akad types</p>
-                    <p className="font-bold mt-0.5 text-emerald-400">Mudarabah, Musharakah, Wakalah, Ijarah</p>
+                    <p className="text-slate-400">{t('Akad types')}</p>
+                    <p className="font-bold mt-0.5 text-emerald-400">{t('Mudarabah, Musharakah, Wakalah, Ijarah')}</p>
                   </div>
                 </div>
               </div>
@@ -280,12 +279,12 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({ onEnterPub
               <div className="p-5 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                 <div className="flex items-center gap-2 mb-3">
                   <ShieldCheck className="w-5 h-5 text-emerald-500" />
-                  <h4 className="font-black text-sm">Shariah & Regulatory Assurance</h4>
+                  <h4 className="font-black text-sm">{t('Shariah & Regulatory Assurance')}</h4>
                 </div>
                 <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" />
-                    <span>Shariah contracts based on Mudarabah, Musharakah, Wakalah and Ijarah, with versioned akad terms that investors accept before investing</span>
+                    <span>{t('Shariah contracts based on Mudarabah, Musharakah, Wakalah and Ijarah, with versioned akad terms that investors accept before investing')}</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" />
@@ -293,7 +292,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({ onEnterPub
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" />
-                    <span>Append-only, hash-chained audit and financial ledger, with zakat calculation and payment</span>
+                    <span>{t('Append-only, hash-chained audit and financial ledger, with zakat calculation and payment')}</span>
                   </li>
                 </ul>
               </div>
@@ -306,7 +305,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({ onEnterPub
       <section className="max-w-[2400px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-12">
         <div className="flex items-center gap-2 mb-6">
           <Users className="w-5 h-5 text-emerald-500" />
-          <h2 className="text-xl sm:text-2xl font-black">The {countries.length} Member States of the D-8</h2>
+          <h2 className="text-xl sm:text-2xl font-black">{t('The {count} Member States of the D-8', { count: countries.length })}</h2>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 2xl:grid-cols-9 gap-4">
           {countries.map((c) => (
@@ -342,14 +341,14 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({ onEnterPub
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-2">
             <Landmark className="w-5 h-5 text-emerald-500" />
-            <h2 className="text-xl sm:text-2xl font-black">Sample Offerings</h2>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">Illustrative examples for demonstration only, not an offer to invest.</span>
+            <h2 className="text-xl sm:text-2xl font-black">{t('Sample Offerings')}</h2>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">{t('Illustrative examples for demonstration only, not an offer to invest.')}</span>
           </div>
           <button
             onClick={onEnterPublicGuest}
             className="flex items-center gap-1.5 text-xs font-extrabold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
           >
-            <span>Explore Full Marketplace</span>
+            <span>{t('Explore Full Marketplace')}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
@@ -360,25 +359,25 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({ onEnterPub
               <div className="h-36 overflow-hidden relative">
                 <img src={item.imageUrl} alt={item.title} className="w-full h-full object-cover" />
                 <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-slate-900/80 text-white text-[10px] font-bold backdrop-blur">
-                  {item.category}
+                  {t(item.category)}
                 </span>
               </div>
               <div className="p-5 space-y-3">
                 <h3 className="font-extrabold text-sm">{item.title}</h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">{item.description}</p>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold">{item.targetYield} yield</span>
+                  <span className="font-bold">{t('{rate} yield', { rate: item.targetYield })}</span>
                   <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                     item.riskLevel === 'Low Risk' ? 'bg-emerald-500/10 text-emerald-600' :
                     item.riskLevel === 'Medium Risk' ? 'bg-amber-500/10 text-amber-600' :
                     'bg-red-500/10 text-red-600'
                   }`}>
-                    {item.riskLevel}
+                    {t(item.riskLevel)}
                   </span>
                 </div>
                 <div>
                   <div className="flex justify-between text-[10px] font-bold text-slate-500 mb-1">
-                    <span>Raised {item.progressPercent}%</span>
+                    <span>{t('Raised {pct}%', { pct: item.progressPercent })}</span>
                     <span>{item.raisedAmount.toLocaleString()} / {item.targetAmount.toLocaleString()}</span>
                   </div>
                   <div className="h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
@@ -390,7 +389,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({ onEnterPub
                   className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Sign In to Invest</span>
+                  <span>{t('Sign In to Invest')}</span>
                 </button>
               </div>
             </div>
@@ -401,7 +400,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({ onEnterPub
       {/* Login Call-to-Action */}
       <section className="max-w-[2400px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 pb-16">
         <div className="rounded-3xl bg-linear-to-r from-slate-900 via-emerald-950 to-slate-900 text-white p-8 sm:p-10 text-center border border-slate-700/60">
-          <h2 className="text-2xl sm:text-3xl font-black mb-3">Ready to Participate in the D-8 Circular Economy?</h2>
+          <h2 className="text-2xl sm:text-3xl font-black mb-3">{t('Ready to Participate in the D-8 Circular Economy?')}</h2>
           <p className="text-sm text-slate-300 max-w-2xl mx-auto mb-6">
             Sign in to access your secure, role-based workspace — manage assets, originate
             wealth pools, review Shariah governance, and collaborate across all {countries.length} member states.
@@ -412,14 +411,14 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({ onEnterPub
               className="flex items-center gap-2 px-8 py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm rounded-2xl shadow-lg shadow-emerald-600/30 transition-all cursor-pointer"
             >
               <LogIn className="w-5 h-5" />
-              <span>Sign In to My Organisation</span>
+              <span>{t('Sign In to My Organisation')}</span>
             </button>
             <button
               onClick={onEnterPublicGuest}
               className="flex items-center gap-2 px-8 py-3.5 bg-white/10 hover:bg-white/20 text-white font-extrabold text-sm rounded-2xl border border-white/20 transition-all cursor-pointer"
             >
               <Compass className="w-5 h-5 text-emerald-400" />
-              <span>Continue as Guest</span>
+              <span>{t('Continue as Guest')}</span>
             </button>
           </div>
         </div>
@@ -430,15 +429,15 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({ onEnterPub
         <div className="max-w-[2400px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 flex flex-col md:flex-row justify-between items-center gap-4 text-xs">
           <div className="flex items-center gap-2">
             <Building2 className="w-4 h-4 text-emerald-500" />
-            <span className="font-bold text-white">Wealth Pooling</span>
-            <span>· Islamic Circular Economy Platform</span>
+            <span className="font-bold text-white">{t('Wealth Pooling')}</span>
+            <span>{t('· Islamic Circular Economy Platform')}</span>
           </div>
           <div className="flex items-center gap-4">
-            <span>D-8 {countries.length} Member States</span>
+            <span>{t('D-8 {count} Member States', { count: countries.length })}</span>
             <span>·</span>
-            <span>Shariah Governance</span>
+            <span>{t('Shariah Governance')}</span>
             <span>·</span>
-            <span>AAOIFI standards referenced</span>
+            <span>{t('AAOIFI standards referenced')}</span>
           </div>
         </div>
         <div className="max-w-[2400px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 mt-4 text-[10px] text-slate-600">

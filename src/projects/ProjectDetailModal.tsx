@@ -2,6 +2,7 @@ import { X, Info } from 'lucide-react';
 import { Project } from './projectTypes';
 import { WorkflowTimeline } from '../workflows/WorkflowTimeline';
 import { PDPPromotionCard } from '../components/revenue/PDPPromotionCard';
+import { useT } from '../mobile/i18n';
 
 interface ProjectDetailModalProps {
   project: Project | null;
@@ -15,6 +16,7 @@ interface ProjectDetailModalProps {
  * Investment Committee) in AI Wealth Engine › Project Feasibility.
  */
 export const ProjectDetailModal = ({ project, onClose }: ProjectDetailModalProps) => {
+  const { t } = useT();
   if (!project) return null;
   const money = (n: number) => `${project.currency} ${n.toLocaleString()}`;
 
@@ -54,17 +56,17 @@ export const ProjectDetailModal = ({ project, onClose }: ProjectDetailModalProps
 
           <div className="grid grid-cols-2 gap-4 text-xs">
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-2">
-              <h3 className="font-extrabold text-slate-900 dark:text-white">Funding Requirements</h3>
-              <p className="text-slate-500">Required: <strong className="text-slate-900 dark:text-white">{money(project.fundingRequired)}</strong></p>
-              <p className="text-slate-500">Total project cost: <strong className="text-slate-900 dark:text-white">{money(project.totalProjectCost)}</strong></p>
-              <p className="text-slate-500">Expected yield: <strong className="text-purple-600 font-black">{project.indicativeExpectedReturn ? `${project.indicativeExpectedReturn}% p.a.` : '—'}</strong></p>
-              <p className="text-[10px] text-amber-600 font-bold">* Indicative returns are non-guaranteed projections.</p>
+              <h3 className="font-extrabold text-slate-900 dark:text-white">{t('Funding Requirements')}</h3>
+              <p className="text-slate-500">{t('Required:')} <strong className="text-slate-900 dark:text-white">{money(project.fundingRequired)}</strong></p>
+              <p className="text-slate-500">{t('Total project cost:')} <strong className="text-slate-900 dark:text-white">{money(project.totalProjectCost)}</strong></p>
+              <p className="text-slate-500">{t('Expected yield:')} <strong className="text-purple-600 font-black">{project.indicativeExpectedReturn ? `${project.indicativeExpectedReturn}% p.a.` : '—'}</strong></p>
+              <p className="text-[10px] text-amber-600 font-bold">{t('* Indicative returns are non-guaranteed projections.')}</p>
             </div>
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-2">
-              <h3 className="font-extrabold text-slate-900 dark:text-white">Structure & Duration</h3>
-              <p className="text-slate-500">Proposed Contract: <strong className="text-purple-600 font-bold">{project.proposedShariahContract}</strong></p>
-              <p className="text-slate-500">Tenure: <strong className="text-slate-900 dark:text-white">{project.projectDurationMonths ? `${project.projectDurationMonths} months` : '—'}</strong></p>
-              <p className="text-slate-500">Sector: <strong className="text-slate-900 dark:text-white">{project.sector}</strong></p>
+              <h3 className="font-extrabold text-slate-900 dark:text-white">{t('Structure & Duration')}</h3>
+              <p className="text-slate-500">{t('Proposed Contract:')} <strong className="text-purple-600 font-bold">{project.proposedShariahContract}</strong></p>
+              <p className="text-slate-500">{t('Tenure:')} <strong className="text-slate-900 dark:text-white">{project.projectDurationMonths ? `${project.projectDurationMonths} months` : '—'}</strong></p>
+              <p className="text-slate-500">{t('Sector:')} <strong className="text-slate-900 dark:text-white">{project.sector}</strong></p>
             </div>
           </div>
           {project.description && (
@@ -74,7 +76,7 @@ export const ProjectDetailModal = ({ project, onClose }: ProjectDetailModalProps
 
         <div className="p-4 rounded-2xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/60 dark:bg-purple-950/20 text-xs text-purple-900 dark:text-purple-200 flex gap-2">
           <Info className="w-4 h-4 shrink-0 mt-0.5" />
-          <p>Project review decisions are made in <strong>AI Wealth Engine › Project Feasibility</strong>, where Finance, Risk, Compliance, Shariah and the Investment Committee review in turn.</p>
+          <p>{t('Project review decisions are made in')} <strong>{t('AI Wealth Engine › Project Feasibility')}</strong>{t(', where Finance, Risk, Compliance, Shariah and the Investment Committee review in turn.')}</p>
         </div>
       </div>
     </div>

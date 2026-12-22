@@ -14,6 +14,7 @@ import { PROMOTION_DISCLAIMER_TEXT } from '../../revenue/marketplaceMonetisation
 import { PromoteProjectModal } from './PromoteProjectModal';
 import { apiClient } from '../../services/apiClient';
 import { authService } from '../../auth/services/authService';
+import { useT } from '../../mobile/i18n';
 
 interface PDPPromotionCardProps {
   projectId: string;
@@ -32,6 +33,7 @@ export const PDPPromotionCard: React.FC<PDPPromotionCardProps> = ({
   orgName,
   onRefresh
 }) => {
+  const { t } = useT();
   const [showPromoteModal, setShowPromoteModal] = useState(false);
   // Starts empty: figures come only from the project's own campaigns on the server.
   const [pdpDetails, setPdpDetails] = useState<ReturnType<typeof marketplaceMonetisationService.getPDPPromotionDetails>>({ hasPromotion: false, promotionStatus: 'Organic (Free Listing)', badgeType: null, packageName: 'Free Project Listing', startDate: '-', endDate: 'Continuous', views: 0, clicks: 0, leads: 0, promotionCost: 0, currency: 'MYR', campaignId: null, ctr: 0, conversionRate: 0 });
@@ -96,13 +98,13 @@ export const PDPPromotionCard: React.FC<PDPPromotionCardProps> = ({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Marketplace Monetisation & PDP Visibility</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">{t('Marketplace Monetisation & PDP Visibility')}</span>
               <span className={`px-2 py-0.5 rounded-full text-[10px] border ${getBadgeStyle()}`}>
-                {pdpDetails.badgeType || 'Free Listing'}
+                {t(pdpDetails.badgeType || 'Free Listing')}
               </span>
             </div>
             <h3 className="text-base font-black text-slate-900 dark:text-white">
-              Project Promotion & Campaign Analytics
+              {t('Project Promotion & Campaign Analytics')}
             </h3>
           </div>
         </div>
@@ -110,11 +112,11 @@ export const PDPPromotionCard: React.FC<PDPPromotionCardProps> = ({
         <button
           onClick={() => setShowPromoteModal(true)}
           disabled={!promotable}
-          title={promotable ? 'Promote this project in the marketplace' : 'Promotion opens once the project is approved'}
+          title={promotable ? t('Promote this project in the marketplace') : t('Promotion opens once the project is approved')}
           className="px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs shadow-md shadow-amber-500/20 flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none"
         >
           <Sparkles className="w-4 h-4" />
-          <span>Promote Project</span>
+          <span>{t('Promote Project')}</span>
         </button>
       </div>
 
@@ -122,7 +124,7 @@ export const PDPPromotionCard: React.FC<PDPPromotionCardProps> = ({
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
         {/* Project Name */}
         <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">
-          <span className="text-[10px] font-bold text-slate-400 uppercase block mb-0.5">Project</span>
+          <span className="text-[10px] font-bold text-slate-400 uppercase block mb-0.5">{t('Project')}</span>
           <span className="font-extrabold text-slate-900 dark:text-white line-clamp-1" title={projectTitle}>
             {projectTitle}
           </span>
@@ -131,7 +133,7 @@ export const PDPPromotionCard: React.FC<PDPPromotionCardProps> = ({
 
         {/* Current Status */}
         <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">
-          <span className="text-[10px] font-bold text-slate-400 uppercase block mb-0.5">Current Status</span>
+          <span className="text-[10px] font-bold text-slate-400 uppercase block mb-0.5">{t('Current Status')}</span>
           <span className="font-extrabold text-emerald-600 dark:text-emerald-400">
             {currentStatus}
           </span>
@@ -140,18 +142,18 @@ export const PDPPromotionCard: React.FC<PDPPromotionCardProps> = ({
 
         {/* Promotion Status */}
         <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">
-          <span className="text-[10px] font-bold text-slate-400 uppercase block mb-0.5">Promotion Status</span>
+          <span className="text-[10px] font-bold text-slate-400 uppercase block mb-0.5">{t('Promotion Status')}</span>
           <span className="font-extrabold text-amber-600 dark:text-amber-400">
-            {pdpDetails.promotionStatus}
+            {t(pdpDetails.promotionStatus)}
           </span>
-          <span className="text-[10px] text-slate-400 block mt-0.5">{pdpDetails.packageName}</span>
+          <span className="text-[10px] text-slate-400 block mt-0.5">{t(pdpDetails.packageName)}</span>
         </div>
 
         {/* Promotion Cost */}
         <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">
-          <span className="text-[10px] font-bold text-slate-400 uppercase block mb-0.5">Promotion Cost</span>
+          <span className="text-[10px] font-bold text-slate-400 uppercase block mb-0.5">{t('Promotion Cost')}</span>
           <span className="font-black text-slate-900 dark:text-white text-sm">
-            {pdpDetails.promotionCost === 0 ? 'Free (RM0)' : `RM ${pdpDetails.promotionCost.toLocaleString()}`}
+            {pdpDetails.promotionCost === 0 ? t('Free (RM0)') : `RM ${pdpDetails.promotionCost.toLocaleString()}`}
           </span>
           <span className="text-[10px] text-slate-400 block mt-0.5">{pdpDetails.currency}</span>
         </div>
@@ -159,13 +161,13 @@ export const PDPPromotionCard: React.FC<PDPPromotionCardProps> = ({
 
       {paymentHistory.length > 0 && (
         <div className="border-t border-slate-100 dark:border-slate-800 pt-4 space-y-2">
-          <div className="flex items-center gap-2 font-black text-sm text-slate-900 dark:text-white"><Receipt className="w-4 h-4 text-amber-500" /> Payment & Receipt History</div>
+          <div className="flex items-center gap-2 font-black text-sm text-slate-900 dark:text-white"><Receipt className="w-4 h-4 text-amber-500" /> {t('Payment & Receipt History')}</div>
           {paymentHistory.map((campaign) => (
             <div key={campaign.id} className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div><div className="font-bold text-slate-900 dark:text-white">{campaign.packageName}</div><div className="text-[10px] text-slate-500">MYR {Number(campaign.priceMYR).toLocaleString()} • {campaign.payment?.method || campaign.paymentMethod} • {campaign.payment?.status || campaign.paymentStatus}</div></div>
+              <div><div className="font-bold text-slate-900 dark:text-white">{t(campaign.packageName)}</div><div className="text-[10px] text-slate-500">MYR {Number(campaign.priceMYR).toLocaleString()} • {campaign.payment?.method || campaign.paymentMethod} • {campaign.payment?.status || campaign.paymentStatus}</div></div>
               <div className="flex gap-2">
-                {campaign.payment?.status === 'PENDING' && <button onClick={() => void confirmPayment(campaign.id)} className="px-3 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-[10px] flex items-center gap-1"><RefreshCw className="w-3 h-3" /> Confirm Payment</button>}
-                {campaign.payment?.status === 'PAID' && <button onClick={() => void apiClient.downloadPromotionReceipt(projectId, campaign.id)} className="px-3 py-2 rounded-xl bg-slate-900 text-white font-bold text-[10px] flex items-center gap-1"><Receipt className="w-3 h-3" /> Download Receipt</button>}
+                {campaign.payment?.status === 'PENDING' && <button onClick={() => void confirmPayment(campaign.id)} className="px-3 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-[10px] flex items-center gap-1"><RefreshCw className="w-3 h-3" /> {t('Confirm Payment')}</button>}
+                {campaign.payment?.status === 'PAID' && <button onClick={() => void apiClient.downloadPromotionReceipt(projectId, campaign.id)} className="px-3 py-2 rounded-xl bg-slate-900 text-white font-bold text-[10px] flex items-center gap-1"><Receipt className="w-3 h-3" /> {t('Download Receipt')}</button>}
               </div>
             </div>
           ))}
@@ -178,7 +180,7 @@ export const PDPPromotionCard: React.FC<PDPPromotionCardProps> = ({
         <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
           <Calendar className="w-4 h-4 text-slate-400 shrink-0" />
           <div>
-            <span className="text-[10px] font-bold text-slate-400 block">Start Date</span>
+            <span className="text-[10px] font-bold text-slate-400 block">{t('Start Date')}</span>
             <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{pdpDetails.startDate}</span>
           </div>
         </div>
@@ -187,8 +189,8 @@ export const PDPPromotionCard: React.FC<PDPPromotionCardProps> = ({
         <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
           <Calendar className="w-4 h-4 text-slate-400 shrink-0" />
           <div>
-            <span className="text-[10px] font-bold text-slate-400 block">End Date</span>
-            <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{pdpDetails.endDate}</span>
+            <span className="text-[10px] font-bold text-slate-400 block">{t('End Date')}</span>
+            <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{t(pdpDetails.endDate)}</span>
           </div>
         </div>
 
@@ -196,7 +198,7 @@ export const PDPPromotionCard: React.FC<PDPPromotionCardProps> = ({
         <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
           <Eye className="w-4 h-4 text-blue-500 shrink-0" />
           <div>
-            <span className="text-[10px] font-bold text-slate-400 block">Views</span>
+            <span className="text-[10px] font-bold text-slate-400 block">{t('Views')}</span>
             <span className="font-mono font-black text-slate-900 dark:text-white text-sm">
               {pdpDetails.views.toLocaleString()}
             </span>
@@ -207,7 +209,7 @@ export const PDPPromotionCard: React.FC<PDPPromotionCardProps> = ({
         <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
           <MousePointerClick className="w-4 h-4 text-purple-500 shrink-0" />
           <div>
-            <span className="text-[10px] font-bold text-slate-400 block">Clicks (CTR)</span>
+            <span className="text-[10px] font-bold text-slate-400 block">{t('Clicks (CTR)')}</span>
             <span className="font-mono font-black text-slate-900 dark:text-white text-sm">
               {pdpDetails.clicks.toLocaleString()} <span className="text-[10px] font-normal text-purple-500">({pdpDetails.ctr}%)</span>
             </span>
@@ -218,7 +220,7 @@ export const PDPPromotionCard: React.FC<PDPPromotionCardProps> = ({
         <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-2.5 col-span-2 sm:col-span-1">
           <Users className="w-4 h-4 text-emerald-500 shrink-0" />
           <div>
-            <span className="text-[10px] font-bold text-slate-400 block">Investor Leads</span>
+            <span className="text-[10px] font-bold text-slate-400 block">{t('Investor Leads')}</span>
             <span className="font-mono font-black text-emerald-600 dark:text-emerald-400 text-sm">
               {pdpDetails.leads} inquiries
             </span>
@@ -230,7 +232,7 @@ export const PDPPromotionCard: React.FC<PDPPromotionCardProps> = ({
       <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/60 text-[10px] text-slate-500 dark:text-slate-400 flex items-start gap-2">
         <ShieldAlert className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
         <div>
-          <span className="font-bold text-slate-700 dark:text-slate-300">Regulatory Placement Disclosure: </span>
+          <span className="font-bold text-slate-700 dark:text-slate-300">{t('Regulatory Placement Disclosure:')} </span>
           <span>{PROMOTION_DISCLAIMER_TEXT}</span>
         </div>
       </div>

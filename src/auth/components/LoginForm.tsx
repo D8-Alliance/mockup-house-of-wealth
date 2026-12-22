@@ -4,6 +4,7 @@ import { UserRole } from '../../rbac/types';
 import { AuthMode } from '../types/authTypes';
 import { ROLE_DEFINITIONS } from '../../rbac/roleDefinitions';
 import { SINGLE_ROLE_MODE, SINGLE_TEST_ROLE } from '../../rbac/runtimeConfig';
+import { useT } from '../../mobile/i18n';
 
 interface LoginFormProps {
   email: string;
@@ -35,6 +36,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   availableRoles,
   authMode = 'DEMO'
 }) => {
+  const { t } = useT();
   const isProduction = authMode === 'PRODUCTION';
   const rolesList = SINGLE_ROLE_MODE
     ? [SINGLE_TEST_ROLE]
@@ -63,7 +65,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
       {loading ? (
         <>
           <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-          <span>Opening secure sign-in...</span>
+          <span>{t('Opening secure sign-in...')}</span>
         </>
       ) : (
         <>
@@ -80,10 +82,10 @@ export const LoginForm: React.FC<LoginFormProps> = ({
         <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-start gap-3">
           <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
           <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-            You will be taken to the secure D-8 sign-in page to enter your email, password and, for staff roles, a one-time code. Your access is set by your organisation's administrator.
+            {t('You will be taken to the secure D-8 sign-in page to enter your email, password and, for staff roles, a one-time code. Your access is set by your organisation\'s administrator.')}
           </p>
         </div>
-        {submitButton('Continue to secure sign-in')}
+        {submitButton(t('Continue to secure sign-in'))}
       </form>
     );
   }
@@ -93,9 +95,9 @@ export const LoginForm: React.FC<LoginFormProps> = ({
       {/* Role / Persona Selection */}
       <div className="space-y-1.5">
         <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
-          <span>Select Persona / Role:</span>
+          <span>{t('Select Persona / Role:')}</span>
           <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 uppercase font-extrabold">
-            {`${rolesList.length} Personas`}
+            {t('{count} Personas', { count: rolesList.length })}
           </span>
         </label>
         <div className="relative">
@@ -106,7 +108,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
           >
             {rolesList.map((r) => (
               <option key={r} value={r}>
-                {r} {ROLE_DEFINITIONS[r]?.category ? `(${ROLE_DEFINITIONS[r].category})` : ''}
+                {t(r)} {ROLE_DEFINITIONS[r]?.category ? `(${t(ROLE_DEFINITIONS[r].category)})` : ''}
               </option>
             ))}
           </select>
@@ -117,7 +119,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
       {/* Email / Username Input */}
       <div className="space-y-1.5">
         <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-          Email
+          {t('Email')}
         </label>
         <div className="relative">
           <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
@@ -128,11 +130,11 @@ export const LoginForm: React.FC<LoginFormProps> = ({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
-            placeholder="name@organization.com"
+            placeholder={t('name@organization.com')}
             className="w-full pl-9 pr-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-emerald-500 outline-none"
           />
         </div>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">Demo personas sign in without a password. Real accounts use the secure sign-in page.</p>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400">{t('Demo personas sign in without a password. Real accounts use the secure sign-in page.')}</p>
       </div>
 
       {/* Remember Me Checkbox */}
@@ -144,11 +146,11 @@ export const LoginForm: React.FC<LoginFormProps> = ({
             onChange={(e) => setRememberMe(e.target.checked)}
             className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300"
           />
-          <span>Remember my session (30 days)</span>
+          <span>{t('Remember my session (30 days)')}</span>
         </label>
       </div>
 
-      {submitButton('Sign In & Access Dashboard')}
+      {submitButton(t('Sign In & Access Dashboard'))}
     </form>
   );
 };

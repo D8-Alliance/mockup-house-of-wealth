@@ -270,7 +270,7 @@ export const ProjectRegistrationModal: React.FC<ProjectRegistrationModalProps> =
 
             <div className="border border-dashed border-slate-300 dark:border-slate-700 rounded-xl p-3 text-center bg-slate-50/50 dark:bg-slate-800/50">
               <Upload className="w-5 h-5 mx-auto text-indigo-500 mb-1" />
-              <span className="block font-semibold text-slate-700 dark:text-slate-300">Financial Projection (5Y)</span>
+              <span className="block font-semibold text-slate-700 dark:text-slate-300">{t('Financial Projection (5Y)')}</span>
               <p className="text-[10px] text-slate-500 mb-2">{t('XLSX, CSV up to 25MB')}</p>
               <label className="inline-block px-3 py-1 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 font-semibold rounded-lg text-[11px] cursor-pointer">
                 {financialProjectionFile ? t('Selected: {file}', { file: financialProjectionFile.name }) : t('Choose File')}

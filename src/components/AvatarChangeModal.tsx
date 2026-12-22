@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   Video
 } from 'lucide-react';
+import { useT } from '../mobile/i18n';
 
 interface AvatarChangeModalProps {
   currentAvatar: string;
@@ -69,6 +70,7 @@ export const AvatarChangeModal: React.FC<AvatarChangeModalProps> = ({
   onClose,
   onSaveAvatar
 }) => {
+  const { t } = useT();
   const [activeTab, setActiveTab] = useState<'upload' | 'camera' | 'preset' | 'url'>('upload');
   const [previewUrl, setPreviewUrl] = useState<string>(currentAvatar);
   const [customUrl, setCustomUrl] = useState<string>('');
@@ -92,7 +94,7 @@ export const AvatarChangeModal: React.FC<AvatarChangeModalProps> = ({
     let cancelled = false;
     setErrorMsg(null);
     if (!navigator.mediaDevices?.getUserMedia) {
-      setErrorMsg(window.isSecureContext ? 'This browser cannot use the camera. Use Upload Photo instead.' : 'The camera only works on a secure (https) page.');
+      setErrorMsg(window.isSecureContext ? t('This browser cannot use the camera. Use Upload Photo instead.') : t('The camera only works on a secure (https) page.'));
       return undefined;
     }
     navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 720 } }, audio: false })
@@ -104,7 +106,7 @@ export const AvatarChangeModal: React.FC<AvatarChangeModalProps> = ({
           void videoRef.current.play().then(() => setCameraReady(true)).catch(() => setCameraReady(true));
         }
       })
-      .catch((error) => { if (!cancelled) setErrorMsg(cameraErrorMessage(error)); });
+      .catch((error) => { if (!cancelled) setErrorMsg(t(cameraErrorMessage(error))); });
     return () => { cancelled = true; stopCamera(); };
   }, [activeTab]);
 
@@ -113,18 +115,18 @@ export const AvatarChangeModal: React.FC<AvatarChangeModalProps> = ({
     if (!video || !video.videoWidth) return;
     const photo = squareJpeg(video, video.videoWidth, video.videoHeight, true);
     if (photo) setPreviewUrl(photo);
-    else setErrorMsg('The photo could not be taken. Try again.');
+    else setErrorMsg(t('The photo could not be taken. Try again.'));
   };
 
   const handleFileSelect = (file: File) => {
     setErrorMsg(null);
     if (!file.type.startsWith('image/')) {
-      setErrorMsg('Please select a valid image file (PNG, JPG, WEBP, SVG).');
+      setErrorMsg(t('Please select a valid image file (PNG, JPG, WEBP, SVG).'));
       return;
     }
 
     if (file.size > 10 * 1024 * 1024) {
-      setErrorMsg('Image size should be less than 10MB.');
+      setErrorMsg(t('Image size should be less than 10MB.'));
       return;
     }
 
@@ -133,12 +135,12 @@ export const AvatarChangeModal: React.FC<AvatarChangeModalProps> = ({
     image.onload = () => {
       const photo = squareJpeg(image, image.naturalWidth, image.naturalHeight);
       if (photo) setPreviewUrl(photo);
-      else setErrorMsg('This image could not be read. Try another file.');
+      else setErrorMsg(t('This image could not be read. Try another file.'));
       URL.revokeObjectURL(objectUrl);
     };
     image.onerror = () => {
       URL.revokeObjectURL(objectUrl);
-      setErrorMsg('This image could not be read. Try another file.');
+      setErrorMsg(t('This image could not be read. Try another file.'));
     };
     image.src = objectUrl;
   };
@@ -191,7 +193,7 @@ export const AvatarChangeModal: React.FC<AvatarChangeModalProps> = ({
             </div>
             <div>
               <h2 className="text-xl font-black text-slate-900 dark:text-white">
-                Change Profile Picture
+                {t('Change Profile Picture')}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Update avatar for {userName}
@@ -212,16 +214,16 @@ export const AvatarChangeModal: React.FC<AvatarChangeModalProps> = ({
           <div className="relative group">
             <img 
               src={previewUrl} 
-              alt="Avatar Preview" 
+              alt={t('Avatar Preview')} 
               className="w-28 h-28 sm:w-32 sm:h-32 rounded-3xl object-cover border-4 border-white dark:border-slate-800 shadow-xl bg-slate-200 dark:bg-slate-700"
-              onError={() => setErrorMsg('Failed to load image preview. Check URL or try another photo.')}
+              onError={() => setErrorMsg(t('Failed to load image preview. Check URL or try another photo.'))}
             />
             <div className="absolute -bottom-2 right-1 bg-emerald-600 text-white p-1.5 rounded-full shadow-md text-xs font-bold flex items-center gap-1">
               <Sparkles className="w-3.5 h-3.5" />
             </div>
           </div>
           <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
-            Live Preview
+            {t('Live Preview')}
           </span>
         </div>
 
@@ -232,19 +234,19 @@ export const AvatarChangeModal: React.FC<AvatarChangeModalProps> = ({
             { id: 'camera', label: 'Take Photo', icon: <Video className="w-3.5 h-3.5" /> },
             { id: 'preset', label: 'Preset Gallery', icon: <ImageIcon className="w-3.5 h-3.5" /> },
             { id: 'url', label: 'Image URL', icon: <LinkIcon className="w-3.5 h-3.5" /> }
-          ].map(t => (
+          ].map(tab => (
             <button
-              key={t.id}
+              key={tab.id}
               type="button"
-              onClick={() => setActiveTab(t.id as any)}
+              onClick={() => setActiveTab(tab.id as any)}
               className={`flex-1 flex items-center justify-center gap-2 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
-                activeTab === t.id
+                activeTab === tab.id
                   ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-sm'
                   : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
               }`}
             >
-              {t.icon}
-              <span>{t.label}</span>
+              {tab.icon}
+              <span>{t(tab.label)}</span>
             </button>
           ))}
         </div>
@@ -275,10 +277,10 @@ export const AvatarChangeModal: React.FC<AvatarChangeModalProps> = ({
                 <Upload className="w-6 h-6" />
               </div>
               <p className="text-xs font-extrabold text-slate-900 dark:text-white">
-                Click to browse or drag & drop photo here
+                {t('Click to browse or drag & drop photo here')}
               </p>
               <p className="text-[11px] text-slate-400 mt-1">
-                Supports JPG, PNG, WEBP, or SVG (Up to 10MB)
+                {t('Supports JPG, PNG, WEBP, or SVG (Up to 10MB)')}
               </p>
             </div>
           </div>
@@ -288,9 +290,9 @@ export const AvatarChangeModal: React.FC<AvatarChangeModalProps> = ({
         {activeTab === 'camera' && (
           <div className="space-y-3">
             <div className="relative mx-auto w-full max-w-xs aspect-square rounded-2xl overflow-hidden bg-slate-900 border border-slate-200 dark:border-slate-700">
-              <video ref={videoRef} playsInline muted className="w-full h-full object-cover -scale-x-100" aria-label="Camera preview" />
+              <video ref={videoRef} playsInline muted className="w-full h-full object-cover -scale-x-100" aria-label={t('Camera preview')} />
               {!cameraReady && !errorMsg && (
-                <div className="absolute inset-0 flex items-center justify-center text-xs font-bold text-slate-300">Starting camera… allow access if your browser asks.</div>
+                <div className="absolute inset-0 flex items-center justify-center text-xs font-bold text-slate-300">{t('Starting camera… allow access if your browser asks.')}</div>
               )}
             </div>
             <div className="flex justify-center">
@@ -301,10 +303,10 @@ export const AvatarChangeModal: React.FC<AvatarChangeModalProps> = ({
                 className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-2xl shadow-md flex items-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 <Camera className="w-4 h-4" />
-                <span>Take Photo</span>
+                <span>{t('Take Photo')}</span>
               </button>
             </div>
-            <p className="text-[11px] text-center text-slate-400">The photo appears in the preview above. Take it again until you are happy, then press Save.</p>
+            <p className="text-[11px] text-center text-slate-400">{t('The photo appears in the preview above. Take it again until you are happy, then press Save.')}</p>
           </div>
         )}
 
@@ -312,7 +314,7 @@ export const AvatarChangeModal: React.FC<AvatarChangeModalProps> = ({
         {activeTab === 'preset' && (
           <div className="space-y-3">
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
-              Choose from Professional Avatars
+              {t('Choose from Professional Avatars')}
             </span>
             <div className="grid grid-cols-4 sm:grid-cols-4 gap-3 max-h-52 overflow-y-auto p-1">
               {PRESET_AVATARS.map(avatar => {
@@ -350,14 +352,14 @@ export const AvatarChangeModal: React.FC<AvatarChangeModalProps> = ({
         {activeTab === 'url' && (
           <div className="space-y-3">
             <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
-              Paste Direct Image Link
+              {t('Paste Direct Image Link')}
             </label>
             <div className="flex gap-2">
               <input 
                 type="url"
                 value={customUrl}
                 onChange={e => setCustomUrl(e.target.value)}
-                placeholder="https://images.unsplash.com/photo-..."
+                placeholder={t('https://images.unsplash.com/photo-...')}
                 className="flex-1 px-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
               <button
@@ -365,7 +367,7 @@ export const AvatarChangeModal: React.FC<AvatarChangeModalProps> = ({
                 onClick={handleUrlApply}
                 className="px-4 py-2.5 bg-emerald-600 text-white font-bold text-xs rounded-2xl hover:bg-emerald-700 cursor-pointer shrink-0"
               >
-                Apply
+                {t('Apply')}
               </button>
             </div>
           </div>
@@ -389,7 +391,7 @@ export const AvatarChangeModal: React.FC<AvatarChangeModalProps> = ({
             className="px-3.5 py-2 text-xs font-bold text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 flex items-center gap-1.5 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset</span>
+            <span>{t('Reset')}</span>
           </button>
 
           <div className="flex gap-2">
@@ -398,7 +400,7 @@ export const AvatarChangeModal: React.FC<AvatarChangeModalProps> = ({
               onClick={onClose}
               className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 cursor-pointer"
             >
-              Cancel
+              {t('Cancel')}
             </button>
 
             <button
@@ -407,7 +409,7 @@ export const AvatarChangeModal: React.FC<AvatarChangeModalProps> = ({
               className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-emerald-600/20 flex items-center gap-1.5 cursor-pointer"
             >
               <Check className="w-4 h-4" />
-              <span>Save Profile Picture</span>
+              <span>{t('Save Profile Picture')}</span>
             </button>
           </div>
         </div>

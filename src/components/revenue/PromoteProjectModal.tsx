@@ -15,6 +15,7 @@ import { PromotionPackage } from '../../revenue/marketplaceMonetisationTypes';
 import { marketplaceMonetisationService } from '../../revenue/marketplaceMonetisationService';
 import { apiClient } from '../../services/apiClient';
 import { todayInPlatformZone } from '../../utils/platformTime';
+import { useT } from '../../mobile/i18n';
 
 interface PromoteProjectModalProps {
   projectId: string;
@@ -33,6 +34,7 @@ export const PromoteProjectModal: React.FC<PromoteProjectModalProps> = ({
   onClose,
   onSuccess
 }) => {
+  const { t } = useT();
   const packages = marketplaceMonetisationService.getActivePackages().filter(p => p.targetType === 'PROJECT');
   const [selectedPkg, setSelectedPkg] = useState<PromotionPackage>(packages[1] || packages[0]);
   const [startDate, setStartDate] = useState<string>(todayInPlatformZone());
@@ -64,11 +66,11 @@ export const PromoteProjectModal: React.FC<PromoteProjectModalProps> = ({
         return;
       }
       if (result.status === 'PENDING_PAYMENT') {
-        setPromotionError('Payment is pending. The promotion will activate after payment confirmation.');
+        setPromotionError(t('Payment is pending. The promotion will activate after payment confirmation.'));
         return;
       }
     } catch (error) {
-      setPromotionError(error instanceof Error ? error.message : 'Unable to activate promotion.');
+      setPromotionError(error instanceof Error ? error.message : t('Unable to activate promotion.'));
       return;
     } finally {
       setIsSubmitting(false);
@@ -94,22 +96,22 @@ export const PromoteProjectModal: React.FC<PromoteProjectModalProps> = ({
         <div>
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-              Marketplace Monetisation
+              {t('Marketplace Monetisation')}
             </span>
             <span className="text-[10px] text-slate-400 font-mono">{projectId}</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1">
-            Promote Project Campaign
+            {t('Promote Project Campaign')}
           </h2>
           <p className="text-xs text-slate-500 truncate">
-            Target: <strong>{projectTitle}</strong> • {orgName}
+            {t('Target:')} <strong>{projectTitle}</strong> • {orgName}
           </p>
         </div>
 
         {/* Promotion Package Selection */}
         <div className="space-y-3">
           <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-            Select Promotion Tier:
+            {t('Select Promotion Tier:')}
           </label>
 
           <div className="space-y-2.5">
@@ -129,7 +131,7 @@ export const PromoteProjectModal: React.FC<PromoteProjectModalProps> = ({
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="font-black text-sm text-slate-900 dark:text-white">
-                          {pkg.title}
+                          {t(pkg.title)}
                         </span>
                         <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase ${
                           pkg.badgeType === 'Featured'
@@ -138,26 +140,26 @@ export const PromoteProjectModal: React.FC<PromoteProjectModalProps> = ({
                             ? 'bg-blue-600 text-white'
                             : 'bg-emerald-600 text-white'
                         }`}>
-                          {pkg.badgeType}
+                          {t(pkg.badgeType)}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5">{pkg.placement}</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">{t(pkg.placement)}</p>
                     </div>
 
                     <div className="text-right shrink-0">
                       <div className="text-base font-black text-amber-600 dark:text-amber-400">
-                        {pkg.priceMYR === 0 ? 'Free' : `RM ${pkg.priceMYR}`}
+                        {pkg.priceMYR === 0 ? t('Free') : `RM ${pkg.priceMYR}`}
                       </div>
                       {pkg.creditsCost > 0 && (
                         <div className="text-[10px] text-slate-400 font-mono">
-                          or {pkg.creditsCost} Credits
+                          {t('or {count} Credits', { count: pkg.creditsCost })}
                         </div>
                       )}
                     </div>
                   </div>
 
                   <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                    {pkg.description}
+                    {t(pkg.description)}
                   </p>
                 </div>
               );
@@ -169,7 +171,7 @@ export const PromoteProjectModal: React.FC<PromoteProjectModalProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs">
           <div>
             <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">
-              Campaign Start Date:
+              {t('Campaign Start Date:')}
             </label>
             <input
               type="date"
@@ -180,10 +182,10 @@ export const PromoteProjectModal: React.FC<PromoteProjectModalProps> = ({
           </div>
           <div>
             <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">
-              Campaign End Date:
+              {t('Campaign End Date:')}
             </label>
             <div className="p-2 rounded-xl bg-slate-100 dark:bg-slate-900 text-slate-900 dark:text-white font-mono font-bold text-xs">
-              {calculateEndDate()} ({selectedPkg.durationDays > 0 ? `${selectedPkg.durationDays} Days` : 'Organic'})
+              {calculateEndDate()} ({selectedPkg.durationDays > 0 ? t('{count} Days', { count: selectedPkg.durationDays }) : t('Organic')})
             </div>
           </div>
         </div>
@@ -192,7 +194,7 @@ export const PromoteProjectModal: React.FC<PromoteProjectModalProps> = ({
         {selectedPkg.priceMYR > 0 && (
           <div className="space-y-2">
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-              Payment Method:
+              {t('Payment Method:')}
             </label>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -206,7 +208,7 @@ export const PromoteProjectModal: React.FC<PromoteProjectModalProps> = ({
               >
                 <div className="flex items-center gap-2">
                   <CreditCard className="w-4 h-4" />
-                  <span>D-8 Wallet / Card (RM {selectedPkg.priceMYR})</span>
+                  <span>{t('D-8 Wallet / Card (RM {amount})', { amount: selectedPkg.priceMYR })}</span>
                 </div>
               </button>
 
@@ -222,7 +224,7 @@ export const PromoteProjectModal: React.FC<PromoteProjectModalProps> = ({
               >
                 <div className="flex items-center gap-2">
                   <Coins className="w-4 h-4" />
-                  <span>Wealth Pooling Credits ({selectedPkg.creditsCost} Cr)</span>
+                  <span>{t('Wealth Pooling Credits ({count} Cr)', { count: selectedPkg.creditsCost })}</span>
                 </div>
               </button>
             </div>
@@ -235,7 +237,7 @@ export const PromoteProjectModal: React.FC<PromoteProjectModalProps> = ({
         <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-[10.5px] text-amber-900 dark:text-amber-300 space-y-1.5">
           <div className="flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-200">
             <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-            <span>Advertising Transparency & Compliance Disclosure</span>
+            <span>{t('Advertising Transparency & Compliance Disclosure')}</span>
           </div>
           <p className="leading-relaxed">
             {PROMOTION_DISCLAIMER_TEXT}
@@ -249,7 +251,7 @@ export const PromoteProjectModal: React.FC<PromoteProjectModalProps> = ({
             onClick={onClose}
             className="w-1/3 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs cursor-pointer"
           >
-            Cancel
+            {t('Cancel')}
           </button>
           <button
             type="button"
@@ -258,14 +260,14 @@ export const PromoteProjectModal: React.FC<PromoteProjectModalProps> = ({
             className="w-2/3 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
             {isSubmitting ? (
-              <span>Processing...</span>
+              <span>{t('Processing...')}</span>
             ) : isSubmitted ? (
               <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-slate-950" /> Promotion Activated!
+                <CheckCircle2 className="w-4 h-4 text-slate-950" /> {t('Promotion Activated!')}
               </span>
             ) : (
               <span className="flex items-center gap-1.5">
-                <span>Activate Promotion ({selectedPkg.priceMYR === 0 ? 'Free' : `RM ${selectedPkg.priceMYR}`})</span>
+                <span>{t('Activate Promotion')} ({selectedPkg.priceMYR === 0 ? t('Free') : `RM ${selectedPkg.priceMYR}`})</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </span>
             )}

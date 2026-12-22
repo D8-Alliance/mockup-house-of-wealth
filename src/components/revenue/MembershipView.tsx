@@ -35,6 +35,7 @@ import { FutureRevenueSection } from './FutureRevenueSection';
 import { BillingTransactionsView } from './BillingTransactionsView';
 import { apiClient, apiErrorMessage, BackendMembershipStatus } from '../../services/apiClient';
 import { formatDate } from './membershipFormat';
+import { useT } from '../../mobile/i18n';
 
 interface MembershipViewProps {
   userId?: string;
@@ -45,6 +46,7 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
   userId = 'USR-8821',
   userRole = 'investor'
 }) => {
+  const { t } = useT();
   const [plans, setPlans] = useState<MembershipPlan[]>(revenueService.getPlans());
   const [membership, setMembership] = useState<UserMembership>(revenueService.getUserMembership(userId));
   const [creditBalance, setCreditBalance] = useState<HoWCreditBalance>({ userId, totalCredits: 0, usedCredits: 0, availableCredits: 0, monthlyAllowance: 0, purchasedCredits: 0, resetDate: '' });
@@ -116,19 +118,19 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
     const paymentId = params.get('order_id');
     if (!paymentId) return;
     window.history.replaceState(null, '', window.location.pathname);
-    setPaymentNotice({ tone: 'pending', text: 'Confirming your ToyyibPay payment…' });
+    setPaymentNotice({ tone: 'pending', text: t('Confirming your ToyyibPay payment…') });
     void apiClient.verifyMembershipPayment(paymentId)
       .then((result) => {
-        const paid = result.productType === 'MEMBERSHIP' ? 'Your membership plan is now active.'
-          : result.productType === 'PROJECT_PROMOTION' ? 'Your project promotion is now active.'
-          : 'Your AI credits have been added.';
-        if (result.status === 'PAID') setPaymentNotice({ tone: 'success', text: `Payment received. ${paid}` });
-        else if (result.status === 'FAILED') setPaymentNotice({ tone: 'error', text: 'ToyyibPay reported the payment as unsuccessful. You have not been charged for this order.' });
-        else setPaymentNotice({ tone: 'pending', text: 'ToyyibPay has not confirmed this payment yet. Refresh this page in a few minutes.' });
+        const paid = result.productType === 'MEMBERSHIP' ? t('Your membership plan is now active.')
+          : result.productType === 'PROJECT_PROMOTION' ? t('Your project promotion is now active.')
+          : t('Your AI credits have been added.');
+        if (result.status === 'PAID') setPaymentNotice({ tone: 'success', text: `${t('Payment received.')} ${paid}` });
+        else if (result.status === 'FAILED') setPaymentNotice({ tone: 'error', text: t('ToyyibPay reported the payment as unsuccessful. You have not been charged for this order.') });
+        else setPaymentNotice({ tone: 'pending', text: t('ToyyibPay has not confirmed this payment yet. Refresh this page in a few minutes.') });
         void refreshCreditBalance();
         void refreshMembership();
       })
-      .catch((cause) => setPaymentNotice({ tone: 'error', text: apiErrorMessage(cause, 'Unable to confirm the payment.') }));
+      .catch((cause) => setPaymentNotice({ tone: 'error', text: apiErrorMessage(cause, t('Unable to confirm the payment.')) }));
   }, []);
 
   useEffect(() => {
@@ -140,10 +142,10 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
   if (aiModuleDisabled) {
     return (
       <div className="p-8 rounded-3xl bg-slate-900 text-white border border-amber-500/30 shadow-xl space-y-3">
-        <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">AI Membership Unavailable</span>
-        <h1 className="text-2xl font-black">AI plans and credits are temporarily hidden</h1>
+        <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">{t('AI Membership Unavailable')}</span>
+        <h1 className="text-2xl font-black">{t('AI plans and credits are temporarily hidden')}</h1>
         <p className="text-sm text-slate-300 max-w-2xl">
-          AI Intelligence is not active while its provider integration is being completed. AI subscriptions, credit purchases, and AI allowances are unavailable until Platform Administration re-enables the module.
+          {t('AI Intelligence is not active while its provider integration is being completed. AI subscriptions, credit purchases, and AI allowances are unavailable until Platform Administration re-enables the module.')}
         </p>
       </div>
     );
@@ -202,7 +204,7 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
               : 'bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-950/30 dark:border-amber-800/50 dark:text-amber-300'
         }`}>
           <span>{paymentNotice.text}</span>
-          <button onClick={() => setPaymentNotice(null)} className="text-xs font-bold opacity-70 hover:opacity-100 cursor-pointer">Dismiss</button>
+          <button onClick={() => setPaymentNotice(null)} className="text-xs font-bold opacity-70 hover:opacity-100 cursor-pointer">{t('Dismiss')}</button>
         </div>
       )}
       {membershipStatus && (membershipStatus.lifecycleStatus === 'EXPIRING_SOON' || membershipStatus.lifecycleStatus === 'GRACE') && (
@@ -214,16 +216,16 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
           <div className="text-sm">
             <div className="font-black">
               {membershipStatus.lifecycleStatus === 'GRACE'
-                ? `Your ${membershipStatus.planName} plan ended on ${formatDate(membershipStatus.currentPeriodEnd)}`
-                : `Your ${membershipStatus.planName} plan ends in ${membershipStatus.daysRemaining} day${membershipStatus.daysRemaining === 1 ? '' : 's'}`}
+                ? t('Your {plan} plan ended on {date}', { plan: t(membershipStatus.planName), date: formatDate(membershipStatus.currentPeriodEnd) })
+                : t('Your {plan} plan ends in {count} day(s)', { plan: t(membershipStatus.planName), count: membershipStatus.daysRemaining })}
             </div>
             <div className="text-xs mt-0.5 opacity-90">
               {membershipStatus.lifecycleStatus === 'GRACE'
-                ? `Plan features stay available until ${formatDate(membershipStatus.graceEndsAt)}. After that the account moves to the Free plan.`
-                : `Renew before ${formatDate(membershipStatus.currentPeriodEnd)} to keep your plan. Renewing early adds a full period after the current end date.`}
+                ? t('Plan features stay available until {date}. After that the account moves to the Free plan.', { date: formatDate(membershipStatus.graceEndsAt) })
+                : t('Renew before {date} to keep your plan. Renewing early adds a full period after the current end date.', { date: formatDate(membershipStatus.currentPeriodEnd) })}
             </div>
           </div>
-          <button onClick={handleRenew} className="shrink-0 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">Renew now</button>
+          <button onClick={handleRenew} className="shrink-0 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">{t('Renew now')}</button>
         </div>
       )}
       {/* Membership Dashboard Header Card */}
@@ -244,9 +246,9 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
           { id: 'plans', label: 'Intelligence Plans', icon: <Sparkles className="w-4 h-4 text-emerald-500" /> },
           { id: 'matrix', label: '16-Feature Matrix', icon: <Table className="w-4 h-4 text-teal-500" /> },
           { id: 'pdp', label: 'PDP Sponsor Suite', icon: <Building2 className="w-4 h-4 text-blue-500" /> },
-          { id: 'reports', label: `Dossiers (${reports.length})`, icon: <FileText className="w-4 h-4 text-purple-500" /> },
-          { id: 'credits', label: `AI Credits (${creditBalance.availableCredits})`, icon: <Coins className="w-4 h-4 text-amber-500" /> },
-          { id: 'billing', label: `Billing & Receipts (${billingRecords.length})`, icon: <CreditCard className="w-4 h-4 text-blue-500" /> },
+          { id: 'reports', label: t('Dossiers ({count})', { count: reports.length }), icon: <FileText className="w-4 h-4 text-purple-500" /> },
+          { id: 'credits', label: t('AI Credits ({count})', { count: creditBalance.availableCredits }), icon: <Coins className="w-4 h-4 text-amber-500" /> },
+          { id: 'billing', label: t('Billing & Receipts ({count})', { count: billingRecords.length }), icon: <CreditCard className="w-4 h-4 text-blue-500" /> },
           { id: 'future', label: 'Future Roadmap', icon: <ShieldCheck className="w-4 h-4 text-rose-500" /> }
         ].map(tab => (
           <button
@@ -259,7 +261,7 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
             }`}
           >
             {tab.icon}
-            <span>{tab.label}</span>
+            <span>{t(tab.label)}</span>
           </button>
         ))}
       </div>
@@ -305,10 +307,10 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
           <div className="flex justify-between items-center">
             <div>
               <h3 className="font-black text-lg text-slate-900 dark:text-white">
-                Wealth Pooling AI Credits Usage & Ledger
+                {t('Wealth Pooling AI Credits Usage & Ledger')}
               </h3>
               <p className="text-xs text-slate-500">
-                Track token consumption across Shariah screening, AI deep scans, and report unlocks.
+                {t('Track token consumption across Shariah screening, AI deep scans, and report unlocks.')}
               </p>
             </div>
             <button
@@ -316,7 +318,7 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
               className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs rounded-xl shadow cursor-pointer flex items-center gap-1.5"
             >
               <Coins className="w-4 h-4" />
-              <span>Purchase Credits</span>
+              <span>{t('Purchase Credits')}</span>
             </button>
           </div>
 
@@ -331,7 +333,7 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
                   <div className={`font-mono font-black text-sm ${tx.isDebit ? 'text-rose-500' : 'text-emerald-500'}`}>
                     {tx.isDebit ? `-${tx.amount}` : `+${tx.amount}`}
                   </div>
-                  <div className="text-[10px] text-slate-400 font-mono">Bal: {tx.balanceAfter}</div>
+                  <div className="text-[10px] text-slate-400 font-mono">{t('Bal:')} {tx.balanceAfter}</div>
                 </div>
               </div>
             ))}

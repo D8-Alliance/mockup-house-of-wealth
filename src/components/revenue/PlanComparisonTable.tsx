@@ -5,6 +5,7 @@ import {
   Zap
 } from 'lucide-react';
 import { MembershipPlan, MembershipTier, BillingInterval } from '../../revenue/revenueTypes';
+import { useT } from '../../mobile/i18n';
 
 interface PlanComparisonTableProps {
   plans: MembershipPlan[];
@@ -17,6 +18,7 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
   currentTier,
   onSelectPlan
 }) => {
+  const { t } = useT();
   const [interval, setInterval] = useState<BillingInterval>('monthly');
   const [currency, setCurrency] = useState<'MYR' | 'USD'>('MYR');
 
@@ -26,13 +28,13 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
       <div className="text-center space-y-3 max-w-3xl mx-auto">
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
           <Sparkles className="w-3.5 h-3.5" />
-          <span>Configurable Islamic Wealth Intelligence Plans</span>
+          <span>{t('Configurable Islamic Wealth Intelligence Plans')}</span>
         </div>
         <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-          Transparent Membership & Intelligence Tiers
+          {t('Transparent Membership & Intelligence Tiers')}
         </h2>
         <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-          All platform users enjoy free access to explore Shariah opportunities. Upgrade to unlock deep AI due diligence, priority pool syndicate allocations, and cross-border risk models.
+          {t('All platform users enjoy free access to explore Shariah opportunities. Upgrade to unlock deep AI due diligence, priority pool syndicate allocations, and cross-border risk models.')}
         </p>
 
         {/* Interval & Currency Selector Controls */}
@@ -47,7 +49,7 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
                   : 'text-slate-500 hover:text-slate-700'
               }`}
             >
-              Monthly Billing
+              {t('Monthly Billing')}
             </button>
             <button
               onClick={() => setInterval('annual')}
@@ -57,8 +59,8 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
                   : 'text-slate-500 hover:text-slate-700'
               }`}
             >
-              <span>Annual (Save 17%)</span>
-              <span className="px-1.5 py-0.5 bg-emerald-700 text-white rounded text-[10px]">2 mo free</span>
+              <span>{t('Annual (Save 17%)')}</span>
+              <span className="px-1.5 py-0.5 bg-emerald-700 text-white rounded text-[10px]">{t('2 mo free')}</span>
             </button>
           </div>
 
@@ -72,7 +74,7 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
                   : 'text-slate-500'
               }`}
             >
-              MYR (Ringgit)
+              {t('MYR (Ringgit)')}
             </button>
             <button
               onClick={() => setCurrency('USD')}
@@ -82,7 +84,7 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
                   : 'text-slate-500'
               }`}
             >
-              USD ($)
+              {t('USD ($)')}
             </button>
           </div>
         </div>
@@ -107,17 +109,17 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
             >
               {plan.isPopular && (
                 <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-600 text-white shadow">
-                  Most Popular
+                  {t('Most Popular')}
                 </div>
               )}
 
               <div className="space-y-4">
                 <div>
                   <h3 className="text-xl font-black text-slate-900 dark:text-white">
-                    {plan.name}
+                    {t(plan.name)}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 min-h-8">
-                    {plan.description}
+                    {t(plan.description)}
                   </p>
                 </div>
 
@@ -128,12 +130,12 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
                       {plan.isCustomPricing ? 'Custom' : (price === 0 ? 'Free' : `${currency === 'MYR' ? 'RM' : '$'} ${price}`)}
                     </span>
                     {!plan.isCustomPricing && price > 0 && (
-                      <span className="text-xs text-slate-500">/ month</span>
+                      <span className="text-xs text-slate-500">{t('/ month')}</span>
                     )}
                   </div>
                   {plan.isCustomPricing ? (
                     <span className="text-[11px] text-purple-600 dark:text-purple-400 font-semibold block mt-0.5">
-                      Bespoke Institutional & Sovereign Tier
+                      {t('Bespoke Institutional & Sovereign Tier')}
                     </span>
                   ) : interval === 'annual' && price > 0 ? (
                     <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold block mt-0.5">
@@ -146,7 +148,7 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
                 <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-between text-xs">
                   <span className="font-bold text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
                     <Zap className="w-4 h-4 text-amber-500" />
-                    AI Credits
+                    {t('AI Credits')}
                   </span>
                   <span className="font-mono font-black text-amber-800 dark:text-amber-200">
                     {plan.aiCreditsMonthly} / mo
@@ -156,7 +158,7 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
                 {/* Feature Checklist */}
                 <div className="space-y-2.5 text-xs">
                   <span className="text-[10px] uppercase font-black text-slate-400 tracking-wider block">
-                    Key Features Included:
+                    {t('Key Features Included:')}
                   </span>
                   {plan.featureAccess.map((feat, idx) => (
                     <div key={idx} className="flex items-start gap-2 text-slate-700 dark:text-slate-300">
@@ -172,7 +174,7 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
                 {/* Paid plans are not auto-renewed, so they return to Free on their own when the period ends. */}
                 {plan.tier === 'FREE' && !isCurrent ? (
                   <div className="w-full py-3 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-semibold text-[11px] text-center">
-                    Your plan returns to Free when it ends without renewal
+                    {t('Your plan returns to Free when it ends without renewal')}
                   </div>
                 ) : isCurrent ? (
                   <button
@@ -180,7 +182,7 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
                     className="w-full py-3 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-400 dark:text-slate-400 font-bold text-xs cursor-default flex items-center justify-center gap-1.5"
                   >
                     <Check className="w-4 h-4" />
-                    <span>Current Active Plan</span>
+                    <span>{t('Current Active Plan')}</span>
                   </button>
                 ) : (
                   <button
@@ -191,7 +193,7 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
                         : 'bg-slate-900 hover:bg-black dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900'
                     }`}
                   >
-                    <span>{plan.tier === 'FREE' ? 'Downgrade to Free' : `Select ${plan.name}`}</span>
+                    <span>{plan.tier === 'FREE' ? t('Downgrade to Free') : t('Select {plan}', { plan: t(plan.name) })}</span>
                   </button>
                 )}
               </div>

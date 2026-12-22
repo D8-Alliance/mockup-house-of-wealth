@@ -11,6 +11,7 @@ import { useRBAC } from '../rbac/RBACContext';
 import { canApprovePools, canInvest, canManagePools, canSubmitProject } from '../rbac/menuVisibility';
 import { projectService } from '../projects/projectService';
 import { poolService } from '../pooling/poolService';
+import { useT } from '../mobile/i18n';
 
 /**
  * Read-only lifecycle view for one real project and its pool. Every value comes from the
@@ -67,6 +68,7 @@ function reachedStep(project: Project, pool: WealthPool | null, reviewStage: str
 export const EndToEndWorkflowExplorer: React.FC<EndToEndWorkflowExplorerProps> = ({
   projects, pools, onRefresh, onStructurePool, onSignOff, onInvest,
 }) => {
+  const { t } = useT();
   const { activeUser, currentRole } = useRBAC();
   const [projectId, setProjectId] = useState<string>('');
   const [viewIndex, setViewIndex] = useState<number | null>(null);
@@ -101,7 +103,7 @@ export const EndToEndWorkflowExplorer: React.FC<EndToEndWorkflowExplorerProps> =
       set({ data: null, error: null, loading: true });
       promise
         .then(data => !cancelled && set({ data, error: null, loading: false }))
-        .catch(err => !cancelled && set({ data: null, error: err instanceof Error ? err.message : 'Could not load.', loading: false }));
+        .catch(err => !cancelled && set({ data: null, error: err instanceof Error ? err.message : t('Could not load.'), loading: false }));
     };
 
     run(setLifecycle, apiClient.getProjectLifecycle(project.projectId));
@@ -120,7 +122,7 @@ export const EndToEndWorkflowExplorer: React.FC<EndToEndWorkflowExplorerProps> =
   if (!project) {
     return (
       <div className="p-6 rounded-3xl border border-purple-500/20 bg-white dark:bg-slate-800 text-sm text-slate-500">
-        No projects to show yet. Submit a project to see its lifecycle here.
+        {t('No projects to show yet. Submit a project to see its lifecycle here.')}
       </div>
     );
   }
@@ -139,7 +141,7 @@ export const EndToEndWorkflowExplorer: React.FC<EndToEndWorkflowExplorerProps> =
       await work();
       onRefresh();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'The action failed.');
+      setActionError(err instanceof Error ? err.message : t('The action failed.'));
     } finally {
       setActionBusy(false);
     }
@@ -152,11 +154,11 @@ export const EndToEndWorkflowExplorer: React.FC<EndToEndWorkflowExplorerProps> =
     if (project.status === 'DRAFT') {
       return {
         ...base,
-        title: 'Submit for review',
-        description: 'Send the project into due diligence, where its feasibility analysis is reviewed by Finance, Risk, Compliance, Shariah and the Investment Committee.',
+        title: t('Submit for review'),
+        description: t('Send the project into due diligence, where its feasibility analysis is reviewed by Finance, Risk, Compliance, Shariah and the Investment Committee.'),
         ...(canSubmitProject(currentRole)
-          ? { buttonLabel: 'Submit for Review', onClick: () => void run(() => projectService.updateProjectStatus(project.projectId, 'DUE_DILIGENCE', activeUser.id, currentRole, 'Submitted for review')) }
-          : { note: 'The project sponsor submits it.' }),
+          ? { buttonLabel: t('Submit for Review'), onClick: () => void run(() => projectService.updateProjectStatus(project.projectId, 'DUE_DILIGENCE', activeUser.id, currentRole, 'Submitted for review')) }
+          : { note: t('The project sponsor submits it.') }),
       };
     }
     if (project.status === 'REJECTED') return null;
@@ -166,33 +168,33 @@ export const EndToEndWorkflowExplorer: React.FC<EndToEndWorkflowExplorerProps> =
       if (review) {
         return {
           ...base,
-          title: label(review.stage),
+          title: t(label(review.stage)),
           description: review.stage === 'INVESTMENT_COMMITTEE_REVIEW'
-            ? 'The Investment Committee decides the project: it approves it, rejects it or sends it back for changes.'
-            : `The ${label(review.stage).toLowerCase()} decides whether the feasibility analysis moves to the next stage, goes back for changes or is rejected.`,
-          note: `${review.who} decides in ${FEASIBILITY_SCREEN}.`,
+            ? t('The Investment Committee decides the project: it approves it, rejects it or sends it back for changes.')
+            : t('The {stage} decides whether the feasibility analysis moves to the next stage, goes back for changes or is rejected.', { stage: t(label(review.stage)).toLowerCase() }),
+          note: t('{who} decides in {screen}.', { who: t(review.who), screen: t(FEASIBILITY_SCREEN) }),
         };
       }
       // An analysis decided at the former Final decision stage (before 2026-12-04) that asked for changes.
       if (reviewStage === 'FINAL_DECISION') {
-        return { ...base, title: 'Changes requested', description: 'The decision asked for changes. Run a new feasibility analysis and send it to review again.', note: `The project sponsor does this in ${FEASIBILITY_SCREEN}.` };
+        return { ...base, title: t('Changes requested'), description: t('The decision asked for changes. Run a new feasibility analysis and send it to review again.'), note: t('The project sponsor does this in {screen}.', { screen: t(FEASIBILITY_SCREEN) }) };
       }
       return {
         ...base,
-        title: 'Send the feasibility analysis to review',
-        description: 'Run the project\'s feasibility analysis and send it to Finance, the first review stage.',
-        note: `The project sponsor does this in ${FEASIBILITY_SCREEN}.`,
+        title: t('Send the feasibility analysis to review'),
+        description: t('Run the project\'s feasibility analysis and send it to Finance, the first review stage.'),
+        note: t('The project sponsor does this in {screen}.', { screen: t(FEASIBILITY_SCREEN) }),
       };
     }
 
     if (!pool) {
       return APPROVED_PROJECT.includes(project.status) ? {
         ...base,
-        title: 'Structure a wealth pool',
-        description: 'Create the pool that will raise the funding, with its akad (Shariah contract) and investor profit share. The organisation must be an approved delivery partner (PDP) and the sponsor capital and takaful cover must be in place.',
+        title: t('Structure a wealth pool'),
+        description: t('Create the pool that will raise the funding, with its akad (Shariah contract) and investor profit share. The organisation must be an approved delivery partner (PDP) and the sponsor capital and takaful cover must be in place.'),
         ...(canManagePools(currentRole)
-          ? { buttonLabel: 'Structure Pool', onClick: () => onStructurePool(project) }
-          : { note: 'Waiting for someone who can create pools, such as a Pool Manager.' }),
+          ? { buttonLabel: t('Structure Pool'), onClick: () => onStructurePool(project) }
+          : { note: t('Waiting for someone who can create pools, such as a Pool Manager.') }),
       } : null;
     }
 
@@ -201,39 +203,39 @@ export const EndToEndWorkflowExplorer: React.FC<EndToEndWorkflowExplorerProps> =
       const signed = [a.shariahApproval, a.complianceApproval, a.riskApproval, a.authorisedApproval].filter(Boolean).length;
       return {
         ...base,
-        title: `Governance sign-off (${signed} of 4 signed)`,
-        description: 'The pool needs Shariah, compliance, risk and authorised-executive sign-offs before it can open.',
+        title: t('Governance sign-off ({signed} of 4 signed)', { signed }),
+        description: t('The pool needs Shariah, compliance, risk and authorised-executive sign-offs before it can open.'),
         ...(canApprovePools(currentRole)
-          ? { buttonLabel: 'Open Sign-off', onClick: () => onSignOff(pool) }
-          : { note: 'Waiting for a Pool Manager, Country Admin or Super Admin to sign.' }),
+          ? { buttonLabel: t('Open Sign-off'), onClick: () => onSignOff(pool) }
+          : { note: t('Waiting for a Pool Manager, Country Admin or Super Admin to sign.') }),
       };
     }
     if (pool.status === 'APPROVED') {
       return {
         ...base,
-        title: 'Open the pool for subscriptions',
-        description: 'All four sign-offs are done. Opening lists the pool so eligible investors can subscribe.',
+        title: t('Open the pool for subscriptions'),
+        description: t('All four sign-offs are done. Opening lists the pool so eligible investors can subscribe.'),
         ...(canApprovePools(currentRole)
-          ? { buttonLabel: 'Open Pool', onClick: () => void run(() => poolService.openPool(pool.poolId, activeUser.id, currentRole)) }
-          : { note: 'Waiting for a Pool Manager, Country Admin or Super Admin to open it.' }),
+          ? { buttonLabel: t('Open Pool'), onClick: () => void run(() => poolService.openPool(pool.poolId, activeUser.id, currentRole)) }
+          : { note: t('Waiting for a Pool Manager, Country Admin or Super Admin to open it.') }),
       };
     }
     if (pool.status === 'OPEN' && project.status !== 'FUNDED') {
       return {
         ...base,
-        title: 'Investor subscriptions',
-        description: 'Investors subscribe until the target is reached. A settlement officer confirms each payment in the settlement queue; when the target is met the pool is marked full.',
+        title: t('Investor subscriptions'),
+        description: t('Investors subscribe until the target is reached. A settlement officer confirms each payment in the settlement queue; when the target is met the pool is marked full.'),
         ...(canInvest(currentRole)
-          ? { buttonLabel: 'Subscribe to Pool', onClick: () => onInvest(pool) }
-          : { note: 'Only investor accounts with approved KYC can subscribe.' }),
+          ? { buttonLabel: t('Subscribe to Pool'), onClick: () => onInvest(pool) }
+          : { note: t('Only investor accounts with approved KYC can subscribe.') }),
       };
     }
     if (['FULL', 'OPEN', 'PAUSED'].includes(pool.status) && project.status === 'FUNDED') {
       return {
         ...base,
-        title: 'Release the funds by tranche',
-        description: 'The sponsor requests each disbursement tranche when its milestone is due, and an approver releases it.',
-        note: 'The sponsor requests tranches in the Sponsor Portal; Country Admin or Super Admin releases them.',
+        title: t('Release the funds by tranche'),
+        description: t('The sponsor requests each disbursement tranche when its milestone is due, and an approver releases it.'),
+        note: t('The sponsor requests tranches in the Sponsor Portal; Country Admin or Super Admin releases them.'),
       };
     }
     return null;
@@ -258,7 +260,7 @@ export const EndToEndWorkflowExplorer: React.FC<EndToEndWorkflowExplorerProps> =
             </p>
           </div>
           <label className="flex items-center gap-2 text-xs font-bold text-slate-500 shrink-0">
-            Change project
+            {t('Change project')}
             <select
               value={project.projectId}
               onChange={e => { setProjectId(e.target.value); setViewIndex(null); setActionError(null); }}
@@ -273,10 +275,10 @@ export const EndToEndWorkflowExplorer: React.FC<EndToEndWorkflowExplorerProps> =
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
           {([
-            ['Shariah contract', orDash(project.proposedShariahContract)],
-            ['Funding required', money(project.currency, project.fundingRequired)],
-            ['Expected yield', project.indicativeExpectedReturn ? `${project.indicativeExpectedReturn}% p.a.` : '—'],
-            ['Pool', pool ? `${pool.poolName} (${label(pool.status)})` : 'No pool yet'],
+            [t('Shariah contract'), orDash(project.proposedShariahContract)],
+            [t('Funding required'), money(project.currency, project.fundingRequired)],
+            [t('Expected yield'), project.indicativeExpectedReturn ? t('{rate}% p.a.', { rate: project.indicativeExpectedReturn }) : '—'],
+            [t('Pool'), pool ? `${pool.poolName} (${t(label(pool.status))})` : t('No pool yet')],
           ] as [string, string][]).map(([k, v]) => (
             <div key={k} className="p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
               <span className="text-[10px] font-bold text-slate-400 block">{k}</span>
@@ -288,7 +290,7 @@ export const EndToEndWorkflowExplorer: React.FC<EndToEndWorkflowExplorerProps> =
 
       {/* All 17 steps. Reached steps are clickable for viewing; past ones are grey. Later steps can't be clicked. */}
       <WorkflowTimeline
-        title="Lifecycle progress"
+        title={t('Lifecycle progress')}
         currentStepIndex={reached}
         selectedIndex={shown}
         maxClickableIndex={reached}
@@ -300,18 +302,18 @@ export const EndToEndWorkflowExplorer: React.FC<EndToEndWorkflowExplorerProps> =
       <div className="flex items-center justify-between gap-3 px-1">
         <div className="flex items-center gap-2 text-[11px] font-bold flex-wrap">
           <span className={`p-1.5 rounded-lg ${isPast ? 'bg-slate-200 dark:bg-slate-700 text-slate-500' : 'bg-purple-600 text-white'}`}><StepIcon className="w-3.5 h-3.5" /></span>
-          <span className="px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-600 font-mono">Step {shown + 1} of {WORKFLOW_STEPS.length}</span>
-          <span className="text-slate-500">Assigned role: {step.role}</span>
+          <span className="px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-600 font-mono">{t('Step {step} of {total}', { step: shown + 1, total: WORKFLOW_STEPS.length })}</span>
+          <span className="text-slate-500">{t('Assigned role:')} {t(step.role)}</span>
           {isPast
-            ? <span className="px-2 py-0.5 rounded-md bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">Past step · view only</span>
-            : <span className="px-2 py-0.5 rounded-md bg-purple-600 text-white">Current step</span>}
+            ? <span className="px-2 py-0.5 rounded-md bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">{t('Past step · view only')}</span>
+            : <span className="px-2 py-0.5 rounded-md bg-purple-600 text-white">{t('Current step')}</span>}
         </div>
         <div className="flex items-center gap-2">
           <button
             onClick={() => setViewIndex(Math.max(0, shown - 1))}
             disabled={shown === 0}
             className="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-40"
-            aria-label="View previous step"
+            aria-label={t('View previous step')}
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -319,7 +321,7 @@ export const EndToEndWorkflowExplorer: React.FC<EndToEndWorkflowExplorerProps> =
             onClick={() => setViewIndex(Math.min(reached, shown + 1))}
             disabled={shown >= reached}
             className="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-40"
-            aria-label="View next step"
+            aria-label={t('View next step')}
           >
             <ChevronRight className="w-4 h-4" />
           </button>

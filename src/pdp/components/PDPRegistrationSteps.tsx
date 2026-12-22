@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { PDPApplication, PDPType, BeneficialOwner, PDPDocument } from '../pdpTypes';
 import { pdpService } from '../pdpService';
+import { useT } from '../../mobile/i18n';
 
 interface StepProps {
   formData: Partial<PDPApplication>;
@@ -30,6 +31,7 @@ interface StepProps {
 
 // STEP 1: Registration Credentials & Country
 export const Step1Credentials: React.FC<StepProps> = ({ formData, setFormData }) => {
+  const { t } = useT();
   const countryConfigs = pdpService.getAllCountryConfigs();
   const selectedConfig = pdpService.getCountryConfig(formData.countryCode || 'MYS');
 
@@ -62,10 +64,10 @@ export const Step1Credentials: React.FC<StepProps> = ({ formData, setFormData })
           <Globe className="w-5 h-5 text-purple-600 dark:text-purple-400 shrink-0 mt-0.5" />
           <div>
             <h4 className="text-xs font-black text-purple-900 dark:text-purple-200 uppercase tracking-wider">
-              D-8 Sovereign Node Registration
+              {t('D-8 Sovereign Node Registration')}
             </h4>
             <p className="text-xs text-purple-800 dark:text-purple-300 mt-0.5">
-              Select your primary country node. Regulatory requirements, legal entity types, and required verification documents will adapt automatically.
+              {t('Select your primary country node. Regulatory requirements, legal entity types, and required verification documents will adapt automatically.')}
             </p>
           </div>
         </div>
@@ -74,7 +76,7 @@ export const Step1Credentials: React.FC<StepProps> = ({ formData, setFormData })
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-            Country Node <span className="text-red-500">*</span>
+            {t('Country Node')} <span className="text-red-500">*</span>
           </label>
           <select
             value={formData.countryCode || 'MYS'}
@@ -91,7 +93,7 @@ export const Step1Credentials: React.FC<StepProps> = ({ formData, setFormData })
 
         <div>
           <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-            Preferred Interface Language
+            {t('Preferred Interface Language')}
           </label>
           <select
             value={formData.preferredLanguage || 'English'}
@@ -99,7 +101,7 @@ export const Step1Credentials: React.FC<StepProps> = ({ formData, setFormData })
             className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500"
           >
             {selectedConfig?.supportedLanguages.map(lang => (
-              <option key={lang} value={lang}>{lang}</option>
+              <option key={lang} value={lang}>{t(lang)}</option>
             ))}
           </select>
         </div>
@@ -108,12 +110,12 @@ export const Step1Credentials: React.FC<StepProps> = ({ formData, setFormData })
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-            Official Corporate Email <span className="text-red-500">*</span>
+            {t('Official Corporate Email')} <span className="text-red-500">*</span>
           </label>
           <input
             type="email"
             required
-            placeholder="originator@enterprise.com"
+            placeholder={t('originator@enterprise.com')}
             value={formData.userEmail || ''}
             onChange={e => setFormData(prev => ({ ...prev, userEmail: e.target.value }))}
             className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500"
@@ -122,7 +124,7 @@ export const Step1Credentials: React.FC<StepProps> = ({ formData, setFormData })
 
         <div>
           <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-            Mobile Telephone / WhatsApp <span className="text-red-500">*</span>
+            {t('Mobile Telephone / WhatsApp')} <span className="text-red-500">*</span>
           </label>
           <input
             type="tel"
@@ -136,7 +138,7 @@ export const Step1Credentials: React.FC<StepProps> = ({ formData, setFormData })
       </div>
 
       <div className="bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
-        <span className="font-bold text-slate-700 dark:text-slate-300 block mb-0.5">Jurisdiction Regulatory Profile:</span>
+        <span className="font-bold text-slate-700 dark:text-slate-300 block mb-0.5">{t('Jurisdiction Regulatory Profile:')}</span>
         <p className="text-slate-500 dark:text-slate-400 font-mono text-[11px]">
           {selectedConfig?.regulatoryAuthority}
         </p>
@@ -147,6 +149,7 @@ export const Step1Credentials: React.FC<StepProps> = ({ formData, setFormData })
 
 // STEP 2: PDP Type Selection
 export const Step2PDPType: React.FC<StepProps> = ({ formData, setFormData }) => {
+  const { t } = useT();
   const selectedConfig = pdpService.getCountryConfig(formData.countryCode || 'MYS');
   const allowedTypes: PDPType[] = selectedConfig?.enabledPdpTypes || ['Company', 'Organisation', 'Institution'];
 
@@ -180,7 +183,7 @@ export const Step2PDPType: React.FC<StepProps> = ({ formData, setFormData }) => 
   return (
     <div className="space-y-4 animate-fadeIn">
       <div>
-        <h4 className="text-sm font-black text-slate-900 dark:text-white">Select PDP Entity Classification</h4>
+        <h4 className="text-sm font-black text-slate-900 dark:text-white">{t('Select PDP Entity Classification')}</h4>
         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
           Select the legal category corresponding to your establishment in {formData.countryName || 'the selected node'}.
         </p>
@@ -213,15 +216,15 @@ export const Step2PDPType: React.FC<StepProps> = ({ formData, setFormData }) => 
               </div>
               <div className="flex-1">
                 <div className="flex items-center justify-between">
-                  <h5 className="font-extrabold text-xs text-slate-900 dark:text-white">{opt.title}</h5>
+                  <h5 className="font-extrabold text-xs text-slate-900 dark:text-white">{t(opt.title)}</h5>
                   {isSelected && (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-purple-600 text-white">
-                      Selected
+                      {t('Selected')}
                     </span>
                   )}
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                  {opt.desc}
+                  {t(opt.desc)}
                 </p>
                 {!isAllowed && (
                   <span className="text-[10px] font-bold text-amber-600 mt-1 block">
@@ -239,22 +242,23 @@ export const Step2PDPType: React.FC<StepProps> = ({ formData, setFormData }) => 
 
 // STEP 3: Organisation Information
 export const Step3OrgInfo: React.FC<StepProps> = ({ formData, setFormData }) => {
+  const { t } = useT();
   return (
     <div className="space-y-4 animate-fadeIn text-xs">
       <div>
-        <h4 className="text-sm font-black text-slate-900 dark:text-white">Organisation & Legal Profile</h4>
-        <p className="text-slate-500">Provide official registered details as recorded with your national registrar.</p>
+        <h4 className="text-sm font-black text-slate-900 dark:text-white">{t('Organisation & Legal Profile')}</h4>
+        <p className="text-slate-500">{t('Provide official registered details as recorded with your national registrar.')}</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <div className="sm:col-span-2">
           <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            Official Legal Entity Name <span className="text-red-500">*</span>
+            {t('Official Legal Entity Name')} <span className="text-red-500">*</span>
           </label>
           <input
             type="text"
             required
-            placeholder="e.g. FELDA Technoplant Sdn Bhd"
+            placeholder={t('e.g. FELDA Technoplant Sdn Bhd')}
             value={formData.organisationName || ''}
             onChange={e => setFormData(prev => ({ ...prev, organisationName: e.target.value }))}
             className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-semibold text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500"
@@ -263,11 +267,11 @@ export const Step3OrgInfo: React.FC<StepProps> = ({ formData, setFormData }) => 
 
         <div>
           <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            Trading / Brand Name (if different)
+            {t('Trading / Brand Name (if different)')}
           </label>
           <input
             type="text"
-            placeholder="e.g. FELDA Agri Solutions"
+            placeholder={t('e.g. FELDA Agri Solutions')}
             value={formData.tradingName || ''}
             onChange={e => setFormData(prev => ({ ...prev, tradingName: e.target.value }))}
             className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500"
@@ -276,12 +280,12 @@ export const Step3OrgInfo: React.FC<StepProps> = ({ formData, setFormData }) => 
 
         <div>
           <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            Company / Statutory Registration Number <span className="text-red-500">*</span>
+            {t('Company / Statutory Registration Number')} <span className="text-red-500">*</span>
           </label>
           <input
             type="text"
             required
-            placeholder="e.g. MY-SSM-197701004523"
+            placeholder={t('e.g. MY-SSM-197701004523')}
             value={formData.registrationNumber || ''}
             onChange={e => setFormData(prev => ({ ...prev, registrationNumber: e.target.value }))}
             className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-mono text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500"
@@ -290,25 +294,25 @@ export const Step3OrgInfo: React.FC<StepProps> = ({ formData, setFormData }) => 
 
         <div>
           <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            Business / Industry Category <span className="text-red-500">*</span>
+            {t('Business / Industry Category')} <span className="text-red-500">*</span>
           </label>
           <select
             value={formData.businessCategory || 'Agri-Industrial & Clean Tech Infrastructure'}
             onChange={e => setFormData(prev => ({ ...prev, businessCategory: e.target.value }))}
             className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500"
           >
-            <option value="Agri-Industrial & Clean Tech Infrastructure">Agri-Industrial & Clean Tech Infrastructure</option>
-            <option value="Green Energy & Solar Utilities">Green Energy & Solar Utilities</option>
-            <option value="Maritime Freight & Logistics Infrastructure">Maritime Freight & Logistics Infrastructure</option>
-            <option value="Halal Food Processing & Export Syndication">Halal Food Processing & Export Syndication</option>
-            <option value="Commercial Real Estate & Waqf Development">Commercial Real Estate & Waqf Development</option>
-            <option value="SME Manufacturing & Trade Finance">SME Manufacturing & Trade Finance</option>
+            <option value="Agri-Industrial & Clean Tech Infrastructure">{t('Agri-Industrial & Clean Tech Infrastructure')}</option>
+            <option value="Green Energy & Solar Utilities">{t('Green Energy & Solar Utilities')}</option>
+            <option value="Maritime Freight & Logistics Infrastructure">{t('Maritime Freight & Logistics Infrastructure')}</option>
+            <option value="Halal Food Processing & Export Syndication">{t('Halal Food Processing & Export Syndication')}</option>
+            <option value="Commercial Real Estate & Waqf Development">{t('Commercial Real Estate & Waqf Development')}</option>
+            <option value="SME Manufacturing & Trade Finance">{t('SME Manufacturing & Trade Finance')}</option>
           </select>
         </div>
 
         <div>
           <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            Date of Incorporation / Establishment
+            {t('Date of Incorporation / Establishment')}
           </label>
           <input
             type="date"
@@ -320,12 +324,12 @@ export const Step3OrgInfo: React.FC<StepProps> = ({ formData, setFormData }) => 
 
         <div className="sm:col-span-2">
           <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            Registered Legal Address <span className="text-red-500">*</span>
+            {t('Registered Legal Address')} <span className="text-red-500">*</span>
           </label>
           <textarea
             rows={2}
             required
-            placeholder="Official registered office address as per government filing"
+            placeholder={t('Official registered office address as per government filing')}
             value={formData.registeredAddress || ''}
             onChange={e => setFormData(prev => ({ ...prev, registeredAddress: e.target.value }))}
             className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500"
@@ -334,11 +338,11 @@ export const Step3OrgInfo: React.FC<StepProps> = ({ formData, setFormData }) => 
 
         <div className="sm:col-span-2">
           <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            Principal Operating / Business Address (if different)
+            {t('Principal Operating / Business Address (if different)')}
           </label>
           <textarea
             rows={2}
-            placeholder="Operating plant, logistics facility, or corporate headquarters"
+            placeholder={t('Operating plant, logistics facility, or corporate headquarters')}
             value={formData.businessAddress || ''}
             onChange={e => setFormData(prev => ({ ...prev, businessAddress: e.target.value }))}
             className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500"
@@ -347,12 +351,12 @@ export const Step3OrgInfo: React.FC<StepProps> = ({ formData, setFormData }) => 
 
         <div>
           <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            Tax Identification Number (TIN / NPWP / VKN) <span className="text-red-500">*</span>
+            {t('Tax Identification Number (TIN / NPWP / VKN)')} <span className="text-red-500">*</span>
           </label>
           <input
             type="text"
             required
-            placeholder="e.g. MY-TIN-C8819201948"
+            placeholder={t('e.g. MY-TIN-C8819201948')}
             value={formData.taxIdentificationNumber || ''}
             onChange={e => setFormData(prev => ({ ...prev, taxIdentificationNumber: e.target.value }))}
             className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-mono text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500"
@@ -361,11 +365,11 @@ export const Step3OrgInfo: React.FC<StepProps> = ({ formData, setFormData }) => 
 
         <div>
           <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            Corporate Website URL
+            {t('Corporate Website URL')}
           </label>
           <input
             type="url"
-            placeholder="https://www.company.com"
+            placeholder={t('https://www.company.com')}
             value={formData.website || ''}
             onChange={e => setFormData(prev => ({ ...prev, website: e.target.value }))}
             className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500"
@@ -378,6 +382,7 @@ export const Step3OrgInfo: React.FC<StepProps> = ({ formData, setFormData }) => 
 
 // STEP 4: Authorised Representative
 export const Step4Representative: React.FC<StepProps> = ({ formData, setFormData }) => {
+  const { t } = useT();
   const rep = formData.representative || {
     id: 'REP-01',
     fullName: '',
@@ -401,19 +406,19 @@ export const Step4Representative: React.FC<StepProps> = ({ formData, setFormData
   return (
     <div className="space-y-4 animate-fadeIn text-xs">
       <div>
-        <h4 className="text-sm font-black text-slate-900 dark:text-white">Authorised Representative Information</h4>
-        <p className="text-slate-500">Designated officer empowered by board resolution or power of attorney to manage the PDP portal.</p>
+        <h4 className="text-sm font-black text-slate-900 dark:text-white">{t('Authorised Representative Information')}</h4>
+        <p className="text-slate-500">{t('Designated officer empowered by board resolution or power of attorney to manage the PDP portal.')}</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <div className="sm:col-span-2">
           <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            Full Legal Name (as per Passport / National ID) <span className="text-red-500">*</span>
+            {t('Full Legal Name (as per Passport / National ID)')} <span className="text-red-500">*</span>
           </label>
           <input
             type="text"
             required
-            placeholder="e.g. Tan Sri Azman Hashim"
+            placeholder={t('e.g. Tan Sri Azman Hashim')}
             value={rep.fullName}
             onChange={e => updateRep('fullName', e.target.value)}
             className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-semibold text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500"
@@ -422,12 +427,12 @@ export const Step4Representative: React.FC<StepProps> = ({ formData, setFormData
 
         <div>
           <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            Nationality <span className="text-red-500">*</span>
+            {t('Nationality')} <span className="text-red-500">*</span>
           </label>
           <input
             type="text"
             required
-            placeholder="e.g. Malaysian"
+            placeholder={t('e.g. Malaysian')}
             value={rep.nationality}
             onChange={e => updateRep('nationality', e.target.value)}
             className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500"
@@ -436,12 +441,12 @@ export const Step4Representative: React.FC<StepProps> = ({ formData, setFormData
 
         <div>
           <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            National ID / Passport Number <span className="text-red-500">*</span>
+            {t('National ID / Passport Number')} <span className="text-red-500">*</span>
           </label>
           <input
             type="text"
             required
-            placeholder="e.g. 680412-10-5593 or A8891024"
+            placeholder={t('e.g. 680412-10-5593 or A8891024')}
             value={rep.idPassportNumber}
             onChange={e => updateRep('idPassportNumber', e.target.value)}
             className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-mono text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500"
@@ -450,12 +455,12 @@ export const Step4Representative: React.FC<StepProps> = ({ formData, setFormData
 
         <div>
           <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            Executive Position / Job Title <span className="text-red-500">*</span>
+            {t('Executive Position / Job Title')} <span className="text-red-500">*</span>
           </label>
           <input
             type="text"
             required
-            placeholder="e.g. Managing Director / CEO / Head of Treasury"
+            placeholder={t('e.g. Managing Director / CEO / Head of Treasury')}
             value={rep.position}
             onChange={e => updateRep('position', e.target.value)}
             className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500"
@@ -464,12 +469,12 @@ export const Step4Representative: React.FC<StepProps> = ({ formData, setFormData
 
         <div>
           <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            Direct Business Email <span className="text-red-500">*</span>
+            {t('Direct Business Email')} <span className="text-red-500">*</span>
           </label>
           <input
             type="email"
             required
-            placeholder="rep.name@company.com"
+            placeholder={t('rep.name@company.com')}
             value={rep.email}
             onChange={e => updateRep('email', e.target.value)}
             className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500"
@@ -478,7 +483,7 @@ export const Step4Representative: React.FC<StepProps> = ({ formData, setFormData
 
         <div className="sm:col-span-2">
           <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            Direct Mobile / Telephone <span className="text-red-500">*</span>
+            {t('Direct Mobile / Telephone')} <span className="text-red-500">*</span>
           </label>
           <input
             type="tel"
@@ -496,6 +501,7 @@ export const Step4Representative: React.FC<StepProps> = ({ formData, setFormData
 
 // STEP 5: Beneficial Owners (UBO)
 export const Step5BeneficialOwners: React.FC<StepProps> = ({ formData, setFormData }) => {
+  const { t } = useT();
   const ubos: BeneficialOwner[] = formData.beneficialOwners || [];
 
   const handleAddUBO = () => {
@@ -529,9 +535,9 @@ export const Step5BeneficialOwners: React.FC<StepProps> = ({ formData, setFormDa
     <div className="space-y-4 animate-fadeIn text-xs">
       <div className="flex items-center justify-between">
         <div>
-          <h4 className="text-sm font-black text-slate-900 dark:text-white">Ultimate Beneficial Ownership (UBO)</h4>
+          <h4 className="text-sm font-black text-slate-900 dark:text-white">{t('Ultimate Beneficial Ownership (UBO)')}</h4>
           <p className="text-slate-500">
-            Disclose all individuals or corporate parents holding 25% or greater equity or effective control.
+            {t('Disclose all individuals or corporate parents holding 25% or greater equity or effective control.')}
           </p>
         </div>
         <button
@@ -540,22 +546,22 @@ export const Step5BeneficialOwners: React.FC<StepProps> = ({ formData, setFormDa
           className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-sm"
         >
           <Plus className="w-3.5 h-3.5" />
-          <span>Add Owner</span>
+          <span>{t('Add Owner')}</span>
         </button>
       </div>
 
       {ubos.length === 0 ? (
         <div className="p-8 text-center bg-slate-50 dark:bg-slate-800/40 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700">
           <Users className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-          <p className="font-bold text-slate-700 dark:text-slate-300">No Beneficial Owners Added</p>
-          <p className="text-[11px] text-slate-500 mt-1">Please add at least one ultimate beneficial owner or holding entity.</p>
+          <p className="font-bold text-slate-700 dark:text-slate-300">{t('No Beneficial Owners Added')}</p>
+          <p className="text-[11px] text-slate-500 mt-1">{t('Please add at least one ultimate beneficial owner or holding entity.')}</p>
           <button
             type="button"
             onClick={handleAddUBO}
             className="mt-3 px-4 py-2 rounded-xl bg-purple-600 text-white font-bold text-xs inline-flex items-center gap-1.5"
           >
             <Plus className="w-3.5 h-3.5" />
-            Add First UBO
+            {t('Add First UBO')}
           </button>
         </div>
       ) : (
@@ -577,11 +583,11 @@ export const Step5BeneficialOwners: React.FC<StepProps> = ({ formData, setFormDa
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-2">
-                  <label className="block font-bold text-slate-600 dark:text-slate-400 mb-1">Full Name / Entity Name</label>
+                  <label className="block font-bold text-slate-600 dark:text-slate-400 mb-1">{t('Full Name / Entity Name')}</label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Tan Sri Azman Hashim / FELDA"
+                    placeholder={t('e.g. Tan Sri Azman Hashim / FELDA')}
                     value={ubo.fullName}
                     onChange={e => handleUpdateUBO(ubo.id, 'fullName', e.target.value)}
                     className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
@@ -589,7 +595,7 @@ export const Step5BeneficialOwners: React.FC<StepProps> = ({ formData, setFormDa
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-600 dark:text-slate-400 mb-1">Equity Ownership %</label>
+                  <label className="block font-bold text-slate-600 dark:text-slate-400 mb-1">{t('Equity Ownership %')}</label>
                   <input
                     type="number"
                     min="1"
@@ -602,7 +608,7 @@ export const Step5BeneficialOwners: React.FC<StepProps> = ({ formData, setFormDa
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-600 dark:text-slate-400 mb-1">Nationality / Domicile</label>
+                  <label className="block font-bold text-slate-600 dark:text-slate-400 mb-1">{t('Nationality / Domicile')}</label>
                   <input
                     type="text"
                     value={ubo.nationality}
@@ -612,7 +618,7 @@ export const Step5BeneficialOwners: React.FC<StepProps> = ({ formData, setFormDa
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-600 dark:text-slate-400 mb-1">ID / Passport / Reg No</label>
+                  <label className="block font-bold text-slate-600 dark:text-slate-400 mb-1">{t('ID / Passport / Reg No')}</label>
                   <input
                     type="text"
                     placeholder="680412-10-5593"
@@ -630,7 +636,7 @@ export const Step5BeneficialOwners: React.FC<StepProps> = ({ formData, setFormDa
                       onChange={e => handleUpdateUBO(ubo.id, 'isDirector', e.target.checked)}
                       className="rounded text-purple-600 focus:ring-purple-500"
                     />
-                    <span>Director</span>
+                    <span>{t('Director')}</span>
                   </label>
 
                   <label className="flex items-center gap-1.5 cursor-pointer font-bold text-slate-700 dark:text-slate-300">
@@ -640,7 +646,7 @@ export const Step5BeneficialOwners: React.FC<StepProps> = ({ formData, setFormDa
                       onChange={e => handleUpdateUBO(ubo.id, 'isAuthorisedSignatory', e.target.checked)}
                       className="rounded text-purple-600 focus:ring-purple-500"
                     />
-                    <span>Signatory</span>
+                    <span>{t('Signatory')}</span>
                   </label>
                 </div>
               </div>
@@ -648,9 +654,9 @@ export const Step5BeneficialOwners: React.FC<StepProps> = ({ formData, setFormDa
           ))}
 
           <div className="flex items-center justify-between p-3 bg-purple-50 dark:bg-purple-950/30 rounded-xl border border-purple-200 dark:border-purple-800">
-            <span className="font-bold text-slate-700 dark:text-slate-300">Total Declared Ownership:</span>
+            <span className="font-bold text-slate-700 dark:text-slate-300">{t('Total Declared Ownership:')}</span>
             <span className={`font-black text-sm ${totalPercentage === 100 ? 'text-emerald-600' : 'text-amber-600'}`}>
-              {totalPercentage}% {totalPercentage === 100 ? '✓ (Complete)' : '(Recommended: 100%)'}
+              {totalPercentage}% {totalPercentage === 100 ? `✓ (${t('Complete')})` : `(${t('Recommended: 100%')})`}
             </span>
           </div>
         </div>

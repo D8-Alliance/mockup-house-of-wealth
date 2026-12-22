@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, FileSignature, RefreshCw } from 'lucide-react';
 import { apiClient, BackendInvestmentOrder } from '../../services/apiClient';
 import { AKAD_LABELS, AkadType } from '../../services/akadApi';
 import { formatProjectMoney } from '../sponsor/sponsorMoney';
+import { useT } from '../../mobile/i18n';
 
 type Agreement = {
   termsId: string;
@@ -37,6 +38,7 @@ export function agreementsFrom(orders: BackendInvestmentOrder[]): Agreement[] {
 }
 
 export const InvestorAgreementsPanel: React.FC = () => {
+  const { t } = useT();
   const [orders, setOrders] = useState<BackendInvestmentOrder[] | null>(null);
   const [error, setError] = useState('');
   const [open, setOpen] = useState<string | null>(null);
@@ -45,7 +47,7 @@ export const InvestorAgreementsPanel: React.FC = () => {
     setError('');
     apiClient.getInvestmentOrders()
       .then(setOrders)
-      .catch((cause) => { setOrders([]); setError(cause instanceof Error ? cause.message : 'Your agreements could not be loaded.'); });
+      .catch((cause) => { setOrders([]); setError(cause instanceof Error ? cause.message : t('Your agreements could not be loaded.')); });
   };
   useEffect(load, []);
 
@@ -55,12 +57,12 @@ export const InvestorAgreementsPanel: React.FC = () => {
   return (
     <section className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 p-5 space-y-4 text-xs">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="flex items-center gap-2 font-black text-sm text-slate-900 dark:text-white"><FileSignature className="w-4 h-4 text-emerald-600" />My agreements</h3>
-        <button type="button" onClick={load} className="p-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-slate-500 cursor-pointer" title="Refresh"><RefreshCw className="w-3.5 h-3.5" /></button>
+        <h3 className="flex items-center gap-2 font-black text-sm text-slate-900 dark:text-white"><FileSignature className="w-4 h-4 text-emerald-600" />{t('My agreements')}</h3>
+        <button type="button" onClick={load} className="p-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-slate-500 cursor-pointer" title={t('Refresh')}><RefreshCw className="w-3.5 h-3.5" /></button>
       </div>
       {error && <p className="text-rose-600 font-bold">{error}</p>}
-      {agreements === null && <p className="text-slate-500">Loading…</p>}
-      {agreements && agreements.length === 0 && !error && <p className="text-slate-500">You have not accepted any akad terms yet. When you invest in a pool, the terms you accept are kept here.</p>}
+      {agreements === null && <p className="text-slate-500">{t('Loading…')}</p>}
+      {agreements && agreements.length === 0 && !error && <p className="text-slate-500">{t('You have not accepted any akad terms yet. When you invest in a pool, the terms you accept are kept here.')}</p>}
       {agreements?.map((agreement) => {
         const share = Number(agreement.terms.investorProfitSharePct);
         const isOpen = open === agreement.termsId;
@@ -72,11 +74,11 @@ export const InvestorAgreementsPanel: React.FC = () => {
                 <p className="text-slate-500">
                   {AKAD_LABELS[agreement.terms.akadType as AkadType] ?? agreement.terms.akadType} · your profit share {share}%, manager {Math.max(0, 100 - share)}% · terms version {agreement.terms.version}
                 </p>
-                {agreement.acceptedAt && <p className="text-slate-400">Accepted {date(agreement.acceptedAt)}</p>}
+                {agreement.acceptedAt && <p className="text-slate-400">{t('Accepted {date}', { date: date(agreement.acceptedAt) })}</p>}
               </div>
               <div className="text-right">
-                <span className="font-bold text-slate-900 dark:text-white block">{formatProjectMoney(agreement.confirmed, agreement.currency)} confirmed</span>
-                {agreement.awaiting > 0 && <span className="font-semibold text-amber-600 block">{formatProjectMoney(agreement.awaiting, agreement.currency)} awaiting confirmation</span>}
+                <span className="font-bold text-slate-900 dark:text-white block">{t('{amount} confirmed', { amount: formatProjectMoney(agreement.confirmed, agreement.currency) })}</span>
+                {agreement.awaiting > 0 && <span className="font-semibold text-amber-600 block">{t('{amount} awaiting confirmation', { amount: formatProjectMoney(agreement.awaiting, agreement.currency) })}</span>}
                 <span className="text-slate-400">{agreement.orders} order{agreement.orders === 1 ? '' : 's'}</span>
               </div>
             </div>
@@ -86,7 +88,7 @@ export const InvestorAgreementsPanel: React.FC = () => {
             {isOpen && (
               <>
                 <pre className="whitespace-pre-wrap font-sans rounded-xl bg-slate-50 dark:bg-slate-900/50 p-3 text-slate-700 dark:text-slate-300 max-h-72 overflow-y-auto">{agreement.terms.termsText}</pre>
-                <p className="text-[10px] text-slate-400 font-mono break-all">Fingerprint (SHA-256): {agreement.terms.termsHash}</p>
+                <p className="text-[10px] text-slate-400 font-mono break-all">{t('Fingerprint (SHA-256):')} {agreement.terms.termsHash}</p>
               </>
             )}
           </div>

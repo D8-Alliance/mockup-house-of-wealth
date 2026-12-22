@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Check, X, Sparkles, Filter, ShieldCheck, Zap } from 'lucide-react';
 import { MembershipTier, BillingInterval } from '../../revenue/revenueTypes';
 import { COMPREHENSIVE_FEATURE_MATRIX } from '../../revenue/featureMatrixConfig';
+import { useT } from '../../mobile/i18n';
 
 interface FeatureMatrixTableProps {
   currentTier: MembershipTier;
@@ -12,6 +13,7 @@ export const FeatureMatrixTable: React.FC<FeatureMatrixTableProps> = ({
   currentTier,
   onSelectPlan
 }) => {
+  const { t } = useT();
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -45,7 +47,7 @@ export const FeatureMatrixTable: React.FC<FeatureMatrixTableProps> = ({
           ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-bold border border-emerald-500/20' 
           : 'text-slate-700 dark:text-slate-300'
       }`}>
-        {val}
+        {typeof val === 'string' ? t(val) : val}
       </span>
     );
   };
@@ -65,7 +67,7 @@ export const FeatureMatrixTable: React.FC<FeatureMatrixTableProps> = ({
                   : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/50'
               }`}
             >
-              {cat === 'all' ? 'All 16 Features' : cat}
+              {cat === 'all' ? t('All 16 Features') : t(cat)}
             </button>
           ))}
         </div>
@@ -73,7 +75,7 @@ export const FeatureMatrixTable: React.FC<FeatureMatrixTableProps> = ({
         <div className="relative">
           <input
             type="text"
-            placeholder="Search features..."
+            placeholder={t('Search features...')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full sm:w-56 px-3 py-1.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-800 dark:text-white"
@@ -87,17 +89,17 @@ export const FeatureMatrixTable: React.FC<FeatureMatrixTableProps> = ({
           <thead>
             <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60">
               <th className="p-4 sm:p-5 font-black text-slate-900 dark:text-white w-2/5 min-w-55">
-                Platform Capabilities & Features
+                {t('Platform Capabilities & Features')}
               </th>
               
               {/* Free Column */}
               <th className={`p-4 font-black text-center min-w-32.5 ${currentTier === 'FREE' ? 'bg-slate-100/80 dark:bg-slate-800' : ''}`}>
                 <div className="space-y-1">
-                  <div className="text-slate-900 dark:text-white font-bold text-sm">Free</div>
-                  <div className="text-[11px] text-slate-500 font-normal">RM0</div>
+                  <div className="text-slate-900 dark:text-white font-bold text-sm">{t('Free')}</div>
+                  <div className="text-[11px] text-slate-500 font-normal">{t('RM0')}</div>
                   {currentTier === 'FREE' && (
                     <span className="inline-block text-[10px] font-black uppercase text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
-                      Current
+                      {t('Current')}
                     </span>
                   )}
                 </div>
@@ -107,20 +109,20 @@ export const FeatureMatrixTable: React.FC<FeatureMatrixTableProps> = ({
               <th className={`p-4 font-black text-center min-w-35 ${currentTier === 'PLUS' ? 'bg-emerald-50/50 dark:bg-emerald-950/20' : ''}`}>
                 <div className="space-y-1">
                   <div className="text-slate-900 dark:text-white font-bold text-sm flex items-center justify-center gap-1">
-                    <span>Plus</span>
+                    <span>{t('Plus')}</span>
                     <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
                   </div>
-                  <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold">RM39/mo</div>
+                  <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold">{t('RM39/mo')}</div>
                   {currentTier === 'PLUS' ? (
                     <span className="inline-block text-[10px] font-black uppercase text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
-                      Current
+                      {t('Current')}
                     </span>
                   ) : (
                     <button 
                       onClick={() => onSelectPlan('PLUS')}
                       className="text-[10px] font-bold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 underline cursor-pointer"
                     >
-                      Select Plan
+                      {t('Select Plan')}
                     </button>
                   )}
                 </div>
@@ -129,18 +131,18 @@ export const FeatureMatrixTable: React.FC<FeatureMatrixTableProps> = ({
               {/* Professional Column */}
               <th className={`p-4 font-black text-center min-w-35 ${currentTier === 'PROFESSIONAL' ? 'bg-blue-50/50 dark:bg-blue-950/20' : ''}`}>
                 <div className="space-y-1">
-                  <div className="text-slate-900 dark:text-white font-bold text-sm">Professional</div>
-                  <div className="text-[11px] text-blue-600 dark:text-blue-400 font-bold">RM149/mo</div>
+                  <div className="text-slate-900 dark:text-white font-bold text-sm">{t('Professional')}</div>
+                  <div className="text-[11px] text-blue-600 dark:text-blue-400 font-bold">{t('RM149/mo')}</div>
                   {currentTier === 'PROFESSIONAL' ? (
                     <span className="inline-block text-[10px] font-black uppercase text-blue-600 dark:text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded-full">
-                      Current
+                      {t('Current')}
                     </span>
                   ) : (
                     <button 
                       onClick={() => onSelectPlan('PROFESSIONAL')}
                       className="text-[10px] font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 underline cursor-pointer"
                     >
-                      Select Plan
+                      {t('Select Plan')}
                     </button>
                   )}
                 </div>
@@ -149,18 +151,18 @@ export const FeatureMatrixTable: React.FC<FeatureMatrixTableProps> = ({
               {/* Enterprise Column */}
               <th className={`p-4 font-black text-center min-w-35 ${currentTier === 'ENTERPRISE' ? 'bg-purple-50/50 dark:bg-purple-950/20' : ''}`}>
                 <div className="space-y-1">
-                  <div className="text-slate-900 dark:text-white font-bold text-sm">Enterprise</div>
-                  <div className="text-[11px] text-purple-600 dark:text-purple-400 font-bold">Custom</div>
+                  <div className="text-slate-900 dark:text-white font-bold text-sm">{t('Enterprise')}</div>
+                  <div className="text-[11px] text-purple-600 dark:text-purple-400 font-bold">{t('Custom')}</div>
                   {currentTier === 'ENTERPRISE' ? (
                     <span className="inline-block text-[10px] font-black uppercase text-purple-600 dark:text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded-full">
-                      Current
+                      {t('Current')}
                     </span>
                   ) : (
                     <button 
                       onClick={() => onSelectPlan('ENTERPRISE')}
                       className="text-[10px] font-bold text-purple-600 hover:text-purple-700 dark:text-purple-400 underline cursor-pointer"
                     >
-                      Bespoke Setup
+                      {t('Bespoke Setup')}
                     </button>
                   )}
                 </div>
@@ -178,14 +180,14 @@ export const FeatureMatrixTable: React.FC<FeatureMatrixTableProps> = ({
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-slate-900 dark:text-white">
-                        {item.name}
+                        {t(item.name)}
                       </span>
                       <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
-                        {item.category}
+                        {t(item.category)}
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-md">
-                      {item.description}
+                      {t(item.description)}
                     </p>
                   </div>
                 </td>
