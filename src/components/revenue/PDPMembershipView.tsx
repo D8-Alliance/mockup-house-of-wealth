@@ -118,7 +118,7 @@ export const PDPMembershipView: React.FC<PDPMembershipViewProps> = ({
                 <div className="py-2 border-y border-slate-100 dark:border-slate-700">
                   <div className="flex items-baseline gap-1">
                     <span className="text-3xl font-black text-slate-900 dark:text-white">
-                      {plan.priceMYR === 0 ? 'Free' : `RM ${plan.priceMYR}`}
+                      {plan.priceMYR === 0 ? t('Free') : `RM ${plan.priceMYR}`}
                     </span>
                     {plan.priceMYR > 0 && (
                       <span className="text-xs text-slate-500">{t('/ month')}</span>
@@ -167,7 +167,7 @@ export const PDPMembershipView: React.FC<PDPMembershipViewProps> = ({
                       {t('Report Allowance:')}
                     </span>
                     <span className="font-bold text-slate-900 dark:text-white">
-                      {plan.reportAllowanceMonthly} Dossiers / mo
+                      {t('{count} Dossiers / mo', { count: plan.reportAllowanceMonthly })}
                     </span>
                   </div>
 
@@ -197,7 +197,7 @@ export const PDPMembershipView: React.FC<PDPMembershipViewProps> = ({
                   {plan.features.map((feat, idx) => (
                     <div key={idx} className="flex items-start gap-2 text-slate-700 dark:text-slate-300">
                       <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                      <span>{feat}</span>
+                      <span>{t(feat)}</span>
                     </div>
                   ))}
                 </div>

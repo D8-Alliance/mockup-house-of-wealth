@@ -1,42 +1,44 @@
 import React, { useState } from 'react';
 import { AIConfidenceBadge } from '../../components/AIConfidenceBadge';
 import { Layers, Sparkles, TrendingUp, TrendingDown, DollarSign } from 'lucide-react';
+import { useT } from '../../../mobile/i18n';
 
 export const AIFinancialScenarioEngine: React.FC = () => {
+  const { t } = useT();
   const [selectedCase, setSelectedCase] = useState<'BASE' | 'OPTIMISTIC' | 'CONSERVATIVE' | 'STRESS'>('BASE');
 
   const cases = {
     BASE: {
-      name: 'Base Case (Expected)',
+      name: t('Base Case (Expected)'),
       projectedReturn: '10.5% p.a.',
       npv: '$3,450,000 USD',
       dscr: '1.65x',
       irr: '11.8%',
-      summary: 'Assumes normal agricultural harvest yields and stable export prices ($950/ton).'
+      summary: t('Assumes normal agricultural harvest yields and stable export prices ($950/ton).')
     },
     OPTIMISTIC: {
-      name: 'Optimistic Case (+15% Revenue)',
+      name: t('Optimistic Case (+15% Revenue)'),
       projectedReturn: '13.2% p.a.',
       npv: '$5,120,000 USD',
       dscr: '2.10x',
       irr: '14.5%',
-      summary: 'Favorable monsoon weather and elevated commodity demand increase realized export margins.'
+      summary: t('Favorable monsoon weather and elevated commodity demand increase realized export margins.')
     },
     CONSERVATIVE: {
-      name: 'Conservative Case (-15% Revenue)',
+      name: t('Conservative Case (-15% Revenue)'),
       projectedReturn: '7.8% p.a.',
       npv: '$1,850,000 USD',
       dscr: '1.25x',
       irr: '8.4%',
-      summary: 'Mild drought reduces Year 2 yield by 10%; operating margins absorb shock safely.'
+      summary: t('Mild drought reduces Year 2 yield by 10%; operating margins absorb shock safely.')
     },
     STRESS: {
-      name: 'Stress Test (-30% Revenue & Cost Spike)',
+      name: t('Stress Test (-30% Revenue & Cost Spike)'),
       projectedReturn: '3.5% p.a.',
       npv: '-$200,000 USD',
       dscr: '0.92x',
       irr: '4.1%',
-      summary: 'Severe commodity market crash. Capital preservation buffer covers core principal.'
+      summary: t('Severe commodity market crash. Capital preservation buffer covers core principal.')
     }
   };
 
@@ -49,13 +51,13 @@ export const AIFinancialScenarioEngine: React.FC = () => {
           <div>
             <span className="px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 font-extrabold text-[10px] uppercase tracking-wider flex items-center gap-1.5 w-fit">
               <Layers className="w-3.5 h-3.5" />
-              AI Financial Scenario & Stress Simulator
+              {t('AI Financial Scenario & Stress Simulator')}
             </span>
             <h2 className="text-base font-black text-slate-900 dark:text-white mt-1">
-              Multi-Scenario Sensitivity & Cashflow Simulation
+              {t('Multi-Scenario Sensitivity & Cashflow Simulation')}
             </h2>
           </div>
-          <AIConfidenceBadge confidence={{ level: 'HIGH', scorePercent: 95, disclaimer: 'Monte Carlo cashflow simulation based on historical price variance.' }} />
+          <AIConfidenceBadge confidence={{ level: 'HIGH', scorePercent: 95, disclaimer: t('Monte Carlo cashflow simulation based on historical price variance.') }} />
         </div>
 
         {/* Case Selector */}
@@ -82,19 +84,19 @@ export const AIFinancialScenarioEngine: React.FC = () => {
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
             <div className="p-3 rounded-xl bg-slate-800 border border-slate-700 text-center">
-              <span className="text-[9px] text-slate-400 uppercase font-bold block">Indicative Return</span>
+              <span className="text-[9px] text-slate-400 uppercase font-bold block">{t('Indicative Return')}</span>
               <span className="text-base font-black text-emerald-400 font-mono">{current.projectedReturn}</span>
             </div>
             <div className="p-3 rounded-xl bg-slate-800 border border-slate-700 text-center">
-              <span className="text-[9px] text-slate-400 uppercase font-bold block">Simulated NPV</span>
+              <span className="text-[9px] text-slate-400 uppercase font-bold block">{t('Simulated NPV')}</span>
               <span className="text-base font-black text-purple-300 font-mono">{current.npv}</span>
             </div>
             <div className="p-3 rounded-xl bg-slate-800 border border-slate-700 text-center">
-              <span className="text-[9px] text-slate-400 uppercase font-bold block">DSCR Coverage</span>
+              <span className="text-[9px] text-slate-400 uppercase font-bold block">{t('DSCR Coverage')}</span>
               <span className="text-base font-black text-blue-300 font-mono">{current.dscr}</span>
             </div>
             <div className="p-3 rounded-xl bg-slate-800 border border-slate-700 text-center">
-              <span className="text-[9px] text-slate-400 uppercase font-bold block">Simulated IRR</span>
+              <span className="text-[9px] text-slate-400 uppercase font-bold block">{t('Simulated IRR')}</span>
               <span className="text-base font-black text-amber-300 font-mono">{current.irr}</span>
             </div>
           </div>

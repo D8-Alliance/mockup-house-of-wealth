@@ -17,6 +17,7 @@ import { TRANSLATIONS } from '../data/translations';
 import { apiClient, BackendLedgerTransaction, HashChainStatus } from '../services/apiClient';
 import { useRBAC } from '../rbac/RBACContext';
 import { formatProjectMoney } from './sponsor/sponsorMoney';
+import { useT } from '../mobile/i18n';
 
 interface LedgerViewProps {
   lang: LanguageCode;
@@ -55,7 +56,8 @@ const amountOf = (tx: BackendLedgerTransaction) => tx.entries.filter(e => e.dire
  * tranche releases, distributions, refunds and zakat.
  */
 export const LedgerView: React.FC<LedgerViewProps> = ({ lang }) => {
-  const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
+  const { t } = useT();
+  const tr = TRANSLATIONS[lang] || TRANSLATIONS.en;
   const { currentRole } = useRBAC();
   const [transactions, setTransactions] = useState<BackendLedgerTransaction[] | null>(null);
   const [error, setError] = useState('');
@@ -68,7 +70,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({ lang }) => {
     setError('');
     apiClient.getFinancialLedger()
       .then(setTransactions)
-      .catch(cause => { setTransactions([]); setError(cause instanceof Error ? cause.message : 'The ledger could not be loaded.'); });
+      .catch(cause => { setTransactions([]); setError(cause instanceof Error ? cause.message : t('The ledger could not be loaded.')); });
     if (INTEGRITY_ROLES.includes(currentRole)) {
       apiClient.getHashChainIntegrity()
         .then(report => setChain(report.chains.find(item => item.chain === 'LEDGER') ?? null))
@@ -124,25 +126,25 @@ export const LedgerView: React.FC<LedgerViewProps> = ({ lang }) => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-            {t.ledger}
+            {tr.ledger}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Double-entry ledger of investments, tranche releases, profit distributions, refunds and zakat, sealed in a hash chain.
+            {t('Double-entry ledger of investments, tranche releases, profit distributions, refunds and zakat, sealed in a hash chain.')}
           </p>
         </div>
 
         <div className="flex gap-2 shrink-0">
-          <button onClick={load} title="Refresh" className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-500 cursor-pointer">
+          <button onClick={load} title={t('Refresh')} className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-500 cursor-pointer">
             <RefreshCw className="w-4 h-4" />
           </button>
           <button
             onClick={handleExport}
             disabled={filtered.length === 0}
-            title={filtered.length === 0 ? 'There are no ledger records to export' : `Export ${filtered.length} filtered transactions (one row per debit or credit line) as CSV`}
+            title={filtered.length === 0 ? t('There are no ledger records to export') : t('Export {filteredCount} filtered transactions (one row per debit or credit line) as CSV', { filteredCount: filtered.length })}
             className="flex items-center gap-2 bg-emerald-600/10 hover:bg-emerald-600/20 disabled:opacity-50 disabled:cursor-not-allowed text-emerald-600 dark:text-emerald-400 font-bold px-4 py-2.5 rounded-xl border border-emerald-500/30 transition-all cursor-pointer text-xs"
           >
             <Download className="w-4 h-4" />
-            <span>Export CSV</span>
+            <span>{t('Export CSV')}</span>
           </button>
         </div>
       </div>
@@ -152,10 +154,10 @@ export const LedgerView: React.FC<LedgerViewProps> = ({ lang }) => {
         <div className={`p-4 rounded-2xl border flex items-start gap-3 text-xs ${chain.valid ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200' : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-200'}`}>
           {chain.valid ? <ShieldCheck className="w-5 h-5 shrink-0" /> : <ShieldAlert className="w-5 h-5 shrink-0" />}
           <div>
-            <p className="font-black">{chain.valid ? 'Ledger hash chain intact' : 'Ledger hash chain broken'}</p>
+            <p className="font-black">{chain.valid ? t('Ledger hash chain intact') : t('Ledger hash chain broken')}</p>
             <p>
-              {chain.sealedCount.toLocaleString()} transactions sealed{chain.unsealedCount ? `, ${chain.unsealedCount} waiting for the next seal` : ''}.
-              {chain.firstBreak && ` First break at record ${chain.firstBreak.sequence}: ${chain.firstBreak.reason}`}
+              {chain.sealedCount.toLocaleString()} transactions sealed{chain.unsealedCount ? t(', {unsealedCount} waiting for the next seal', { unsealedCount: chain.unsealedCount }) : ''}.
+              {chain.firstBreak && t(' First break at record {sequence}: {reason}', { sequence: chain.firstBreak.sequence, reason: chain.firstBreak.reason })}
             </p>
           </div>
         </div>
@@ -164,16 +166,16 @@ export const LedgerView: React.FC<LedgerViewProps> = ({ lang }) => {
       {/* Summary: computed from the server's records. */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         {([
-          [Layers, 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400', 'Posted volume', formatProjectMoney(volume, currency)],
-          [PieChart, 'bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400', 'Ledger transactions', `${all.length.toLocaleString()} Tx`],
-          [CheckCircle2, 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400', 'Last posting', all[0] ? new Date(all[0].createdAt).toLocaleString() : '—'],
+          [Layers, 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400', t('Posted volume'), formatProjectMoney(volume, currency)],
+          [PieChart, 'bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400', t('Ledger transactions'), `${all.length.toLocaleString()} Tx`],
+          [CheckCircle2, 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400', t('Last posting'), all[0] ? new Date(all[0].createdAt).toLocaleString() : '—'],
         ] as const).map(([Icon, tone, label, value]) => (
           <div key={label} className="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm flex items-center gap-4">
             <div className={`p-3 rounded-2xl ${tone}`}>
               <Icon className="w-6 h-6" />
             </div>
             <div>
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">{label}</span>
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">{t(label)}</span>
               <span className="text-2xl font-black text-slate-900 dark:text-white">{value}</span>
             </div>
           </div>
@@ -204,7 +206,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({ lang }) => {
             type="text"
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder="Search by transaction number, description or reference..."
+            placeholder={t('Search by transaction number, description or reference...')}
             className="w-full pl-10 pr-4 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
           />
         </div>
@@ -218,21 +220,21 @@ export const LedgerView: React.FC<LedgerViewProps> = ({ lang }) => {
           <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
             <thead className="bg-slate-50 dark:bg-slate-900/50 text-[11px] uppercase font-bold text-slate-400 tracking-wider border-b border-slate-200/60 dark:border-slate-700/60">
               <tr>
-                <th className="px-6 py-4">Date & Time</th>
-                <th className="px-6 py-4">Transaction</th>
-                <th className="px-6 py-4">Type</th>
-                <th className="px-6 py-4">Description</th>
-                <th className="px-6 py-4 text-right">Amount</th>
-                <th className="px-6 py-4 text-center">Lines</th>
-                <th className="px-6 py-4 text-center">Status</th>
+                <th className="px-6 py-4">{t('Date & Time')}</th>
+                <th className="px-6 py-4">{t('Transaction')}</th>
+                <th className="px-6 py-4">{t('Type')}</th>
+                <th className="px-6 py-4">{t('Description')}</th>
+                <th className="px-6 py-4 text-right">{t('Amount')}</th>
+                <th className="px-6 py-4 text-center">{t('Lines')}</th>
+                <th className="px-6 py-4 text-center">{t('Status')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">
               {transactions === null && (
-                <tr><td colSpan={7} className="px-6 py-6 text-center text-xs text-slate-500">Loading…</td></tr>
+                <tr><td colSpan={7} className="px-6 py-6 text-center text-xs text-slate-500">{t('Loading…')}</td></tr>
               )}
               {transactions !== null && filtered.length === 0 && (
-                <tr><td colSpan={7} className="px-6 py-6 text-center text-xs text-slate-500">No ledger transactions{all.length ? ' match this filter' : ' yet'}.</td></tr>
+                <tr><td colSpan={7} className="px-6 py-6 text-center text-xs text-slate-500">{t('No ledger transactions{value}.', { value: all.length ? ` ${t('match this filter')}` : ` ${t('yet')}` })}</td></tr>
               )}
               {filtered.map(tx => {
                 const created = new Date(tx.createdAt);
@@ -250,7 +252,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({ lang }) => {
                           <span>{tx.transactionNumber}</span>
                           <button
                             onClick={() => navigator.clipboard.writeText(tx.transactionNumber)}
-                            title="Copy transaction number"
+                            title={t('Copy transaction number')}
                             className="hover:text-emerald-700 cursor-pointer"
                           >
                             <Copy className="w-3 h-3" />
@@ -265,7 +267,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({ lang }) => {
                       </td>
 
                       <td className="px-6 py-4 text-xs font-medium text-slate-800 dark:text-slate-200">
-                        {tx.description}
+                        {t(tx.description)}
                         <span className="block text-[10px] text-slate-400 font-mono">{tx.referenceType} · {tx.referenceId}</span>
                       </td>
 
@@ -281,7 +283,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({ lang }) => {
 
                       <td className="px-6 py-4 text-center whitespace-nowrap">
                         {tx.status === 'POSTED' ? (
-                          <span className="p-1 rounded-full bg-emerald-500/10 text-emerald-500 inline-block" title="Posted">
+                          <span className="p-1 rounded-full bg-emerald-500/10 text-emerald-500 inline-block" title={t('Posted')}>
                             <CheckCircle2 className="w-4 h-4" />
                           </span>
                         ) : (

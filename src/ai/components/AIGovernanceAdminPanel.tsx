@@ -3,8 +3,10 @@ import { aiGovernanceService } from '../services/AIGovernanceService';
 import { aiAuditLogger } from '../services/AIAuditLogger';
 import { AIFeatureKey, AIFeatureStatus } from '../types/aiCoreTypes';
 import { Settings, ShieldCheck, Activity, ToggleLeft, ToggleRight, MessageSquare, History } from 'lucide-react';
+import { useT } from '../../mobile/i18n';
 
 export const AIGovernanceAdminPanel: React.FC = () => {
+  const { t } = useT();
   const [configs, setConfigs] = useState(aiGovernanceService.getConfigs());
   const [auditLogs] = useState(aiAuditLogger.getAllLogs());
   const [feedbackList] = useState(aiGovernanceService.getFeedbackList());
@@ -23,10 +25,10 @@ export const AIGovernanceAdminPanel: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <Settings className="w-5 h-5 text-emerald-400" />
-            <h2 className="text-base font-black">AI Governance & Administration</h2>
+            <h2 className="text-base font-black">{t('AI Governance & Administration')}</h2>
           </div>
           <p className="text-slate-300 text-[11px] mt-1">
-            Toggle AI modules, configure human approval requirements, and audit decision logs across all tenants.
+            {t('Toggle AI modules, configure human approval requirements, and audit decision logs across all tenants.')}
           </p>
         </div>
 
@@ -73,7 +75,7 @@ export const AIGovernanceAdminPanel: React.FC = () => {
                       {cfg.version}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">{cfg.description}</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">{t(cfg.description)}</p>
                 </div>
 
                 <button
@@ -89,9 +91,9 @@ export const AIGovernanceAdminPanel: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center justify-between text-[10px] pt-2 border-t border-slate-100 dark:border-slate-700/60 text-slate-500">
-                <span>Owner Role: <strong className="text-slate-700 dark:text-slate-300">{cfg.ownerRole}</strong></span>
-                <span>Human Review: <strong className={cfg.humanApprovalRequired ? 'text-amber-600 font-extrabold' : 'text-slate-500'}>{cfg.humanApprovalRequired ? 'Mandatory' : 'Optional'}</strong></span>
-                <span>Status: <strong className={cfg.status === 'ENABLED' ? 'text-emerald-600' : 'text-rose-600'}>{cfg.status}</strong></span>
+                <span>{t('Owner Role:')} <strong className="text-slate-700 dark:text-slate-300">{cfg.ownerRole}</strong></span>
+                <span>{t('Human Review:')} <strong className={cfg.humanApprovalRequired ? 'text-amber-600 font-extrabold' : 'text-slate-500'}>{cfg.humanApprovalRequired ? t('Mandatory') : t('Optional')}</strong></span>
+                <span>{t('Status:')} <strong className={cfg.status === 'ENABLED' ? 'text-emerald-600' : 'text-rose-600'}>{cfg.status}</strong></span>
               </div>
             </div>
           ))}
@@ -102,19 +104,19 @@ export const AIGovernanceAdminPanel: React.FC = () => {
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-3">
           <h3 className="font-black text-slate-900 dark:text-white text-sm flex items-center gap-2">
             <History className="w-4 h-4 text-purple-600" />
-            Global AI Decision Audit Events
+            {t('Global AI Decision Audit Events')}
           </h3>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[11px]">
               <thead className="bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 font-bold uppercase text-[9px]">
                 <tr>
-                  <th className="p-2.5 rounded-l-xl">Request ID</th>
-                  <th className="p-2.5">Feature</th>
-                  <th className="p-2.5">User & Role</th>
-                  <th className="p-2.5">Confidence</th>
-                  <th className="p-2.5">Human Decision</th>
-                  <th className="p-2.5 rounded-r-xl">Timestamp</th>
+                  <th className="p-2.5 rounded-l-xl">{t('Request ID')}</th>
+                  <th className="p-2.5">{t('Feature')}</th>
+                  <th className="p-2.5">{t('User & Role')}</th>
+                  <th className="p-2.5">{t('Confidence')}</th>
+                  <th className="p-2.5">{t('Human Decision')}</th>
+                  <th className="p-2.5 rounded-r-xl">{t('Timestamp')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60">
@@ -154,15 +156,15 @@ export const AIGovernanceAdminPanel: React.FC = () => {
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-3">
           <h3 className="font-black text-slate-900 dark:text-white text-sm flex items-center gap-2">
             <MessageSquare className="w-4 h-4 text-emerald-600" />
-            AI Output Quality & Human Feedback
+            {t('AI Output Quality & Human Feedback')}
           </h3>
           <p className="text-slate-500 text-[11px]">
-            Direct feedback captured from Shariah advisors, risk officers, and pool managers.
+            {t('Direct feedback captured from Shariah advisors, risk officers, and pool managers.')}
           </p>
 
           {feedbackList.length === 0 ? (
             <div className="p-6 text-center text-slate-400 text-xs italic">
-              No negative feedback or quality issue reports logged yet.
+              {t('No negative feedback or quality issue reports logged yet.')}
             </div>
           ) : (
             <div className="space-y-2">

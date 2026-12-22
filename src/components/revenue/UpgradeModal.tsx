@@ -146,7 +146,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-700 dark:text-slate-300">{t('Monthly AI Utility Allowance')}</span>
                 <span className="text-xs font-mono font-black text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded-lg">
-                  {plan.aiCreditsMonthly} Credits / mo
+                  {t('{count} Credits / mo', { count: plan.aiCreditsMonthly })}
                 </span>
               </div>
               
@@ -155,7 +155,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
                 {plan.featureAccess.map((feat, idx) => (
                   <div key={idx} className="flex items-start gap-2 text-slate-700 dark:text-slate-300 text-xs">
                     <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{feat}</span>
+                    <span>{t(feat)}</span>
                   </div>
                 ))}
               </div>
@@ -197,7 +197,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
               >
                 <div className="text-xs font-bold text-slate-500">{t('Monthly Plan')}</div>
                 <div className="text-xl font-black text-slate-900 dark:text-white mt-1">
-                  {isCustom ? 'Custom' : `RM ${plan.monthlyPriceMYR}`}
+                  {isCustom ? t('Custom') : `RM ${plan.monthlyPriceMYR}`}
                 </div>
                 <div className="text-[10px] text-slate-400">{t('Billed every month')}</div>
               </button>
@@ -216,7 +216,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
                 </span>
                 <div className="text-xs font-bold text-slate-500">{t('Annual Plan')}</div>
                 <div className="text-xl font-black text-slate-900 dark:text-white mt-1">
-                  {isCustom ? 'Custom' : `RM ${Math.round(plan.annualPriceMYR / 12)}/mo`}
+                  {isCustom ? t('Custom') : `RM ${Math.round(plan.annualPriceMYR / 12)}/${t('mo')}`}
                 </div>
                 <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
                   {isCustom ? t('Custom SLA') : t('RM {price} billed yearly', { price: plan.annualPriceMYR })}
@@ -261,7 +261,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
               </div>
               <div className="text-right">
                 <div className="text-xl font-black text-emerald-600 dark:text-emerald-400">
-                  {isCustom ? 'Custom' : `RM ${priceMYR}`}
+                  {isCustom ? t('Custom') : `RM ${priceMYR}`}
                 </div>
                 {!isCustom && <div className="text-[11px] text-slate-400 font-mono">≈ ${priceUSD} USD</div>}
               </div>

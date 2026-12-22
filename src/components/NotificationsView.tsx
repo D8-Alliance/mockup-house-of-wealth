@@ -11,6 +11,7 @@ import {
   Clock
 } from 'lucide-react';
 import { apiClient } from '../services/apiClient';
+import { useT } from '../mobile/i18n';
 
 interface NotificationItem {
   id: string;
@@ -22,6 +23,7 @@ interface NotificationItem {
 }
 
 export const NotificationsView: React.FC = () => {
+  const { t } = useT();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   useEffect(() => {
@@ -36,12 +38,12 @@ export const NotificationsView: React.FC = () => {
     <div className="space-y-6 animate-fade-in max-w-4xl">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">Notification Center</h1>
-          <p className="text-sm text-slate-500">Real-time alerts for profit payouts, pool lifecycles, and Shariah audit clearance.</p>
+          <h1 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">{t('Notification Center')}</h1>
+          <p className="text-sm text-slate-500">{t('Real-time alerts for profit payouts, pool lifecycles, and Shariah audit clearance.')}</p>
         </div>
          <div className="flex items-center gap-2">
            <button onClick={markAllRead} className="px-3.5 py-2 text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl hover:bg-emerald-100 cursor-pointer">
-             Mark All as Read
+             {t('Mark All as Read')}
            </button>
          </div>
       </div>
@@ -66,7 +68,7 @@ export const NotificationsView: React.FC = () => {
                 <Bell className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="font-extrabold text-sm text-slate-900 dark:text-white">{n.title}</h4>
+                <h4 className="font-extrabold text-sm text-slate-900 dark:text-white">{t(n.title)}</h4>
                 <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{n.message}</p>
                 <div className="text-[10px] text-slate-400 mt-2 flex items-center gap-1">
                   <Clock className="w-3 h-3" /> {n.timestamp}

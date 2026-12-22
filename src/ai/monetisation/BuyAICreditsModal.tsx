@@ -15,6 +15,7 @@ import { aiMonetisationService } from './aiMonetisationService';
 import { apiClient, apiErrorMessage } from '../../services/apiClient';
 import { TOYYIBPAY_FPX_FEE_MYR } from '../../revenue/revenueConfig';
 import { useSimulatedPaymentsAllowed } from '../../revenue/usePaymentOptions';
+import { useT } from '../../mobile/i18n';
 
 interface BuyAICreditsModalProps {
   userId?: string;
@@ -27,6 +28,7 @@ export const BuyAICreditsModal: React.FC<BuyAICreditsModalProps> = ({
   onClose,
   onSuccess
 }) => {
+  const { t } = useT();
   const packages = aiMonetisationService.getTopUpPackages();
   const [selectedPkgId, setSelectedPkgId] = useState<string>(packages[1]?.id || packages[0].id);
   const [paymentMethod, setPaymentMethod] = useState<'CARD' | 'FPX' | 'CRYPTO'>('FPX');
@@ -50,8 +52,8 @@ export const BuyAICreditsModal: React.FC<BuyAICreditsModalProps> = ({
       const methodLabel = method === 'FPX'
         ? 'TOYYIBPAY'
         : method === 'CARD'
-        ? 'Demo card (no charge)'
-        : 'Demo USDT (no charge)';
+        ? t('Demo card (no charge)')
+        : t('Demo USDT (no charge)');
 
       const payment = await apiClient.topUpMembershipCredits(selectedPkg.id, methodLabel);
       if (payment.paymentUrl) {
@@ -63,7 +65,7 @@ export const BuyAICreditsModal: React.FC<BuyAICreditsModalProps> = ({
       window.dispatchEvent(new Event('ai-credits-changed'));
       setTimeout(() => { if (onSuccess) onSuccess(); onClose(); }, 1200);
     } catch (cause) {
-      setError(apiErrorMessage(cause, 'Unable to complete the credit purchase.'));
+      setError(apiErrorMessage(cause, t('Unable to complete the credit purchase.')));
       setIsProcessing(false);
     }
   };
@@ -86,18 +88,18 @@ export const BuyAICreditsModal: React.FC<BuyAICreditsModalProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-black uppercase text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
-                On-Demand Top-Up
+                {t('On-Demand Top-Up')}
               </span>
-              <span className="text-[10px] text-slate-400">Never Expire</span>
+              <span className="text-[10px] text-slate-400">{t('Never Expire')}</span>
             </div>
             <h2 className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
-              Buy Additional AI Credits
+              {t('Buy Additional AI Credits')}
             </h2>
           </div>
         </div>
 
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Purchased AI credits sit in your <strong>Additional Credits</strong> balance and rollover indefinitely without monthly expiry.
+          {t('Purchased AI credits sit in your')} <strong>{t('Additional Credits')}</strong> {t('balance and rollover indefinitely without monthly expiry.')}
         </p>
 
         {/* Package Grid */}
@@ -116,7 +118,7 @@ export const BuyAICreditsModal: React.FC<BuyAICreditsModalProps> = ({
               >
                 {pkg.popular && (
                   <span className="absolute -top-2.5 right-3 bg-purple-600 text-white text-[9px] font-black px-2 py-0.5 rounded-full shadow-sm">
-                    Most Popular
+                    {t('Most Popular')}
                   </span>
                 )}
                 {pkg.badge && !pkg.popular && (
@@ -137,7 +139,7 @@ export const BuyAICreditsModal: React.FC<BuyAICreditsModalProps> = ({
                       {pkg.credits}
                     </span>
                     <span className="text-xs font-bold text-purple-600 dark:text-purple-400">
-                      Credits
+                      {t('Credits')}
                     </span>
                     {pkg.bonusCredits > 0 && (
                       <span className="text-[10px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded-md flex items-center gap-0.5">
@@ -147,7 +149,7 @@ export const BuyAICreditsModal: React.FC<BuyAICreditsModalProps> = ({
                   </div>
 
                   <p className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
-                    {pkg.description}
+                    {t(pkg.description)}
                   </p>
                 </div>
 
@@ -172,24 +174,24 @@ export const BuyAICreditsModal: React.FC<BuyAICreditsModalProps> = ({
         {/* Payment Options */}
         <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 space-y-3">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-slate-700 dark:text-slate-300">Select Payment Method</span>
+            <span className="font-bold text-slate-700 dark:text-slate-300">{t('Select Payment Method')}</span>
             {method === 'FPX' ? (
               <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
-                <ShieldCheck className="w-3 h-3" /> Real payment via ToyyibPay
+                <ShieldCheck className="w-3 h-3" /> {t('Real payment via ToyyibPay')}
               </span>
             ) : (
               <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1">
-                <ShieldCheck className="w-3 h-3" /> Demo, no real charge
+                <ShieldCheck className="w-3 h-3" /> {t('Demo, no real charge')}
               </span>
             )}
           </div>
 
           <div className={`grid gap-2 ${simulatedAllowed ? 'grid-cols-3' : 'grid-cols-1'}`}>
             {[
-              { id: 'FPX', label: 'FPX / Card (ToyyibPay)', icon: <Zap className="w-3.5 h-3.5" /> },
+              { id: 'FPX', label: t('FPX / Card (ToyyibPay)'), icon: <Zap className="w-3.5 h-3.5" /> },
               ...(simulatedAllowed ? [
-                { id: 'CARD', label: 'Card (Demo)', icon: <CreditCard className="w-3.5 h-3.5" /> },
-                { id: 'CRYPTO', label: 'USDT (Demo)', icon: <Coins className="w-3.5 h-3.5" /> }
+                { id: 'CARD', label: t('Card (Demo)'), icon: <CreditCard className="w-3.5 h-3.5" /> },
+                { id: 'CRYPTO', label: t('USDT (Demo)'), icon: <Coins className="w-3.5 h-3.5" /> }
               ] : [])
             ].map(m => (
               <button
@@ -203,7 +205,7 @@ export const BuyAICreditsModal: React.FC<BuyAICreditsModalProps> = ({
                 }`}
               >
                 {m.icon}
-                <span>{m.label}</span>
+                <span>{t(m.label)}</span>
               </button>
             ))}
           </div>
@@ -218,18 +220,18 @@ export const BuyAICreditsModal: React.FC<BuyAICreditsModalProps> = ({
         {/* Total Summary */}
         <div className="flex items-center justify-between text-xs px-1">
           <div>
-            <span className="text-slate-500 dark:text-slate-400">Total Credits to Add:</span>
+            <span className="text-slate-500 dark:text-slate-400">{t('Total Credits to Add:')}</span>
             <strong className="text-purple-600 dark:text-purple-400 ml-1 font-mono text-sm">
               +{totalCredits} Credits
             </strong>
           </div>
           <div>
-            <span className="text-slate-500 dark:text-slate-400">Charge Amount:</span>
+            <span className="text-slate-500 dark:text-slate-400">{t('Charge Amount:')}</span>
             <strong className="text-slate-900 dark:text-white ml-1 font-mono text-sm">
               RM {selectedPkg.priceMYR} (USD ${selectedPkg.priceUSD})
             </strong>
             {fpxFee > 0 && (
-              <span className="block text-right text-[10px] text-slate-500 dark:text-slate-400">+ RM {fpxFee.toFixed(2)} FPX fee (charged by ToyyibPay) = <strong className="text-slate-900 dark:text-white">RM {totalCharged.toFixed(2)}</strong></span>
+              <span className="block text-right text-[10px] text-slate-500 dark:text-slate-400">{t('+ RM {fpxFee} FPX fee (charged by ToyyibPay) =', { fpxFee: fpxFee.toFixed(2) })} <strong className="text-slate-900 dark:text-white">RM {totalCharged.toFixed(2)}</strong></span>
             )}
           </div>
         </div>
@@ -241,7 +243,7 @@ export const BuyAICreditsModal: React.FC<BuyAICreditsModalProps> = ({
             onClick={onClose}
             className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >
-            Cancel
+            {t('Cancel')}
           </button>
 
           <button
@@ -251,12 +253,12 @@ export const BuyAICreditsModal: React.FC<BuyAICreditsModalProps> = ({
             className="flex-1 py-2.5 rounded-xl bg-linear-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-bold text-xs shadow-lg shadow-purple-500/20 flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
           >
             {isProcessing ? (
-              <span>{method === 'FPX' ? 'Redirecting to ToyyibPay...' : 'Processing Payment...'}</span>
+              <span>{method === 'FPX' ? t('Redirecting to ToyyibPay...') : t('Processing Payment...')}</span>
             ) : isDone ? (
-              <span className="flex items-center gap-1"><Check className="w-4 h-4" /> Credits Added!</span>
+              <span className="flex items-center gap-1"><Check className="w-4 h-4" /> {t('Credits Added!')}</span>
             ) : (
               <>
-                <span>Confirm Purchase (RM {totalCharged.toFixed(2)})</span>
+                <span>{t('Confirm Purchase (RM {totalCharged})', { totalCharged: totalCharged.toFixed(2) })}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </>
             )}

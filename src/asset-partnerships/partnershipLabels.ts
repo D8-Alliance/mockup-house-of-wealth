@@ -32,31 +32,39 @@ const HISTORY_ACTIONS: Record<string, string> = {
 export const historyAction = (action: string) => HISTORY_ACTIONS[action] ?? action.toLowerCase();
 export const PARTY_LABELS: Record<'OWNER' | 'PDP' | 'REVIEW', string> = { OWNER: 'Asset owner', PDP: 'Delivery partner', REVIEW: 'Reviewer' };
 
+/** Optional translator; screens pass their t() so the line follows the chosen language. */
+export type Translate = (text: string, vars?: Record<string, string | number>) => string;
+const plain: Translate = (text, vars) => text.replace(/\{(\w+)\}/g, (match, key: string) => (vars && key in vars ? String(vars[key]) : match));
+
 function money(amount: number | undefined, currency = 'MYR') {
   if (amount === undefined) return '?';
   try { return new Intl.NumberFormat('en-MY', { style: 'currency', currency, maximumFractionDigits: 2 }).format(amount); } catch { return `${currency} ${amount.toLocaleString()}`; }
 }
 
 /** One line, e.g. "RM 9,000.00 a month; day-to-day upkeep by the project" or "Asset valued RM 450,000.00 as capital; owner takes 30% of profit". */
-export function describeTerms(akad: PartnershipAkad, terms: EngagementTerms): string {
-  if (akad === 'IJARAH') return `${money(terms.rentAmount, terms.currency)} ${terms.rentFrequency === 'WHOLE_PERIOD' ? 'for the whole period' : 'a month'}; day-to-day upkeep by ${terms.upkeepBy === 'OWNER' ? 'the owner' : 'the project'}`;
+export function describeTerms(akad: PartnershipAkad, terms: EngagementTerms, t: Translate = plain): string {
+  if (akad === 'IJARAH') {
+    const amount = money(terms.rentAmount, terms.currency);
+    const rent = terms.rentFrequency === 'WHOLE_PERIOD' ? t('{amount} for the whole period', { amount }) : t('{amount} a month', { amount });
+    return `${rent}; ${terms.upkeepBy === 'OWNER' ? t('day-to-day upkeep by the owner') : t('day-to-day upkeep by the project')}`;
+  }
   const owner = terms.contributionValue ?? 0;
   const pdp = terms.pdpContributionValue;
-  const capital = pdp === undefined ? '; delivery partner\'s capital not stated' : owner + pdp > 0 ? `; delivery partner adds ${money(pdp, terms.currency)} (owner holds ${Math.round((owner / (owner + pdp)) * 1000) / 10}% of capital)` : '';
-  return `Asset valued ${money(terms.contributionValue, terms.currency)} as capital; owner takes ${terms.profitSharePct ?? '?'}% of profit${capital}`;
+  const capital = pdp === undefined ? `; ${t("delivery partner's capital not stated")}` : owner + pdp > 0 ? `; ${t('delivery partner adds {amount} (owner holds {pct}% of capital)', { amount: money(pdp, terms.currency), pct: Math.round((owner / (owner + pdp)) * 1000) / 10 })}` : '';
+  return `${t('Asset valued {amount} as capital; owner takes {pct}% of profit', { amount: money(terms.contributionValue, terms.currency), pct: terms.profitSharePct ?? '?' })}${capital}`;
 }
 
 /** What the viewer should do next, or who is being waited for. */
-export function nextStep(engagement: AssetEngagement): string {
+export function nextStep(engagement: AssetEngagement, t: Translate = plain): string {
   const last = engagement.history[engagement.history.length - 1];
-  if (engagement.status === 'PROPOSED' && last?.action?.endsWith('_CHANGES_REQUESTED')) return engagement.canRespond ? 'A reviewer asked for changes: send a counter-offer' : `Changes requested: waiting for the ${engagement.awaiting === 'OWNER' ? 'asset owner' : 'delivery partner'}`;
-  if (engagement.canRespond) return 'Your response is needed';
-  if (engagement.canReview) return 'Your review is needed';
-  if (engagement.status === 'PROPOSED') return engagement.awaiting === 'OWNER' ? 'Waiting for the asset owner' : 'Waiting for the delivery partner';
+  if (engagement.status === 'PROPOSED' && last?.action?.endsWith('_CHANGES_REQUESTED')) return t(engagement.canRespond ? 'A reviewer asked for changes: send a counter-offer' : engagement.awaiting === 'OWNER' ? 'Changes requested: waiting for the asset owner' : 'Changes requested: waiting for the delivery partner');
+  if (engagement.canRespond) return t('Your response is needed');
+  if (engagement.canReview) return t('Your review is needed');
+  if (engagement.status === 'PROPOSED') return t(engagement.awaiting === 'OWNER' ? 'Waiting for the asset owner' : 'Waiting for the delivery partner');
   if (engagement.status === 'ACCEPTED') {
-    if (engagement.legalApprovedAt && !engagement.shariahApprovedAt) return 'Waiting for the Shariah approval';
-    if (engagement.shariahApprovedAt && !engagement.legalApprovedAt) return 'Waiting for the Legal approval';
-    return 'Waiting for Legal and Shariah approval';
+    if (engagement.legalApprovedAt && !engagement.shariahApprovedAt) return t('Waiting for the Shariah approval');
+    if (engagement.shariahApprovedAt && !engagement.legalApprovedAt) return t('Waiting for the Legal approval');
+    return t('Waiting for Legal and Shariah approval');
   }
-  return ENGAGEMENT_STATUS[engagement.status].label;
+  return t(ENGAGEMENT_STATUS[engagement.status].label);
 }

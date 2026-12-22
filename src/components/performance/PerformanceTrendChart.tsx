@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { PerformanceReport } from '../../services/apiClient';
 import { formatProjectMoney } from '../sponsor/sponsorMoney';
+import { useT } from '../../mobile/i18n';
 
 /**
  * A project's net result (revenue less costs) per quarter, actual against projected, as paired bars on one
@@ -46,6 +47,7 @@ function niceStep(range: number) {
 }
 
 export const PerformanceTrendChart: React.FC<{ reports: PerformanceReport[] }> = ({ reports }) => {
+  const { t } = useT();
   const [hover, setHover] = useState<number | null>(null);
   const quarters = useMemo(() => [...reports]
     .sort((a, b) => a.year - b.year || a.quarter - b.quarter)
@@ -67,14 +69,14 @@ export const PerformanceTrendChart: React.FC<{ reports: PerformanceReport[] }> =
   return (
     <figure className="space-y-2">
       <figcaption className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-bold text-slate-700">Net result by quarter (revenue less costs)</span>
+        <span className="font-bold text-slate-700">{t('Net result by quarter (revenue less costs)')}</span>
         <span className="flex items-center gap-3 text-slate-600">
-          <span className="flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: ACTUAL }} />Actual</span>
-          <span className="flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: PROJECTED }} />Projected</span>
+          <span className="flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: ACTUAL }} />{t('Actual')}</span>
+          <span className="flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: PROJECTED }} />{t('Projected')}</span>
         </span>
       </figcaption>
       <div className="relative">
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={`Net result by quarter, actual against projected: ${quarters.map((quarter) => `${quarter.label} actual ${formatProjectMoney(quarter.actual, currency)}, projected ${formatProjectMoney(quarter.projected, currency)}`).join('; ')}`} onMouseLeave={() => setHover(null)}>
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={t('Net result by quarter, actual against projected: {map}', { map: quarters.map((quarter) => `${quarter.label} actual ${formatProjectMoney(quarter.actual, currency)}, projected ${formatProjectMoney(quarter.projected, currency)}`).join('; ') })} onMouseLeave={() => setHover(null)}>
           {ticks.map((value) => (
             <g key={value}>
               <line x1={PAD.left} x2={W - PAD.right} y1={y(value)} y2={y(value)} stroke={value === 0 ? MUTED : GRID} strokeWidth={value === 0 ? 1 : 0.75} />
@@ -90,7 +92,7 @@ export const PerformanceTrendChart: React.FC<{ reports: PerformanceReport[] }> =
                 {shown === index && <rect x={PAD.left + slot * index + 2} y={PAD.top} width={slot - 4} height={H - PAD.top - PAD.bottom} fill="#f1f5f9" />}
                 <path d={barPath(actualX, barWidth, zeroY, y(quarter.actual))} fill={ACTUAL} />
                 <path d={barPath(projectedX, barWidth, zeroY, y(quarter.projected))} fill={PROJECTED} />
-                <text x={centre} y={H - 10} textAnchor="middle" fontSize={10} fill={MUTED}>{quarter.label}</text>
+                <text x={centre} y={H - 10} textAnchor="middle" fontSize={10} fill={MUTED}>{t(quarter.label)}</text>
                 {/* One direct label: the latest actual result. */}
                 {index === latest && shown === null && <text x={actualX + barWidth / 2} y={quarter.actual >= 0 ? y(quarter.actual) - 5 : y(quarter.actual) + 12} textAnchor="middle" fontSize={10} fontWeight={700} fill={INK}>{shortMoney(quarter.actual, currency)}</text>}
                 {/* The whole quarter is the hover target, wider than its bars. */}
@@ -101,9 +103,9 @@ export const PerformanceTrendChart: React.FC<{ reports: PerformanceReport[] }> =
         </svg>
         {shown !== null && quarters[shown] && (
           <div className="pointer-events-none absolute top-1 rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-md text-slate-700 space-y-0.5" style={{ left: `${Math.min(70, Math.max(2, ((PAD.left + slot * shown + slot / 2) / W) * 100 - 12))}%` }}>
-            <p className="font-black text-slate-900">{quarters[shown].label}</p>
-            <p className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-sm" style={{ background: ACTUAL }} />Actual <span className="font-mono ml-auto pl-3">{formatProjectMoney(quarters[shown].actual, currency)}</span></p>
-            <p className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-sm" style={{ background: PROJECTED }} />Projected <span className="font-mono ml-auto pl-3">{formatProjectMoney(quarters[shown].projected, currency)}</span></p>
+            <p className="font-black text-slate-900">{t(quarters[shown].label)}</p>
+            <p className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-sm" style={{ background: ACTUAL }} />{t('Actual')} <span className="font-mono ml-auto pl-3">{formatProjectMoney(quarters[shown].actual, currency)}</span></p>
+            <p className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-sm" style={{ background: PROJECTED }} />{t('Projected')} <span className="font-mono ml-auto pl-3">{formatProjectMoney(quarters[shown].projected, currency)}</span></p>
           </div>
         )}
       </div>

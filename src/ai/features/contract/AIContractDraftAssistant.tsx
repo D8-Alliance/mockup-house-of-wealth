@@ -8,6 +8,7 @@ import { apiClient, BackendProject, ShariahReview } from '../../../services/apiC
 import { isProjectLocked } from '../../../services/projectLock';
 import { ProjectProgressVisual } from '../../../components/projects/ProjectProgressVisual';
 import { WorkflowStage } from '../../../components/sponsor/SponsorTypes';
+import { useT } from '../../../mobile/i18n';
 
 interface AIContractDraftAssistantProps {
   user: { id: string; role: string; organization?: string; countryCode?: string };
@@ -15,6 +16,7 @@ interface AIContractDraftAssistantProps {
 }
 
 export const AIContractDraftAssistant: React.FC<AIContractDraftAssistantProps> = ({ user, initialParams }) => {
+  const { t } = useT();
   const [projects, setProjects] = useState<BackendProject[]>([]);
   const [projectsLoaded, setProjectsLoaded] = useState(false);
   const [selectedProjectId, setSelectedProjectId] = useState(initialParams?.projectId || '');
@@ -37,7 +39,7 @@ export const AIContractDraftAssistant: React.FC<AIContractDraftAssistantProps> =
       setNotifications(notificationItems);
       setSelectedProjectId((current) => current || pickAiProject(items));
     }).catch((loadError) => {
-      if (!cancelled) setError(loadError instanceof Error ? loadError.message : 'Unable to load projects.');
+      if (!cancelled) setError(loadError instanceof Error ? loadError.message : t('Unable to load projects.'));
     });
     return () => { cancelled = true; };
   }, []);
@@ -59,7 +61,7 @@ export const AIContractDraftAssistant: React.FC<AIContractDraftAssistantProps> =
   };
   const draftRecommendation = draftResult?.recommendation;
   const draftTitle = draftRecommendation?.title || `${templateLabels[selectedTemplate]} Term Sheet (Draft)`;
-  const draftWatermark = draftRecommendation?.watermark || 'AI-GENERATED DRAFT • REQUIRES LEGAL AND SHARIAH REVIEW';
+  const draftWatermark = draftRecommendation?.watermark || t('AI-GENERATED DRAFT • REQUIRES LEGAL AND SHARIAH REVIEW');
   const selectedTemplateLabel = templateLabels[selectedTemplate];
   const draftText = draftRecommendation?.draftText || [
     'STRUCTURED TERM SHEET TEMPLATE',
@@ -88,7 +90,7 @@ export const AIContractDraftAssistant: React.FC<AIContractDraftAssistantProps> =
     try {
       setDraftResult(await AIService.generateContractDraft({ projectId: project.projectId, contractType: templateLabels[selectedTemplate] }, user));
     } catch (draftError) {
-      setError(draftError instanceof Error ? draftError.message : 'Unable to generate the draft.');
+      setError(draftError instanceof Error ? draftError.message : t('Unable to generate the draft.'));
     } finally {
       setLoading(false);
     }
@@ -111,7 +113,7 @@ export const AIContractDraftAssistant: React.FC<AIContractDraftAssistantProps> =
       setSubmittedReview(review);
       setProjectReviews((current) => [...current.filter((item) => item.id !== activeReview?.id), review]);
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Unable to submit the draft to the Shariah Advisory Board.');
+      setError(submitError instanceof Error ? submitError.message : t('Unable to submit the draft to the Shariah Advisory Board.'));
     }
   };
 
@@ -122,7 +124,7 @@ export const AIContractDraftAssistant: React.FC<AIContractDraftAssistantProps> =
       setSubmittedReview(null);
       setProjectReviews((current) => current.filter((item) => item.id !== activeReview.id));
     } catch (revertError) {
-      setError(revertError instanceof Error ? revertError.message : 'Unable to revert the submission.');
+      setError(revertError instanceof Error ? revertError.message : t('Unable to revert the submission.'));
     }
   };
 
@@ -132,49 +134,49 @@ export const AIContractDraftAssistant: React.FC<AIContractDraftAssistantProps> =
         <div>
           <span className="px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 font-extrabold text-[10px] uppercase tracking-wider flex items-center gap-1.5 w-fit">
             <FileText className="w-3.5 h-3.5" />
-            AI Contract Draft Assistant
+            {t('AI Contract Draft Assistant')}
           </span>
           <h2 className="text-base font-black text-slate-900 dark:text-white mt-1">
-            Automated Shariah Legal Term Sheet Generator
+            {t('Automated Shariah Legal Term Sheet Generator')}
           </h2>
           <p className="text-slate-500 text-[11px] mt-0.5">
-            Generates standardized term sheet drafts. All generated outputs are explicitly labeled as drafts and require legal counsel and Shariah board sign-off.
+            {t('Generates standardized term sheet drafts. All generated outputs are explicitly labeled as drafts and require legal counsel and Shariah board sign-off.')}
           </p>
         </div>
 
-        <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Project
+        <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{t('Project')}
           <select
             value={selectedProjectId}
             onChange={(event) => { setSelectedProjectId(event.target.value); setDraftResult(null); }}
             disabled={loading || projects.length === 0}
             className="mt-1 w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-semibold"
           >
-            {projects.length === 0 && <option value="">{projectsLoaded || error ? 'No projects you can access' : 'Loading projects...'}</option>}
+            {projects.length === 0 && <option value="">{projectsLoaded || error ? t('No projects you can access') : t('Loading projects...')}</option>}
             {projects.map((item) => <option key={item.projectId} value={item.projectId}>{item.projectName}</option>)}
           </select>
         </label>
 
-        <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Structured Term Sheet Template
+        <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{t('Structured Term Sheet Template')}
           <select value={selectedTemplate} onChange={(event) => { setSelectedTemplate(event.target.value as NonNullable<ContractDraftParams['templateKey']>); setDraftResult(null); }} disabled={loading} className="mt-1 w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-semibold">
-            {Object.entries(templateLabels).map(([key, label]) => <option key={key} value={key}>{label} Term Sheet</option>)}
+            {Object.entries(templateLabels).map(([key, label]) => <option key={key} value={key}>{t('{label} Term Sheet', { label })}</option>)}
           </select>
         </label>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Project financing structure</label>
+            <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{t('Project financing structure')}</label>
             <select
               value={project?.proposedShariahContract || ''}
               disabled
               className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-semibold"
             >
-              <option value={project?.proposedShariahContract || ''}>{project?.proposedShariahContract || (projectsLoaded || error ? 'Choose a project first' : 'Loading projects...')}</option>
+              <option value={project?.proposedShariahContract || ''}>{project?.proposedShariahContract || (projectsLoaded || error ? t('Choose a project first') : t('Loading projects...'))}</option>
             </select>
-            <p className="mt-1 text-[10px] text-slate-500">The term sheet is for investors. Asset partnership agreements are drafted from the partnership.</p>
+            <p className="mt-1 text-[10px] text-slate-500">{t('The term sheet is for investors. Asset partnership agreements are drafted from the partnership.')}</p>
           </div>
 
           <div>
-            <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Funding Required ({currency})</label>
+            <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{t('Funding Required ({currency})', { currency })}</label>
             <input
               type="number"
               value={capital}
@@ -184,7 +186,7 @@ export const AIContractDraftAssistant: React.FC<AIContractDraftAssistantProps> =
           </div>
 
           <div>
-            <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Managing Partner / Sponsor</label>
+            <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{t('Managing Partner / Sponsor')}</label>
             <input
               type="text"
               value={sponsorName}
@@ -197,7 +199,7 @@ export const AIContractDraftAssistant: React.FC<AIContractDraftAssistantProps> =
         {project && <ProjectProgressVisual stage={projectStage} />}
 
         {project && isProjectLocked(project.status) && (
-          <p className="text-[11px] text-slate-500">Locked after approval: this project is {project.status?.replaceAll('_', ' ')}, so its contract structure can no longer be redrafted. A Country Admin can reopen it before funds are committed.</p>
+          <p className="text-[11px] text-slate-500">{t('Locked after approval: this project is {value}, so its contract structure can no longer be redrafted. A Country Admin can reopen it before funds are committed.', { value: project.status?.replaceAll('_', ' ') })}</p>
         )}
         <button
           onClick={handleGenerateDraft}
@@ -205,12 +207,12 @@ export const AIContractDraftAssistant: React.FC<AIContractDraftAssistantProps> =
           className="w-full sm:w-auto px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 cursor-pointer"
         >
           <Sparkles className="w-4 h-4" />
-          {project && isProjectLocked(project.status) ? 'Locked after approval' : loading ? 'Drafting Agreement...' : 'Generate Draft Term Sheet'}
+          {project && isProjectLocked(project.status) ? t('Locked after approval') : loading ? t('Drafting Agreement...') : t('Generate Draft Term Sheet')}
         </button>
       </div>
 
       {error && <p role="alert" className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 text-xs font-semibold">{error}</p>}
-      {notifications.length > 0 && <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4 text-[11px] text-blue-900"><strong>{notifications[0].title}</strong><p className="mt-1">{notifications[0].message}</p></div>}
+      {notifications.length > 0 && <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4 text-[11px] text-blue-900"><strong>{t(notifications[0].title)}</strong><p className="mt-1">{notifications[0].message}</p></div>}
 
       {draftResult && (
         <div className="p-6 rounded-3xl bg-slate-900 text-white space-y-4 relative border border-slate-700 shadow-2xl">
@@ -224,7 +226,7 @@ export const AIContractDraftAssistant: React.FC<AIContractDraftAssistantProps> =
              <h3 className="font-black text-sm text-emerald-400">{draftTitle}</h3>
              <div className="flex flex-col items-end gap-1">
                <AIConfidenceBadge confidence={draftResult.confidence} />
-               <span className="text-[10px] text-slate-400">Sandbox output requires legal and Shariah review.</span>
+               <span className="text-[10px] text-slate-400">{t('Sandbox output requires legal and Shariah review.')}</span>
              </div>
           </div>
 
@@ -235,17 +237,17 @@ export const AIContractDraftAssistant: React.FC<AIContractDraftAssistantProps> =
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <div className="flex items-center gap-2">
               <button
-                onClick={() => alert('Draft copied to clipboard!')}
+                onClick={() => alert(t('Draft copied to clipboard!'))}
                 className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold flex items-center gap-1.5 cursor-pointer"
               >
-                <Copy className="w-3.5 h-3.5" /> Copy Text
+                <Copy className="w-3.5 h-3.5" /> {t('Copy Text')}
               </button>
               <button
                 onClick={() => handleGenerateDraft()}
                 disabled={!project || isProjectLocked(project.status)}
                 className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold flex items-center gap-1.5 cursor-pointer"
               >
-                <RefreshCw className="w-3.5 h-3.5" /> Regenerate
+                <RefreshCw className="w-3.5 h-3.5" /> {t('Regenerate')}
               </button>
             </div>
 
@@ -253,12 +255,12 @@ export const AIContractDraftAssistant: React.FC<AIContractDraftAssistantProps> =
                onClick={() => void handleSubmitToBoard()}
                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black flex items-center gap-1.5 cursor-pointer"
              >
-               <Send className="w-3.5 h-3.5" /> Submit to Shariah Advisory Board
+               <Send className="w-3.5 h-3.5" /> {t('Submit to Shariah Advisory Board')}
              </button>}
-             {canSubmitToBoard && activeReview && activeReview.status === 'CHANGES_REQUESTED' && <button onClick={() => void handleSubmitToBoard()} className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black flex items-center gap-1.5 cursor-pointer"><Send className="w-3.5 h-3.5" /> Resubmit Changes</button>}
-             {canSubmitToBoard && activeReview && ['PROPOSED', 'UNDER_REVIEW'].includes(activeReview.status) && <button onClick={() => void handleRevertSubmission()} className="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-black flex items-center gap-1.5 cursor-pointer">Revert to Draft</button>}
+             {canSubmitToBoard && activeReview && activeReview.status === 'CHANGES_REQUESTED' && <button onClick={() => void handleSubmitToBoard()} className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black flex items-center gap-1.5 cursor-pointer"><Send className="w-3.5 h-3.5" /> {t('Resubmit Changes')}</button>}
+             {canSubmitToBoard && activeReview && ['PROPOSED', 'UNDER_REVIEW'].includes(activeReview.status) && <button onClick={() => void handleRevertSubmission()} className="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-black flex items-center gap-1.5 cursor-pointer">{t('Revert to Draft')}</button>}
            </div>
-           {activeReview && <p className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-3 py-2 text-[11px] text-emerald-300">Submission status: <strong>{activeReview.status}</strong>. Revision: <strong>{activeReview.revision || 1}</strong>.</p>}
+           {activeReview && <p className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-3 py-2 text-[11px] text-emerald-300">{t('Submission status:')} <strong>{activeReview.status}</strong>{t('. Revision:')} <strong>{activeReview.revision || 1}</strong>.</p>}
          </div>
       )}
     </div>

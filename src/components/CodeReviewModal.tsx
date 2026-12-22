@@ -14,12 +14,14 @@ import {
   Cpu
 } from 'lucide-react';
 import { CODE_REVIEW_FINDINGS } from '../data/initialData';
+import { useT } from '../mobile/i18n';
 
 interface CodeReviewModalProps {
   onClose: () => void;
 }
 
 export const CodeReviewModal: React.FC<CodeReviewModalProps> = ({ onClose }) => {
+  const { t } = useT();
   return (
     <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-md z-50 flex items-center justify-center p-4">
       <div className="bg-white dark:bg-slate-800 rounded-3xl max-w-4xl w-full p-6 md:p-8 space-y-6 shadow-2xl border border-slate-200 dark:border-slate-700 max-h-[92vh] overflow-y-auto">
@@ -32,10 +34,10 @@ export const CodeReviewModal: React.FC<CodeReviewModalProps> = ({ onClose }) => 
             </div>
             <div>
               <span className="text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-2.5 py-0.5 rounded-full border border-emerald-500/20 uppercase tracking-wider">
-                Full Technical Audit
+                {t('Full Technical Audit')}
               </span>
               <h2 className="text-2xl font-black text-slate-900 dark:text-white mt-1">
-                Wealth Pooling Codebase & Architecture Review
+                {t('Wealth Pooling Codebase & Architecture Review')}
               </h2>
             </div>
           </div>
@@ -52,10 +54,10 @@ export const CodeReviewModal: React.FC<CodeReviewModalProps> = ({ onClose }) => 
         <div className="bg-linear-to-r from-emerald-500/10 via-emerald-500/5 to-transparent p-5 rounded-2xl border border-emerald-500/20 space-y-2">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-            <h3 className="font-extrabold text-slate-900 dark:text-white text-base">Executive Code Review Summary</h3>
+            <h3 className="font-extrabold text-slate-900 dark:text-white text-base">{t('Executive Code Review Summary')}</h3>
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-             The provided <strong>Wealth Pooling</strong> monorepo codebase displays high architectural maturity. It successfully combines a modern Next.js 16 SSR/App Router frontend, a NestJS micro-module API backend, Turborepo package orchestration, and AAOIFI-compliant Shariah smart contract governance with 100% RTL and multi-language support across all 9 D-8 nations.
+             {t('The provided')} <strong>{t('Wealth Pooling')}</strong> {t('monorepo codebase displays high architectural maturity. It successfully combines a modern Next.js 16 SSR/App Router frontend, a NestJS micro-module API backend, Turborepo package orchestration, and AAOIFI-compliant Shariah smart contract governance with 100% RTL and multi-language support across all 9 D-8 nations.')}
           </p>
         </div>
 
@@ -67,7 +69,7 @@ export const CodeReviewModal: React.FC<CodeReviewModalProps> = ({ onClose }) => 
               <div className="flex justify-between items-center">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-5 h-5 text-emerald-500" />
-                  <h4 className="font-extrabold text-base text-slate-900 dark:text-white">{section.title}</h4>
+                  <h4 className="font-extrabold text-base text-slate-900 dark:text-white">{t(section.title)}</h4>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -86,7 +88,7 @@ export const CodeReviewModal: React.FC<CodeReviewModalProps> = ({ onClose }) => 
                 {/* Strengths */}
                 <div className="bg-white dark:bg-slate-800 p-3.5 rounded-xl border border-slate-200/60 dark:border-slate-700/60 space-y-2">
                   <span className="font-extrabold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 uppercase text-[10px] tracking-wider">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Strengths
+                    <CheckCircle2 className="w-3.5 h-3.5" /> {t('Strengths')}
                   </span>
                   <ul className="space-y-1 text-slate-600 dark:text-slate-300 list-disc list-inside">
                     {section.strengths.map((str, idx) => (
@@ -98,7 +100,7 @@ export const CodeReviewModal: React.FC<CodeReviewModalProps> = ({ onClose }) => 
                 {/* Recommendations */}
                 <div className="bg-white dark:bg-slate-800 p-3.5 rounded-xl border border-slate-200/60 dark:border-slate-700/60 space-y-2">
                   <span className="font-extrabold text-amber-600 dark:text-amber-400 flex items-center gap-1.5 uppercase text-[10px] tracking-wider">
-                    <Lightbulb className="w-3.5 h-3.5" /> Recommendations
+                    <Lightbulb className="w-3.5 h-3.5" /> {t('Recommendations')}
                   </span>
                   <ul className="space-y-1 text-slate-600 dark:text-slate-300 list-disc list-inside">
                     {section.recommendations.map((rec, idx) => (
@@ -119,7 +121,7 @@ export const CodeReviewModal: React.FC<CodeReviewModalProps> = ({ onClose }) => 
             onClick={onClose}
             className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-bold text-white shadow-md shadow-emerald-600/20 cursor-pointer"
           >
-            Close Code Review
+            {t('Close Code Review')}
           </button>
         </div>
 

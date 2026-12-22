@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Info, Lightbulb, Sparkles } from 'lucide-react';
 import { apiClient, apiErrorMessage, AssetStructuringGuidance, BackendAiRun, PartnershipAkad, ProjectAssetNeed } from '../services/apiClient';
 import { AKAD_LABELS, PREFERRED_AKAD_LABELS } from './partnershipLabels';
+import { useT } from '../mobile/i18n';
 
 const FIT: Record<string, { label: string; className: string }> = {
   RECOMMENDED: { label: 'Recommended', className: 'bg-emerald-500/10 text-emerald-700' },
@@ -25,6 +26,7 @@ function akadOf(value: unknown): PartnershipAkad | null {
  * (akad, indicative terms, points to watch).
  */
 export const OfferSuggestion: React.FC<{ assetId: string; need: ProjectAssetNeed; onUseAkad: (akad: PartnershipAkad) => void }> = ({ assetId, need, onUseAkad }) => {
+  const { t } = useT();
   const [guidance, setGuidance] = useState<AssetStructuringGuidance | null>(null);
   const [advice, setAdvice] = useState<BackendAiRun | null>(null);
   const [asking, setAsking] = useState(false);
@@ -57,8 +59,8 @@ export const OfferSuggestion: React.FC<{ assetId: string; need: ProjectAssetNeed
     try {
       setAdvice(await apiClient.askOfferAdvisor(need.id, assetId));
     } catch (cause) {
-      const message = apiErrorMessage(cause, 'The AI adviser is not available.');
-      setError(/plan|credit/i.test(message) ? `${message} AI suggestions come with a paid membership plan (Membership & Pricing).` : message);
+      const message = apiErrorMessage(cause, t('The AI adviser is not available.'));
+      setError(/plan|credit/i.test(message) ? `${message} ${t('AI suggestions come with a paid membership plan (Membership & Pricing).')}` : message);
     } finally {
       setAsking(false);
     }
@@ -66,16 +68,16 @@ export const OfferSuggestion: React.FC<{ assetId: string; need: ProjectAssetNeed
 
   return (
     <div className="p-3 rounded-2xl border border-amber-300/50 bg-amber-50/50 dark:bg-amber-950/10 space-y-2 text-xs">
-      <div className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5"><Lightbulb className="w-4 h-4 text-amber-500" />Suggestion for this offer</div>
+      <div className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5"><Lightbulb className="w-4 h-4 text-amber-500" />{t('Suggestion for this offer')}</div>
       {options.length > 0 && (
         <ul className="space-y-1.5">
           {options.map((option) => (
             <li key={option.contract} className="flex items-start justify-between gap-2">
               <span className="text-slate-600 dark:text-slate-300">
-                <span className={`mr-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-black ${FIT[option.fit].className}`}>{FIT[option.fit].label}</span>
-                <strong>{AKAD_LABELS[option.contract]}</strong>{option.reasons[0] ? `: ${option.reasons[0]}` : ''}
+                <span className={`mr-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-black ${FIT[option.fit].className}`}>{t(FIT[option.fit].label)}</span>
+                <strong>{t(AKAD_LABELS[option.contract])}</strong>{option.reasons[0] ? `: ${option.reasons[0]}` : ''}
               </span>
-              {option.fit !== 'NOT_SUITABLE' && <button type="button" onClick={() => onUseAkad(option.contract)} className="shrink-0 text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer">Use</button>}
+              {option.fit !== 'NOT_SUITABLE' && <button type="button" onClick={() => onUseAkad(option.contract)} className="shrink-0 text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer">{t('Use')}</button>}
             </li>
           ))}
         </ul>
@@ -83,30 +85,30 @@ export const OfferSuggestion: React.FC<{ assetId: string; need: ProjectAssetNeed
       {advice ? (
         <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-purple-200 dark:border-purple-900 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" />AI adviser</span>
+            <span className="text-[11px] font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" />{t('AI adviser')}</span>
             {aiAkad ? (
               <span className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-700 dark:text-purple-300 text-[10px] font-black">Suggests {AKAD_LABELS[aiAkad]}</span>
-                <button type="button" onClick={() => onUseAkad(aiAkad)} className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer">Use</button>
+                <span className="px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-700 dark:text-purple-300 text-[10px] font-black">{t('Suggests {akad}', { akad: t(AKAD_LABELS[aiAkad]) })}</span>
+                <button type="button" onClick={() => onUseAkad(aiAkad)} className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer">{t('Use')}</button>
               </span>
             ) : (
-              <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 text-[10px] font-black" title="The adviser could not settle on an akad from the facts given">Review required</span>
+              <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 text-[10px] font-black" title={t('The adviser could not settle on an akad from the facts given')}>{t('Review required')}</span>
             )}
           </div>
           {rationale && <p className="text-slate-700 dark:text-slate-200">{rationale}</p>}
           {termLines.length > 0 && (
             <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-slate-700 dark:text-slate-200">
-              {termLines.map(([label, value]) => <React.Fragment key={label}><dt className="font-bold text-slate-500">{label}</dt><dd>{value}</dd></React.Fragment>)}
+              {termLines.map(([label, value]) => <React.Fragment key={label}><dt className="font-bold text-slate-500">{t(label)}</dt><dd>{value}</dd></React.Fragment>)}
             </dl>
           )}
           {points.length > 0 && <ul className="list-disc pl-4 text-amber-700 dark:text-amber-300">{points.map((point) => <li key={point}>{point}</li>)}</ul>}
           {aiAkad && ruleAkad && aiAkad !== ruleAkad && (
-            <p className="flex items-start gap-1 text-[11px] text-slate-500"><Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />The adviser weighed this project's preference ({PREFERRED_AKAD_LABELS[need.preferredAkad ?? 'EITHER']}); the platform's Shariah rules recommend {AKAD_LABELS[ruleAkad]} for this asset. Either may be offered; Legal and Shariah review the final terms.</p>
+            <p className="flex items-start gap-1 text-[11px] text-slate-500"><Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />{t("The adviser weighed this project's preference ({preferred}); the platform's Shariah rules recommend {akad} for this asset. Either may be offered; Legal and Shariah review the final terms.", { preferred: t(PREFERRED_AKAD_LABELS[need.preferredAkad ?? 'EITHER']), akad: t(AKAD_LABELS[ruleAkad]) })}</p>
           )}
           <p className="text-[10px] text-slate-400">Indicative only; you and the delivery partner agree the terms, and Legal and Shariah review them.</p>
         </div>
       ) : (
-        <button type="button" disabled={asking} onClick={() => void ask()} className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"><Sparkles className="w-3.5 h-3.5" />{asking ? 'Asking the AI adviser (can take a few minutes)…' : 'Ask AI for suggested terms (20 credits)'}</button>
+        <button type="button" disabled={asking} onClick={() => void ask()} className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"><Sparkles className="w-3.5 h-3.5" />{asking ? t('Asking the AI adviser (can take a few minutes)…') : t('Ask AI for suggested terms (20 credits)')}</button>
       )}
       {error && <p className="text-[11px] font-bold text-rose-600">{error}</p>}
     </div>

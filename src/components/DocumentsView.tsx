@@ -15,6 +15,7 @@ import {
   FolderKanban
 } from 'lucide-react';
 import { SampleDataNotice } from './common/SampleDataNotice';
+import { useT } from '../mobile/i18n';
 
 interface VaultDocument {
   id: string;
@@ -27,6 +28,7 @@ interface VaultDocument {
 }
 
 export const DocumentsView: React.FC = () => {
+  const { t } = useT();
   const [documents, setDocuments] = useState<VaultDocument[]>([
     {
       id: 'DOC-101',
@@ -82,23 +84,23 @@ export const DocumentsView: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 mb-2 border border-blue-500/20">
-            Encrypted Document Vault & Compliance
+            {t('Encrypted Document Vault & Compliance')}
           </span>
           <h1 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-            Document Vault Management
+            {t('Document Vault Management')}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Securely store, verify, and share Shariah rulings, title deeds, KYC identity records, and Wasiyyah instruments.
+            {t('Securely store, verify, and share Shariah rulings, title deeds, KYC identity records, and Wasiyyah instruments.')}
           </p>
         </div>
 
         <div className="flex gap-3">
           <button
-            onClick={() => alert("Simulating secure document upload with AES-256 encryption...")}
+            onClick={() => alert(t('Simulating secure document upload with AES-256 encryption...'))}
             className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-xl shadow-md text-white bg-emerald-600 hover:bg-emerald-700 transition-colors cursor-pointer"
           >
             <Upload className="w-4 h-4" />
-            <span>Upload Document</span>
+            <span>{t('Upload Document')}</span>
           </button>
         </div>
       </div>
@@ -111,7 +113,7 @@ export const DocumentsView: React.FC = () => {
             type="text"
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
-            placeholder="Search documents by name or ID..."
+            placeholder={t('Search documents by name or ID...')}
             className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
           />
         </div>
@@ -125,7 +127,7 @@ export const DocumentsView: React.FC = () => {
                 selectedCategory === cat ? 'bg-emerald-600 text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
               }`}
             >
-              {cat}
+              {t(cat)}
             </button>
           ))}
         </div>
@@ -150,7 +152,7 @@ export const DocumentsView: React.FC = () => {
                   </span>
                   {doc.verified && (
                     <span className="text-[10px] font-bold text-emerald-600 flex items-center gap-1">
-                      <ShieldCheck className="w-3 h-3" /> Certified
+                      <ShieldCheck className="w-3 h-3" /> {t('Certified')}
                     </span>
                   )}
                 </div>
@@ -167,13 +169,13 @@ export const DocumentsView: React.FC = () => {
 
             <div className="flex items-center gap-1.5 shrink-0">
               <button 
-                onClick={() => alert(`Previewing ${doc.name}...`)}
+                onClick={() => alert(t('Previewing {name}...', { name: doc.name }))}
                 className="p-2 text-slate-400 hover:text-emerald-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
               >
                 <Eye className="w-4 h-4" />
               </button>
               <button 
-                onClick={() => alert(`Downloading ${doc.name}...`)}
+                onClick={() => alert(t('Downloading {name}...', { name: doc.name }))}
                 className="p-2 text-slate-400 hover:text-blue-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
               >
                 <Download className="w-4 h-4" />

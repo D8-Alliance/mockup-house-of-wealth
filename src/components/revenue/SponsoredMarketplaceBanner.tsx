@@ -3,12 +3,14 @@ import { Sparkles, ShieldCheck, ArrowRight, Building2, Megaphone, Info } from 'l
 import { marketplaceMonetisationService } from '../../revenue/marketplaceMonetisationService';
 import { SponsoredMarketplaceBanner as BannerType } from '../../revenue/marketplaceMonetisationTypes';
 import { PROMOTION_DISCLAIMER_TEXT } from '../../revenue/marketplaceMonetisationConfig';
+import { useT } from '../../mobile/i18n';
 
 interface SponsoredMarketplaceBannerProps {
   onExploreClick?: (category: string) => void;
 }
 
 export const SponsoredMarketplaceBanner: React.FC<SponsoredMarketplaceBannerProps> = ({ onExploreClick }) => {
+  const { t } = useT();
   const [banner, setBanner] = useState<BannerType>(
     marketplaceMonetisationService.getSponsoredMarketplaceBanner()
   );
@@ -33,16 +35,16 @@ export const SponsoredMarketplaceBanner: React.FC<SponsoredMarketplaceBannerProp
           <div className="flex items-center gap-2 flex-wrap">
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-500/20 text-blue-300 border border-blue-500/30 flex items-center gap-1">
               <Megaphone className="w-3 h-3 text-blue-400" />
-              SPONSORED MARKETPLACE
+              {t('SPONSORED MARKETPLACE')}
             </span>
             <span className="text-[11px] text-slate-300 font-semibold flex items-center gap-1.5">
               <Building2 className="w-3.5 h-3.5 text-amber-400" />
-              Sponsor: <strong className="text-white">{banner.sponsorName}</strong>
+              {t('Sponsor:')} <strong className="text-white">{banner.sponsorName}</strong>
             </span>
           </div>
 
           <h2 className="text-xl md:text-2xl font-black text-white tracking-tight">
-            {banner.title}
+            {t(banner.title)}
           </h2>
 
           <p className="text-xs text-slate-300 leading-relaxed max-w-2xl">
@@ -65,7 +67,7 @@ export const SponsoredMarketplaceBanner: React.FC<SponsoredMarketplaceBannerProp
       <div className="relative z-10 pt-3 border-t border-white/10 flex items-center justify-between text-[9.5px] text-slate-400">
         <span className="flex items-center gap-1">
           <Info className="w-3 h-3 text-amber-400" />
-          <span>Commercial Sponsorship Notice • Paid Placement via Wealth Pooling Monetisation Engine</span>
+          <span>{t('Commercial Sponsorship Notice • Paid Placement via Wealth Pooling Monetisation Engine')}</span>
         </span>
         <span className="hidden sm:inline font-mono">
           Campaign Valid: {banner.startDate} to {banner.endDate}

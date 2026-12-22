@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { AIConfidenceBadge } from '../../components/AIConfidenceBadge';
 import { PieChart, Sparkles, TrendingUp, Users } from 'lucide-react';
+import { useT } from '../../../mobile/i18n';
 
 export const AIPoolOptimizer: React.FC = () => {
+  const { t } = useT();
   const [targetCapital, setTargetCapital] = useState(10000000);
   const [minTicket, setMinTicket] = useState(5000);
   const [optimizing, setOptimizing] = useState(false);
@@ -32,19 +34,19 @@ export const AIPoolOptimizer: React.FC = () => {
         <div>
           <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-extrabold text-[10px] uppercase tracking-wider flex items-center gap-1.5 w-fit">
             <PieChart className="w-3.5 h-3.5" />
-            AI Wealth Pool Optimization Engine
+            {t('AI Wealth Pool Optimization Engine')}
           </span>
           <h2 className="text-base font-black text-slate-900 dark:text-white mt-1">
-            Pool Sizing & Investor Demand Optimizer
+            {t('Pool Sizing & Investor Demand Optimizer')}
           </h2>
           <p className="text-slate-500 text-[11px] mt-0.5">
-            Analyzes historical platform order books and investor appetite to suggest optimal tranche sizes, minimum ticket thresholds, and liquidity terms.
+            {t('Analyzes historical platform order books and investor appetite to suggest optimal tranche sizes, minimum ticket thresholds, and liquidity terms.')}
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Target Capital Target ($ USD)</label>
+            <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{t('Target Capital Target ($ USD)')}</label>
             <input
               type="number"
               value={targetCapital}
@@ -54,7 +56,7 @@ export const AIPoolOptimizer: React.FC = () => {
           </div>
 
           <div>
-            <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Proposed Minimum Ticket ($ USD)</label>
+            <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{t('Proposed Minimum Ticket ($ USD)')}</label>
             <input
               type="number"
               value={minTicket}
@@ -70,31 +72,31 @@ export const AIPoolOptimizer: React.FC = () => {
           className="px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold flex items-center gap-2 cursor-pointer"
         >
           <Sparkles className="w-4 h-4 text-emerald-200" />
-          {optimizing ? 'Calculating Demand Curve...' : 'Optimize Pool Structure'}
+          {optimizing ? t('Calculating Demand Curve...') : t('Optimize Pool Structure')}
         </button>
       </div>
 
       {result && (
         <div className="p-5 rounded-3xl bg-slate-900 text-white space-y-4">
           <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-            <h3 className="font-black text-sm text-emerald-400">Optimization Recommendations</h3>
-            <AIConfidenceBadge confidence={{ level: 'HIGH', scorePercent: 93, disclaimer: 'Optimized against current active investor profiles.' }} />
+            <h3 className="font-black text-sm text-emerald-400">{t('Optimization Recommendations')}</h3>
+            <AIConfidenceBadge confidence={{ level: 'HIGH', scorePercent: 93, disclaimer: t('Optimized against current active investor profiles.') }} />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="p-3 rounded-xl bg-slate-800 border border-slate-700">
-              <span className="text-[10px] text-slate-400 uppercase font-extrabold block">Recommended Size</span>
+              <span className="text-[10px] text-slate-400 uppercase font-extrabold block">{t('Recommended Size')}</span>
               <span className="text-xs font-bold text-white mt-1 block">{result.suggestedPoolSize}</span>
             </div>
 
             <div className="p-3 rounded-xl bg-slate-800 border border-slate-700">
-              <span className="text-[10px] text-slate-400 uppercase font-extrabold block">Recommended Min Ticket</span>
+              <span className="text-[10px] text-slate-400 uppercase font-extrabold block">{t('Recommended Min Ticket')}</span>
               <span className="text-xs font-bold text-white mt-1 block">{result.suggestedMinTicket}</span>
             </div>
           </div>
 
           <div className="space-y-1.5 pt-2">
-            <span className="text-[10px] font-extrabold uppercase text-slate-400 block">Structuring Tips</span>
+            <span className="text-[10px] font-extrabold uppercase text-slate-400 block">{t('Structuring Tips')}</span>
             <ul className="space-y-1 text-[11px] text-slate-300 list-disc list-inside">
               {result.optimizationTips.map((tip: string, idx: number) => (
                 <li key={idx}>{tip}</li>

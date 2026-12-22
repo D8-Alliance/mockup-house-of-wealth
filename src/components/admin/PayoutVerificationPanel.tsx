@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Building2, CheckCircle2, Search, ShieldCheck } from 'lucide-react';
 import { apiClient, PayoutAccountForReview } from '../../services/apiClient';
+import { useT } from '../../mobile/i18n';
 
 /**
  * Settlement review of payout bank accounts. New accounts start "Awaiting verification" and
@@ -8,6 +9,7 @@ import { apiClient, PayoutAccountForReview } from '../../services/apiClient';
  * verifies their own account (the server refuses it). Only masked numbers are shown here.
  */
 export const PayoutVerificationPanel: React.FC = () => {
+  const { t } = useT();
   const [accounts, setAccounts] = useState<PayoutAccountForReview[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -22,7 +24,7 @@ export const PayoutVerificationPanel: React.FC = () => {
     apiClient.getPayoutAccountsForReview()
       // Removed accounts stay on record for past payouts but need no review.
       .then(rows => setAccounts(rows.filter(row => row.status !== 'REMOVED')))
-      .catch(err => setError(err instanceof Error ? err.message : 'Failed to load payout accounts.'))
+      .catch(err => setError(err instanceof Error ? err.message : t('Failed to load payout accounts.')))
       .finally(() => setLoading(false));
   };
 
@@ -35,7 +37,7 @@ export const PayoutVerificationPanel: React.FC = () => {
       await apiClient.verifyPayoutAccount(account.id);
       refresh();
     } catch (err) {
-      setRowError({ id: account.id, message: err instanceof Error ? err.message : 'Failed to verify the account.' });
+      setRowError({ id: account.id, message: err instanceof Error ? err.message : t('Failed to verify the account.') });
     } finally {
       setVerifyingId(null);
     }
@@ -53,22 +55,22 @@ export const PayoutVerificationPanel: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-800 p-6 rounded-3xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm">
         <div>
           <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-            Settlement
+            {t('Settlement')}
           </span>
-          <h2 className="text-xl font-black text-slate-900 dark:text-white mt-1">Payout Account Verification</h2>
+          <h2 className="text-xl font-black text-slate-900 dark:text-white mt-1">{t('Payout Account Verification')}</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 max-w-2xl">
-            Check each new bank account with the bank before verifying it. Money is only paid into verified accounts, and you cannot verify your own.
+            {t('Check each new bank account with the bank before verifying it. Money is only paid into verified accounts, and you cannot verify your own.')}
           </p>
         </div>
         <div className="shrink-0 text-right">
-          <span className="text-xs font-bold text-slate-400 block mb-1">Awaiting verification</span>
+          <span className="text-xs font-bold text-slate-400 block mb-1">{t('Awaiting verification')}</span>
           <span className="text-3xl font-black text-amber-600 dark:text-amber-400">{pendingCount}</span>
         </div>
       </div>
 
       <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
         <div className="flex gap-2 text-xs font-bold">
-          {([['PENDING_VERIFICATION', 'Awaiting verification'], ['VERIFIED', 'Verified'], ['ALL', 'All']] as const).map(([key, label]) => (
+          {([['PENDING_VERIFICATION', t('Awaiting verification')], ['VERIFIED', t('Verified')], ['ALL', t('All')]] as const).map(([key, label]) => (
             <button
               key={key}
               type="button"
@@ -84,7 +86,7 @@ export const PayoutVerificationPanel: React.FC = () => {
           <input
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            placeholder="Search owner, bank or holder…"
+            placeholder={t('Search owner, bank or holder…')}
             className="w-full pl-9 pr-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
           />
         </div>
@@ -96,35 +98,35 @@ export const PayoutVerificationPanel: React.FC = () => {
         <table className="w-full text-xs">
           <thead className="text-left text-slate-400 bg-slate-50 dark:bg-slate-900/40">
             <tr>
-              <th className="p-3.5">Owner</th>
-              <th className="p-3.5">Bank</th>
-              <th className="p-3.5">Account</th>
-              <th className="p-3.5">Holder</th>
-              <th className="p-3.5">Added</th>
-              <th className="p-3.5">Status</th>
-              <th className="p-3.5 text-right">Action</th>
+              <th className="p-3.5">{t('Owner')}</th>
+              <th className="p-3.5">{t('Bank')}</th>
+              <th className="p-3.5">{t('Account')}</th>
+              <th className="p-3.5">{t('Holder')}</th>
+              <th className="p-3.5">{t('Added')}</th>
+              <th className="p-3.5">{t('Status')}</th>
+              <th className="p-3.5 text-right">{t('Action')}</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={7} className="p-6 text-center text-slate-500">Loading…</td></tr>
+              <tr><td colSpan={7} className="p-6 text-center text-slate-500">{t('Loading…')}</td></tr>
             ) : shown.length === 0 ? (
-              <tr><td colSpan={7} className="p-6 text-center text-slate-500">No payout accounts here.</td></tr>
+              <tr><td colSpan={7} className="p-6 text-center text-slate-500">{t('No payout accounts here.')}</td></tr>
             ) : shown.map(a => (
               <tr key={a.id} className="border-t border-slate-100 dark:border-slate-700/60 align-top">
                 <td className="p-3.5 font-bold text-slate-900 dark:text-white">{a.ownerName || a.ownerUserId}</td>
                 <td className="p-3.5"><span className="flex items-center gap-1.5"><Building2 className="w-3.5 h-3.5 text-emerald-500" />{a.provider}</span></td>
                 <td className="p-3.5 font-mono">
                   {a.maskedReference || '—'}
-                  <span className="block text-[10px] text-slate-400 font-sans">{a.destinationType === 'DUITNOW_PROXY' ? 'DuitNow' : 'Bank account'}{a.currency ? ` · ${a.currency}` : ''}</span>
+                  <span className="block text-[10px] text-slate-400 font-sans">{a.destinationType === 'DUITNOW_PROXY' ? 'DuitNow' : t('Bank account')}{a.currency ? ` · ${a.currency}` : ''}</span>
                 </td>
                 <td className="p-3.5">{a.accountHolder || '—'}</td>
                 <td className="p-3.5 text-slate-500">{new Date(a.createdAt).toLocaleString()}</td>
                 <td className="p-3.5">
                   {a.status === 'VERIFIED' ? (
-                    <span className="flex items-center gap-1 font-bold text-emerald-600"><ShieldCheck className="w-3.5 h-3.5" />Verified{a.verifiedByName ? ` by ${a.verifiedByName}` : ''}</span>
+                    <span className="flex items-center gap-1 font-bold text-emerald-600"><ShieldCheck className="w-3.5 h-3.5" />{a.verifiedByName ? t('Verified by {name}', { name: a.verifiedByName }) : t('Verified')}</span>
                   ) : (
-                    <span className="font-bold px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-600">Awaiting verification</span>
+                    <span className="font-bold px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-600">{t('Awaiting verification')}</span>
                   )}
                 </td>
                 <td className="p-3.5 text-right">
@@ -136,7 +138,7 @@ export const PayoutVerificationPanel: React.FC = () => {
                       className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold inline-flex items-center gap-1 disabled:opacity-50"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      {verifyingId === a.id ? 'Verifying…' : 'Verify'}
+                      {verifyingId === a.id ? t('Verifying…') : t('Verify')}
                     </button>
                   )}
                   {rowError?.id === a.id && <p className="mt-1 text-[11px] font-semibold text-red-600 max-w-56 ml-auto">{rowError.message}</p>}

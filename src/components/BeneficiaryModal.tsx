@@ -18,6 +18,7 @@ import { BeneficiaryItem } from '../types';
 import { authService } from '../auth/services/authService';
 import { phoneFormatFor } from '../countryNodes/countryPhone';
 import { EstateFramework, estateRuleError, hasOwnerSetShare, heirConsentReason, TYPES_BY_FRAMEWORK } from '../beneficiaries/estateRules';
+import { useT } from '../mobile/i18n';
 
 interface BeneficiaryModalProps {
   beneficiary: BeneficiaryItem | null; // null for Create
@@ -57,6 +58,7 @@ export const BeneficiaryModal: React.FC<BeneficiaryModalProps> = ({
   framework,
   others
 }) => {
+  const { t } = useT();
   const isEditing = !!beneficiary;
 
   const [name, setName] = useState(beneficiary?.name || '');
@@ -83,12 +85,12 @@ export const BeneficiaryModal: React.FC<BeneficiaryModalProps> = ({
     setErrorMsg(null);
 
     if (!name.trim()) {
-      setErrorMsg('Please enter beneficiary or institution name.');
+      setErrorMsg(t('Please enter beneficiary or institution name.'));
       return;
     }
 
     if (ownerSetsShare && (allocationPercent <= 0 || allocationPercent > 100)) {
-      setErrorMsg('Allocation percentage must be between 1% and 100%.');
+      setErrorMsg(t('Allocation percentage must be between 1% and 100%.'));
       return;
     }
 
@@ -103,15 +105,15 @@ export const BeneficiaryModal: React.FC<BeneficiaryModalProps> = ({
     // and the donor must make the offer (ijab) knowingly.
     if (isHibah) {
       if (!email.trim()) {
-        setErrorMsg('Hibah Amanah needs the recipient’s email address, so they can accept the hibah (qabul).');
+        setErrorMsg(t('Hibah Amanah needs the recipient’s email address, so they can accept the hibah (qabul).'));
         return;
       }
       if (!identityNumber.trim() && !beneficiary?.identityNumberMasked) {
-        setErrorMsg('Hibah Amanah needs the recipient’s national ID or passport number.');
+        setErrorMsg(t('Hibah Amanah needs the recipient’s national ID or passport number.'));
         return;
       }
       if (!ijabConfirmed) {
-        setErrorMsg('Please confirm the hibah offer (ijab) to continue.');
+        setErrorMsg(t('Please confirm the hibah offer (ijab) to continue.'));
         return;
       }
     }
@@ -138,7 +140,7 @@ export const BeneficiaryModal: React.FC<BeneficiaryModalProps> = ({
     try {
       await onSave(savedItem);
     } catch (cause) {
-      setErrorMsg(cause instanceof Error ? cause.message : 'The beneficiary was not saved.');
+      setErrorMsg(cause instanceof Error ? cause.message : t('The beneficiary was not saved.'));
       return;
     }
     onClose();
@@ -156,10 +158,10 @@ export const BeneficiaryModal: React.FC<BeneficiaryModalProps> = ({
             </div>
             <div>
               <h2 className="text-xl font-black text-slate-900 dark:text-white">
-                {isEditing ? 'Edit Beneficiary & Wasiyyah' : 'Add New Beneficiary'}
+                {isEditing ? t('Edit Beneficiary & Wasiyyah') : t('Add New Beneficiary')}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Define profit distribution, Wasiyyah (will), Hibah Amanah, or Waqf allocation
+                {t('Define profit distribution, Wasiyyah (will), Hibah Amanah, or Waqf allocation')}
               </p>
             </div>
           </div>
@@ -177,14 +179,14 @@ export const BeneficiaryModal: React.FC<BeneficiaryModalProps> = ({
           {/* Beneficiary Name */}
           <div>
             <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1.5">
-              Beneficiary Name / Institution
+              {t('Beneficiary Name / Institution')}
             </label>
             <input 
               type="text"
               required
               value={name}
               onChange={e => setName(e.target.value)}
-              placeholder="e.g. Fatima Al-Mansoor or Al-Hidayah Waqf"
+              placeholder={t('e.g. Fatima Al-Mansoor or Al-Hidayah Waqf')}
               className="w-full px-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
           </div>
@@ -193,7 +195,7 @@ export const BeneficiaryModal: React.FC<BeneficiaryModalProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1.5">
-                Relationship
+                {t('Relationship')}
               </label>
               <select
                 value={relation}
@@ -201,14 +203,14 @@ export const BeneficiaryModal: React.FC<BeneficiaryModalProps> = ({
                 className="w-full px-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
               >
                 {RELATIONS.map(r => (
-                  <option key={r} value={r}>{r}</option>
+                  <option key={r} value={r}>{t(r)}</option>
                 ))}
               </select>
             </div>
 
             <div>
               <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1.5">
-                Distribution Purpose
+                {t('Distribution Purpose')}
               </label>
               <select
                 value={distributionType}
@@ -216,7 +218,7 @@ export const BeneficiaryModal: React.FC<BeneficiaryModalProps> = ({
                 className="w-full px-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
               >
                 {distributionTypes.map(d => (
-                  <option key={d} value={d}>{d}</option>
+                  <option key={d} value={d}>{t(d)}</option>
                 ))}
               </select>
             </div>
@@ -225,14 +227,14 @@ export const BeneficiaryModal: React.FC<BeneficiaryModalProps> = ({
           {/* Allocation Percentage Slider/Input (not for a faraid heir, whose share is fixed by law) */}
           {!ownerSetsShare ? (
             <p className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700/60 text-[11px] text-slate-600 dark:text-slate-300">
-              <strong>Share fixed by faraid.</strong> A faraid heir&rsquo;s share is set by Islamic law and confirmed by the Syariah court&rsquo;s faraid certificate, so you do not choose a percentage. Listing the heir here helps the estate officer reach them.
+              <strong>{t('Share fixed by faraid.')}</strong> A faraid heir&rsquo;s share is set by Islamic law and confirmed by the Syariah court&rsquo;s faraid certificate, so you do not choose a percentage. Listing the heir here helps the estate officer reach them.
             </p>
           ) : (
           <div className="p-4 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-700/60 space-y-2">
             <div className="flex justify-between items-center">
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                 <Percent className="w-3.5 h-3.5 text-emerald-500" />
-                <span>Allocation Percentage</span>
+                <span>{t('Allocation Percentage')}</span>
               </label>
               <span className="text-sm font-black text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-lg">
                 {allocationPercent}%
@@ -248,7 +250,7 @@ export const BeneficiaryModal: React.FC<BeneficiaryModalProps> = ({
               className="w-full accent-emerald-600 cursor-pointer"
             />
             <p className="text-[11px] text-slate-400">
-              {distributionType === 'Wasiyyah' ? 'Share of your estate. All wasiyyah together may not exceed one-third (33.33%).' : distributionType === 'Hibah Amanah' ? 'Share of your investments given by hibah.' : 'Share of the returns or estate for this beneficiary.'}
+              {distributionType === 'Wasiyyah' ? t('Share of your estate. All wasiyyah together may not exceed one-third (33.33%).') : distributionType === 'Hibah Amanah' ? t('Share of your investments given by hibah.') : t('Share of the returns or estate for this beneficiary.')}
             </p>
           </div>
           )}
@@ -257,20 +259,20 @@ export const BeneficiaryModal: React.FC<BeneficiaryModalProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1.5">
-                Email Address
+                {t('Email Address')}
               </label>
               <input 
                 type="email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
-                placeholder="name@domain.com"
+                placeholder={t('name@domain.com')}
                 className="w-full px-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
 
             <div>
               <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1.5">
-                Phone Number
+                {t('Phone Number')}
               </label>
               <input 
                 type="tel"
@@ -285,13 +287,13 @@ export const BeneficiaryModal: React.FC<BeneficiaryModalProps> = ({
           {/* Identity Number / Waqf Reg Code */}
           <div>
             <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1.5">
-              National ID / Passport / Registration Code
+              {t('National ID / Passport / Registration Code')}
             </label>
             <input 
               type="text"
               value={identityNumber}
               onChange={e => setIdentityNumber(e.target.value)}
-              placeholder={beneficiary?.identityNumberMasked ? `Saved (${beneficiary.identityNumberMasked}); type to replace` : 'e.g. 784-1988-1234567-1 or WAQF-REG-2024'}
+              placeholder={beneficiary?.identityNumberMasked ? t('Saved ({masked}); type to replace', { masked: beneficiary.identityNumberMasked }) : t('e.g. 784-1988-1234567-1 or WAQF-REG-2024')}
               className="w-full px-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
           </div>
@@ -299,7 +301,7 @@ export const BeneficiaryModal: React.FC<BeneficiaryModalProps> = ({
           {/* Preferred Payout Method */}
           <div>
             <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1.5">
-              Preferred Payout Channel
+              {t('Preferred Payout Channel')}
             </label>
             <select
               value={payoutMethod}
@@ -307,7 +309,7 @@ export const BeneficiaryModal: React.FC<BeneficiaryModalProps> = ({
               className="w-full px-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
             >
               {PAYOUT_METHODS.map(m => (
-                <option key={m} value={m}>{m}</option>
+                <option key={m} value={m}>{t(m)}</option>
               ))}
             </select>
           </div>
@@ -317,15 +319,15 @@ export const BeneficiaryModal: React.FC<BeneficiaryModalProps> = ({
             <div className="p-4 rounded-2xl border border-emerald-500/30 bg-emerald-50/60 dark:bg-emerald-950/20 space-y-3">
               <div className="flex items-center gap-2">
                 <FileText className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                <span className="text-xs font-black text-slate-900 dark:text-white">Hibah Amanah akad (contract)</span>
+                <span className="text-xs font-black text-slate-900 dark:text-white">{t('Hibah Amanah akad (contract)')}</span>
               </div>
               <ol className="list-decimal pl-4 space-y-1.5 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                <li><strong>Offer (ijab):</strong> you, the donor (penghibah), give the share above to the recipient (penerima hibah) voluntarily and without any payment in return.</li>
-                <li><strong>Acceptance (qabul):</strong> the hibah takes effect only after the recipient accepts it. They will be asked to accept using the email address above.</li>
-                <li><strong>Trust (amanah):</strong> the share is held in trust for the recipient, and passes to them on the terms of the hibah trust deed (for example, on the donor&rsquo;s death).</li>
-                <li><strong>Conditions:</strong> the donor is of age and of sound mind, the gifted share is identified, and the recipient is identified by name and ID number.</li>
+                <li><strong>{t('Offer (ijab):')}</strong> {t('you, the donor (penghibah), give the share above to the recipient (penerima hibah) voluntarily and without any payment in return.')}</li>
+                <li><strong>{t('Acceptance (qabul):')}</strong> {t('the hibah takes effect only after the recipient accepts it. They will be asked to accept using the email address above.')}</li>
+                <li><strong>{t('Trust (amanah):')}</strong> the share is held in trust for the recipient, and passes to them on the terms of the hibah trust deed (for example, on the donor&rsquo;s death).</li>
+                <li><strong>{t('Conditions:')}</strong> {t('the donor is of age and of sound mind, the gifted share is identified, and the recipient is identified by name and ID number.')}</li>
               </ol>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400">The final akad and trust deed are subject to review by the Shariah adviser and the appointed trustee.</p>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400">{t('The final akad and trust deed are subject to review by the Shariah adviser and the appointed trustee.')}</p>
               <label className="flex items-start gap-2 cursor-pointer">
                 <input
                   type="checkbox"
@@ -335,11 +337,11 @@ export const BeneficiaryModal: React.FC<BeneficiaryModalProps> = ({
                   className="mt-0.5 w-4 h-4 accent-emerald-600"
                 />
                 <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200">
-                  I make this offer of hibah (ijab) voluntarily, and I confirm that I am of age and of sound mind.
+                  {t('I make this offer of hibah (ijab) voluntarily, and I confirm that I am of age and of sound mind.')}
                 </span>
               </label>
               <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
-                Recipient&rsquo;s acceptance (qabul): {beneficiary?.hibahAkad?.qabulStatus ?? 'Awaiting acceptance'}
+                Recipient&rsquo;s acceptance (qabul): {beneficiary?.hibahAkad?.qabulStatus ?? t('Awaiting acceptance')}
               </p>
             </div>
           )}
@@ -347,10 +349,10 @@ export const BeneficiaryModal: React.FC<BeneficiaryModalProps> = ({
           {/* Wasiyyah that needs the other heirs' consent after death */}
           {consentReason && (
             <div className="p-4 rounded-2xl border border-amber-500/30 bg-amber-50/60 dark:bg-amber-950/20 space-y-2">
-              <p className="text-[11px] text-amber-800 dark:text-amber-200">{consentReason} Without their consent this part follows faraid. The estate officer records each heir's answer after your death.</p>
+              <p className="text-[11px] text-amber-800 dark:text-amber-200">{t('{consentReason} Without their consent this part follows faraid. The estate officer records each heir\'s answer after your death.', { consentReason })}</p>
               <label className="flex items-start gap-2 cursor-pointer">
                 <input type="checkbox" checked={heirConsentAck} onChange={e => setHeirConsentAck(e.target.checked)} className="mt-0.5 w-4 h-4 accent-amber-600" />
-                <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200">I understand this wasiyyah holds only if the other heirs agree after my death.</span>
+                <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200">{t('I understand this wasiyyah holds only if the other heirs agree after my death.')}</span>
               </label>
             </div>
           )}
@@ -362,10 +364,10 @@ export const BeneficiaryModal: React.FC<BeneficiaryModalProps> = ({
                 <Star className="w-4 h-4 text-amber-500" />
                 <div>
                   <span className="text-xs font-extrabold text-slate-800 dark:text-slate-200 block">
-                    Set as Primary Beneficiary
+                    {t('Set as Primary Beneficiary')}
                   </span>
                   <span className="text-[10px] text-slate-400 block">
-                    First priority recipient for automated distribution runs
+                    {t('First priority recipient for automated distribution runs')}
                   </span>
                 </div>
               </div>
@@ -392,14 +394,14 @@ export const BeneficiaryModal: React.FC<BeneficiaryModalProps> = ({
               onClick={onClose}
               className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 cursor-pointer"
             >
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               type="submit"
               className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-emerald-600/20 flex items-center gap-1.5 cursor-pointer"
             >
               <Check className="w-4 h-4" />
-              <span>{isEditing ? 'Update Beneficiary' : 'Add Beneficiary'}</span>
+              <span>{isEditing ? t('Update Beneficiary') : t('Add Beneficiary')}</span>
             </button>
           </div>
 

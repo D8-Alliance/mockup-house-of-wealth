@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Archive, CheckCircle2, ChevronDown, ChevronRight, Loader2, RefreshCw, Sparkles, XCircle, Zap } from 'lucide-react';
 import { apiClient, apiErrorMessage, BackendPreparedAnswer, PreparedAnswerStatus } from '../../services/apiClient';
 import { useRBAC } from '../../rbac/RBACContext';
+import { useT } from '../../mobile/i18n';
 
 /**
  * Prepared answers: a knowledge-base answer generated once by the model, approved by a second manager, then served
@@ -41,6 +42,7 @@ const lines = (text: string) => text.split('\n').map((line) => line.trim()).filt
 const pageLabel = (start: number | null, end: number | null) => (start ? (end && end !== start ? `pp. ${start}–${end}` : `p. ${start}`) : '');
 
 export const AIPreparedAnswers: React.FC = () => {
+  const { t } = useT();
   const { currentUserId } = useRBAC();
   const [answers, setAnswers] = useState<BackendPreparedAnswer[]>([]);
   const [filter, setFilter] = useState<PreparedAnswerStatus | ''>('');
@@ -58,7 +60,7 @@ export const AIPreparedAnswers: React.FC = () => {
     try {
       setAnswers(await apiClient.listPreparedAnswers());
     } catch (cause) {
-      setError(apiErrorMessage(cause, 'Prepared answers could not be loaded.'));
+      setError(apiErrorMessage(cause, t('Prepared answers could not be loaded.')));
     }
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -69,10 +71,10 @@ export const AIPreparedAnswers: React.FC = () => {
     setMessage('');
     try {
       await action();
-      setMessage(done);
+      setMessage(t(done));
       await load();
     } catch (cause) {
-      setError(apiErrorMessage(cause, 'The action failed.'));
+      setError(apiErrorMessage(cause, t('The action failed.')));
     } finally {
       setBusy(null);
     }
@@ -87,17 +89,17 @@ export const AIPreparedAnswers: React.FC = () => {
   // One question at a time: each takes a model run (15 s to 2 minutes on a CPU model).
   const prepareSuggested = async () => {
     const pending = SUGGESTED.filter((item) => !answers.some((answer) => answer.status !== 'RETIRED' && sameQuestion(answer.question, item.question)));
-    if (!pending.length) { setMessage('Every suggested question already has an answer.'); return; }
+    if (!pending.length) { setMessage(t('Every suggested question already has an answer.')); return; }
     setBusy('suggested');
     setError('');
     setMessage('');
     const skipped: string[] = [];
     for (const [index, item] of pending.entries()) {
-      setProgress(`Preparing ${index + 1} of ${pending.length}: ${item.question}`);
+      setProgress(t('Preparing {index} of {total}: {question}', { index: index + 1, total: pending.length, question: item.question }));
       try {
         await apiClient.prepareAnswer(item);
       } catch (cause) {
-        skipped.push(`${item.question}: ${apiErrorMessage(cause, 'failed')}`);
+        skipped.push(`${item.question}: ${apiErrorMessage(cause, t('failed'))}`);
       }
       await load();
     }
@@ -112,16 +114,16 @@ export const AIPreparedAnswers: React.FC = () => {
   return (
     <div className="space-y-6">
       <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-        <h2 className="flex items-center gap-2 font-black text-slate-900 dark:text-white"><Zap className="h-5 w-5 text-sky-500" />Prepared Answers</h2>
+        <h2 className="flex items-center gap-2 font-black text-slate-900 dark:text-white"><Zap className="h-5 w-5 text-sky-500" />{t('Prepared Answers')}</h2>
         <p className="mt-1 text-xs text-slate-500">
-          Common questions answered once by the AI from approved knowledge-base documents, with their citations. After another manager approves an answer, the chat gives it at once, with no credits, to anyone who asks the same or a very similar question. If a cited document is superseded or withdrawn, the answer stops being used until it is prepared again.
+          {t('Common questions answered once by the AI from approved knowledge-base documents, with their citations. After another manager approves an answer, the chat gives it at once, with no credits, to anyone who asks the same or a very similar question. If a cited document is superseded or withdrawn, the answer stops being used until it is prepared again.')}
         </p>
 
         <div className="mt-4 grid gap-3 md:grid-cols-2">
-          <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Question
-            <input value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={300} placeholder="Apa itu zakat dan bagaimana ia dikira?" className={`mt-1 w-full ${inputClass}`} />
+          <label className="text-xs font-bold text-slate-600 dark:text-slate-300">{t('Question')}
+            <input value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={300} placeholder={t('Apa itu zakat dan bagaimana ia dikira?')} className={`mt-1 w-full ${inputClass}`} />
           </label>
-          <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Other ways people ask it (one per line)
+          <label className="text-xs font-bold text-slate-600 dark:text-slate-300">{t('Other ways people ask it (one per line)')}
             <textarea value={alternatives} onChange={(event) => setAlternatives(event.target.value)} rows={2} placeholder={'Explain about zakat\nWhat is zakat?'} className={`mt-1 w-full ${inputClass}`} />
           </label>
         </div>
@@ -132,7 +134,7 @@ export const AIPreparedAnswers: React.FC = () => {
           <button onClick={() => void prepareSuggested()} disabled={!!busy} className="inline-flex items-center gap-1.5 rounded-xl border border-sky-300 px-4 py-2 text-sm font-bold text-sky-700 disabled:opacity-50 dark:text-sky-300">
             {busy === 'suggested' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}Prepare {SUGGESTED.length} common questions
           </button>
-          {busy && <span className="text-xs text-slate-500">{progress || 'The AI is answering from the knowledge base; this can take up to two minutes.'}</span>}
+          {busy && <span className="text-xs text-slate-500">{progress || t('The AI is answering from the knowledge base; this can take up to two minutes.')}</span>}
         </div>
         {message && <p className="mt-3 whitespace-pre-wrap rounded-xl bg-emerald-50 p-3 text-xs text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">{message}</p>}
         {error && <p role="alert" className="mt-3 flex items-start gap-1.5 rounded-xl bg-rose-50 p-3 text-xs font-semibold text-rose-700"><AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{error}</p>}
@@ -148,7 +150,7 @@ export const AIPreparedAnswers: React.FC = () => {
         </div>
 
         <div className="mt-4 space-y-4">
-          {!shown.length && <p className="text-xs text-slate-500">No prepared answers{filter ? ` with status ${filter}` : ''} yet.</p>}
+          {!shown.length && <p className="text-xs text-slate-500">{filter ? t('No prepared answers with status {filter} yet.', { filter }) : t('No prepared answers yet.')}</p>}
           {shown.map((answer) => {
             const mine = answer.createdBy === currentUserId;
             const alternativesText = editing[answer.id] ?? (answer.alternatives ?? []).join('\n');
@@ -159,12 +161,12 @@ export const AIPreparedAnswers: React.FC = () => {
                   <span className={`rounded-full px-2 py-0.5 text-[10px] font-black ${STATUS_STYLE[answer.status]}`}>{answer.status}</span>
                 </div>
                 <p className="mt-0.5 text-[11px] text-slate-500">
-                  {GROUNDING_LABEL[answer.groundingStatus] ?? answer.groundingStatus} · {answer.citations.length} source(s)
-                  {answer.status === 'APPROVED' ? ` · used ${answer.timesServed} time(s)` : ''}
-                  {answer.reviewComment ? ` · Review: ${answer.reviewComment}` : ''}
+                  {t(GROUNDING_LABEL[answer.groundingStatus] ?? answer.groundingStatus)} · {t('{count} source(s)', { count: answer.citations.length })}
+                  {answer.status === 'APPROVED' ? ` · ${t('used {count} time(s)', { count: answer.timesServed })}` : ''}
+                  {answer.reviewComment ? ` · ${t('Review:')} ${answer.reviewComment}` : ''}
                 </p>
                 {!!answer.outdatedDocuments?.length && (
-                  <p className="mt-2 rounded-lg bg-amber-50 p-2 font-semibold text-amber-800">Not used by the chat: {answer.outdatedDocuments.join(', ')} is no longer approved and current. {answer.status === 'APPROVED' ? 'Retire this answer and prepare it again.' : 'Prepare it again.'}</p>
+                  <p className="mt-2 rounded-lg bg-amber-50 p-2 font-semibold text-amber-800">Not used by the chat: {answer.outdatedDocuments.join(', ')} is no longer approved and current. {answer.status === 'APPROVED' ? t('Retire this answer and prepare it again.') : t('Prepare it again.')}</p>
                 )}
                 <p className="mt-3 whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-slate-800 dark:bg-slate-900 dark:text-slate-100">{answer.answer}</p>
 
@@ -183,21 +185,21 @@ export const AIPreparedAnswers: React.FC = () => {
                   </ol>
                 )}
 
-                <label className="mt-3 block font-bold text-slate-600 dark:text-slate-300">Other ways people ask it (one per line)
+                <label className="mt-3 block font-bold text-slate-600 dark:text-slate-300">{t('Other ways people ask it (one per line)')}
                   <textarea value={alternativesText} onChange={(event) => setEditing((current) => ({ ...current, [answer.id]: event.target.value }))} rows={2} disabled={answer.status === 'RETIRED'} className={`mt-1 w-full ${inputClass}`} />
                 </label>
                 {editing[answer.id] !== undefined && (
-                  <button onClick={() => void run(answer.id, async () => { await apiClient.updatePreparedAnswer(answer.id, { alternatives: lines(alternativesText) }); setEditing(({ [answer.id]: _, ...rest }) => rest); }, 'Phrasings saved.')} disabled={!!busy} className="mt-1 rounded-xl bg-slate-900 px-3 py-1.5 font-bold text-white disabled:opacity-50">Save phrasings</button>
+                  <button onClick={() => void run(answer.id, async () => { await apiClient.updatePreparedAnswer(answer.id, { alternatives: lines(alternativesText) }); setEditing(({ [answer.id]: _, ...rest }) => rest); }, 'Phrasings saved.')} disabled={!!busy} className="mt-1 rounded-xl bg-slate-900 px-3 py-1.5 font-bold text-white disabled:opacity-50">{t('Save phrasings')}</button>
                 )}
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   {answer.status !== 'RETIRED' && answer.status !== 'APPROVED' && (
-                    <input value={comment[answer.id] || ''} onChange={(event) => setComment((current) => ({ ...current, [answer.id]: event.target.value }))} placeholder="Review comment (optional)" className={`min-w-0 flex-1 ${inputClass}`} />
+                    <input value={comment[answer.id] || ''} onChange={(event) => setComment((current) => ({ ...current, [answer.id]: event.target.value }))} placeholder={t('Review comment (optional)')} className={`min-w-0 flex-1 ${inputClass}`} />
                   )}
                   {answer.status === 'DRAFT' && (
                     <>
-                      <button onClick={() => void run(answer.id, () => apiClient.reviewPreparedAnswer(answer.id, { decision: 'APPROVED', comment: comment[answer.id] }), 'Approved. The chat now uses this answer.')} disabled={!!busy || mine} title={mine ? 'You prepared this answer; another manager must approve it.' : undefined} className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 font-bold text-white disabled:opacity-50"><CheckCircle2 className="h-3.5 w-3.5" />Approve</button>
-                      <button onClick={() => void run(answer.id, () => apiClient.reviewPreparedAnswer(answer.id, { decision: 'REJECTED', comment: comment[answer.id] }), 'Rejected.')} disabled={!!busy} className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-3 py-2 font-bold text-white disabled:opacity-50"><XCircle className="h-3.5 w-3.5" />Reject</button>
+                      <button onClick={() => void run(answer.id, () => apiClient.reviewPreparedAnswer(answer.id, { decision: 'APPROVED', comment: comment[answer.id] }), 'Approved. The chat now uses this answer.')} disabled={!!busy || mine} title={mine ? t('You prepared this answer; another manager must approve it.') : undefined} className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 font-bold text-white disabled:opacity-50"><CheckCircle2 className="h-3.5 w-3.5" />{t('Approve')}</button>
+                      <button onClick={() => void run(answer.id, () => apiClient.reviewPreparedAnswer(answer.id, { decision: 'REJECTED', comment: comment[answer.id] }), 'Rejected.')} disabled={!!busy} className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-3 py-2 font-bold text-white disabled:opacity-50"><XCircle className="h-3.5 w-3.5" />{t('Reject')}</button>
                     </>
                   )}
                   {(answer.status === 'DRAFT' || answer.status === 'REJECTED') && (
@@ -206,7 +208,7 @@ export const AIPreparedAnswers: React.FC = () => {
                     </button>
                   )}
                   {answer.status === 'APPROVED' && (
-                    <button onClick={() => void run(answer.id, () => apiClient.reviewPreparedAnswer(answer.id, { decision: 'RETIRED' }), 'Retired. The chat no longer uses this answer.')} disabled={!!busy} className="inline-flex items-center gap-1 rounded-xl border border-slate-300 px-3 py-2 font-bold text-slate-700 disabled:opacity-50 dark:text-slate-200"><Archive className="h-3.5 w-3.5" />Retire</button>
+                    <button onClick={() => void run(answer.id, () => apiClient.reviewPreparedAnswer(answer.id, { decision: 'RETIRED' }), 'Retired. The chat no longer uses this answer.')} disabled={!!busy} className="inline-flex items-center gap-1 rounded-xl border border-slate-300 px-3 py-2 font-bold text-slate-700 disabled:opacity-50 dark:text-slate-200"><Archive className="h-3.5 w-3.5" />{t('Retire')}</button>
                   )}
                   {answer.status === 'DRAFT' && mine && <span className="text-[11px] text-slate-500">You prepared this; another manager approves it.</span>}
                 </div>

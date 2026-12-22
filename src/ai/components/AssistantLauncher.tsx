@@ -3,6 +3,7 @@ import { useRBAC } from '../../rbac/RBACContext';
 import { OPEN_ASSISTANT_EVENT, useAssistantAvailable } from '../assistantLauncher';
 import { AIAssistant } from './AIAssistant';
 import { AiMark } from './AiMark';
+import { useT } from '../../mobile/i18n';
 
 /**
  * The AI chat on every page of the website: a round button in the bottom-right corner that opens the
@@ -10,6 +11,7 @@ import { AiMark } from './AiMark';
  * Hidden on AI Wealth Engine, which has its own chat button in the same corner.
  */
 export const AssistantLauncher: React.FC<{ hidden?: boolean; currentPage?: string }> = ({ hidden, currentPage }) => {
+  const { t } = useT();
   const { activeUser, currentRole } = useRBAC();
   const available = useAssistantAvailable();
   const [open, setOpen] = useState(false);
@@ -33,8 +35,8 @@ export const AssistantLauncher: React.FC<{ hidden?: boolean; currentPage?: strin
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="Ask AI"
-        title="Ask AI"
+        aria-label={t('Ask AI')}
+        title={t('Ask AI')}
         className="group fixed bottom-6 right-6 z-40 flex items-center gap-2.5 rounded-full bg-linear-to-br from-slate-900 via-emerald-950 to-emerald-900 py-1.5 pl-1.5 pr-1.5 text-sm font-extrabold text-white shadow-2xl shadow-emerald-900/40 ring-1 ring-amber-300/40 transition-transform hover:-translate-y-0.5 hover:ring-amber-300/80 sm:pr-5"
       >
         <span className="relative flex">
@@ -43,8 +45,8 @@ export const AssistantLauncher: React.FC<{ hidden?: boolean; currentPage?: strin
           <AiMark size={40} glow className="relative transition-transform group-hover:rotate-12" />
         </span>
         <span className="hidden sm:flex sm:flex-col sm:items-start sm:leading-tight">
-          <span>Ask AI</span>
-          <span className="text-[10px] font-semibold text-amber-200/90">Tanya apa sahaja</span>
+          <span>{t('Ask AI')}</span>
+          <span className="text-[10px] font-semibold text-amber-200/90">{t('Tanya apa sahaja')}</span>
         </span>
       </button>
     );

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { CalendarClock, X } from 'lucide-react';
 import { apiClient, BackendMembershipStatus } from '../../services/apiClient';
 import { formatDate } from './membershipFormat';
+import { useT } from '../../mobile/i18n';
 
 /**
  * App-wide reminder shown when a paid plan is within 7 days of its end date or in its
@@ -9,6 +10,7 @@ import { formatDate } from './membershipFormat';
  * prompt members get until email reminders exist.
  */
 export const MembershipExpiryBanner: React.FC<{ onRenew: () => void }> = ({ onRenew }) => {
+  const { t } = useT();
   const [status, setStatus] = useState<BackendMembershipStatus | null>(null);
   const [dismissed, setDismissed] = useState(false);
 
@@ -30,19 +32,19 @@ export const MembershipExpiryBanner: React.FC<{ onRenew: () => void }> = ({ onRe
         <div>
           <div className="font-black">
             {inGrace
-              ? `Your ${status.planName} plan ended on ${formatDate(status.currentPeriodEnd)}`
-              : `Your ${status.planName} plan ends in ${status.daysRemaining} day${status.daysRemaining === 1 ? '' : 's'}`}
+              ? t('Your {planName} plan ended on {formatDate}', { planName: status.planName, formatDate: formatDate(status.currentPeriodEnd) })
+              : t('Your {planName} plan ends in {daysRemaining} day{value}', { planName: status.planName, daysRemaining: status.daysRemaining, value: status.daysRemaining === 1 ? '' : 's' })}
           </div>
           <div className="text-xs mt-0.5 opacity-90">
             {inGrace
-              ? `Renew by ${formatDate(status.graceEndsAt)} to keep your plan. After that your account moves to the Free plan.`
-              : `Renew before ${formatDate(status.currentPeriodEnd)}. Renewing early adds a full period after the current end date.`}
+              ? t('Renew by {formatDate} to keep your plan. After that your account moves to the Free plan.', { formatDate: formatDate(status.graceEndsAt) })
+              : t('Renew before {formatDate}. Renewing early adds a full period after the current end date.', { formatDate: formatDate(status.currentPeriodEnd) })}
           </div>
         </div>
       </div>
       <div className="flex items-center gap-2 shrink-0">
-        <button onClick={onRenew} className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">Renew now</button>
-        <button onClick={() => setDismissed(true)} className="p-2 rounded-xl opacity-70 hover:opacity-100 cursor-pointer" aria-label="Dismiss membership reminder"><X className="w-4 h-4" /></button>
+        <button onClick={onRenew} className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">{t('Renew now')}</button>
+        <button onClick={() => setDismissed(true)} className="p-2 rounded-xl opacity-70 hover:opacity-100 cursor-pointer" aria-label={t('Dismiss membership reminder')}><X className="w-4 h-4" /></button>
       </div>
     </div>
   );

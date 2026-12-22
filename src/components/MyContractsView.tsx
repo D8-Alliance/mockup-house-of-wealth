@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { ContractItem, LanguageCode } from '../types';
 import { TRANSLATIONS } from '../data/translations';
+import { useT } from '../mobile/i18n';
 
 interface MyContractsViewProps {
   contracts: ContractItem[];
@@ -29,7 +30,8 @@ export const MyContractsView: React.FC<MyContractsViewProps> = ({
   onOpenContractWizard,
   onOpenFinancialPerf
 }) => {
-  const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
+  const { t } = useT();
+  const tr = TRANSLATIONS[lang] || TRANSLATIONS.en;
   const [selectedStatus, setSelectedStatus] = useState('All');
 
   const filtered = contracts.filter(c => selectedStatus === 'All' || c.status === selectedStatus);
@@ -41,10 +43,10 @@ export const MyContractsView: React.FC<MyContractsViewProps> = ({
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-            {t.myContracts}
+            {tr.myContracts}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Manage your active Mudarabah, Musharakah, and Wakalah agreements.
+            {t('Manage your active Mudarabah, Musharakah, and Wakalah agreements.')}
           </p>
         </div>
 
@@ -53,33 +55,33 @@ export const MyContractsView: React.FC<MyContractsViewProps> = ({
           className="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl shadow-lg shadow-emerald-600/20 transition-all cursor-pointer shrink-0"
         >
           <PenTool className="w-4 h-4" />
-          <span>New Contract</span>
+          <span>{t('New Contract')}</span>
         </button>
       </div>
 
       {/* Summary Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm">
-          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Active Contracts</span>
+          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">{t('Active Contracts')}</span>
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-black text-slate-900 dark:text-white">{contracts.length} Agreements</span>
-            <span className="text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full">Active</span>
+            <span className="text-2xl font-black text-slate-900 dark:text-white">{t('{count} Agreements', { count: contracts.length })}</span>
+            <span className="text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full">{t('Active')}</span>
           </div>
         </div>
 
         <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm">
-          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Total Portfolio Investment</span>
+          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">{t('Total Portfolio Investment')}</span>
           <div className="flex items-baseline gap-2">
             <span className="text-2xl font-black text-slate-900 dark:text-white">$117,500</span>
-            <span className="text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full">+8.4% YTD</span>
+            <span className="text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full">{t('+8.4% YTD')}</span>
           </div>
         </div>
 
         <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm">
-          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Next Profit Distribution</span>
+          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">{t('Next Profit Distribution')}</span>
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-black text-slate-900 dark:text-white">Nov 15, 2026</span>
-            <span className="text-xs font-bold text-amber-600 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-full">14 Days</span>
+            <span className="text-2xl font-black text-slate-900 dark:text-white">{t('Nov 15, 2026')}</span>
+            <span className="text-xs font-bold text-amber-600 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-full">{t('14 Days')}</span>
           </div>
         </div>
       </div>
@@ -109,13 +111,13 @@ export const MyContractsView: React.FC<MyContractsViewProps> = ({
           <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
             <thead className="bg-slate-50 dark:bg-slate-900/50 text-[11px] uppercase font-bold text-slate-400 tracking-wider border-b border-slate-200/60 dark:border-slate-700/60">
               <tr>
-                <th className="px-6 py-4">Contract Details</th>
-                <th className="px-6 py-4">Counterparty</th>
-                <th className="px-6 py-4">Structure</th>
-                <th className="px-6 py-4 text-center">Profit Split</th>
-                <th className="px-6 py-4 text-center">Status</th>
-                <th className="px-6 py-4 text-right">Current Value</th>
-                <th className="px-6 py-4 text-right">Actions</th>
+                <th className="px-6 py-4">{t('Contract Details')}</th>
+                <th className="px-6 py-4">{t('Counterparty')}</th>
+                <th className="px-6 py-4">{t('Structure')}</th>
+                <th className="px-6 py-4 text-center">{t('Profit Split')}</th>
+                <th className="px-6 py-4 text-center">{t('Status')}</th>
+                <th className="px-6 py-4 text-right">{t('Current Value')}</th>
+                <th className="px-6 py-4 text-right">{t('Actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">
@@ -127,7 +129,7 @@ export const MyContractsView: React.FC<MyContractsViewProps> = ({
                         <FileText className="w-5 h-5" />
                       </div>
                       <div>
-                        <div className="font-extrabold text-slate-900 dark:text-white">{contract.title}</div>
+                        <div className="font-extrabold text-slate-900 dark:text-white">{t(contract.title)}</div>
                         <span className="text-xs font-mono text-slate-400">{contract.id}</span>
                       </div>
                     </div>
@@ -156,7 +158,7 @@ export const MyContractsView: React.FC<MyContractsViewProps> = ({
 
                   <td className="px-6 py-4 whitespace-nowrap text-right">
                     <div className="font-black text-slate-900 dark:text-white">${contract.currentValue.toLocaleString()}</div>
-                    <div className="text-xs text-emerald-600 font-bold">+${contract.ytdProfit.toLocaleString()} profit</div>
+                    <div className="text-xs text-emerald-600 font-bold">+${contract.ytdProfit.toLocaleString()} {t('profit')}</div>
                   </td>
 
                   <td className="px-6 py-4 whitespace-nowrap text-right space-x-2">
@@ -165,7 +167,7 @@ export const MyContractsView: React.FC<MyContractsViewProps> = ({
                       className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-xs font-bold text-slate-800 dark:text-slate-200 transition-colors inline-flex items-center gap-1"
                     >
                       <BarChart3 className="w-3.5 h-3.5 text-emerald-500" />
-                      <span>Analytics</span>
+                      <span>{t('Analytics')}</span>
                     </button>
                   </td>
                 </tr>

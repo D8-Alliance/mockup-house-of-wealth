@@ -17,6 +17,7 @@ import {
 import { LanguageCode } from '../types';
 import { TRANSLATIONS } from '../data/translations';
 import { apiClient, BackendFinancialAccount } from '../services/apiClient';
+import { useT } from '../mobile/i18n';
 
 interface SubWallet {
   id: string;
@@ -30,6 +31,7 @@ interface SubWallet {
 }
 
 export const WalletView: React.FC<{ accounts: BackendFinancialAccount[]; onRefresh: () => Promise<void> }> = ({ accounts, onRefresh }) => {
+  const { t } = useT();
   const [wallets, setWallets] = useState<SubWallet[]>([]);
   useEffect(() => {
     setWallets(accounts.map((account) => {
@@ -59,7 +61,7 @@ export const WalletView: React.FC<{ accounts: BackendFinancialAccount[]; onRefre
       await onRefresh();
       setShowTransferModal(false);
     } catch (error) {
-      alert(error instanceof Error ? error.message : 'Transfer failed.');
+      alert(error instanceof Error ? error.message : t('Transfer failed.'));
     }
   };
 
@@ -70,13 +72,13 @@ export const WalletView: React.FC<{ accounts: BackendFinancialAccount[]; onRefre
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 mb-2 border border-emerald-500/20">
-            D-8 Enterprise Treasury & Multi-Wallet
+            {t('D-8 Enterprise Treasury & Multi-Wallet')}
           </span>
           <h1 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-            Multi-Wallet Treasury System
+            {t('Multi-Wallet Treasury System')}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Segmented Islamic wealth wallets for Investment, Cash, Profit Dividends, Collateral Lock-up, and SWIFT Withdrawals.
+            {t('Segmented Islamic wealth wallets for Investment, Cash, Profit Dividends, Collateral Lock-up, and SWIFT Withdrawals.')}
           </p>
         </div>
 
@@ -86,7 +88,7 @@ export const WalletView: React.FC<{ accounts: BackendFinancialAccount[]; onRefre
             className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-xl shadow-md text-white bg-emerald-600 hover:bg-emerald-700 transition-colors cursor-pointer"
           >
             <RefreshCw className="w-4 h-4" />
-            <span>Transfer / Reinvest Profits</span>
+            <span>{t('Transfer / Reinvest Profits')}</span>
           </button>
         </div>
       </div>
@@ -94,17 +96,17 @@ export const WalletView: React.FC<{ accounts: BackendFinancialAccount[]; onRefre
       {/* Global Net Worth Banner */}
       <div className="bg-linear-to-r from-emerald-700 via-teal-700 to-emerald-900 text-white rounded-3xl p-6 shadow-xl relative overflow-hidden flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
         <div>
-          <div className="text-xs font-bold uppercase tracking-wider text-emerald-200 mb-1">Total Vault Net Assets</div>
+          <div className="text-xs font-bold uppercase tracking-wider text-emerald-200 mb-1">{t('Total Vault Net Assets')}</div>
           <div className="text-4xl font-black tracking-tight">${totalBalance.toLocaleString()} USD</div>
           <div className="text-xs text-emerald-100 mt-2 flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-300" /> Segregated Custody under Central Bank & AAOIFI Standards
+            <ShieldCheck className="w-4 h-4 text-emerald-300" /> {t('Segregated Custody under Central Bank & AAOIFI Standards')}
           </div>
         </div>
 
         <div className="flex items-center gap-3 bg-white/10 backdrop-blur-md p-3.5 rounded-2xl border border-white/20">
           <div className="text-xs">
-            <div className="text-emerald-200 font-bold">Auto-Reinvest Profits</div>
-            <div className="text-[11px] text-emerald-100">Automatically sweep Mudarabah yields into Cash</div>
+            <div className="text-emerald-200 font-bold">{t('Auto-Reinvest Profits')}</div>
+            <div className="text-[11px] text-emerald-100">{t('Automatically sweep Mudarabah yields into Cash')}</div>
           </div>
           <button
             onClick={() => setAutoReinvest(!autoReinvest)}
@@ -143,7 +145,7 @@ export const WalletView: React.FC<{ accounts: BackendFinancialAccount[]; onRefre
               </div>
 
               <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mb-6">
-                {w.description}
+                {t(w.description)}
               </p>
             </div>
 
@@ -155,15 +157,15 @@ export const WalletView: React.FC<{ accounts: BackendFinancialAccount[]; onRefre
                 }}
                 className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer flex items-center gap-1"
               >
-                <span>Move Balance</span>
+                <span>{t('Move Balance')}</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </button>
 
               <button
-                onClick={() => alert(`Generating statement for ${w.name}...`)}
+                onClick={() => alert(t('Generating statement for {name}...', { name: w.name }))}
                 className="text-xs font-bold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
               >
-                Statement
+                {t('Statement')}
               </button>
             </div>
           </div>
@@ -180,8 +182,8 @@ export const WalletView: React.FC<{ accounts: BackendFinancialAccount[]; onRefre
                   <RefreshCw className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-black text-slate-900 dark:text-white">Inter-Wallet Internal Transfer</h3>
-                  <p className="text-xs text-slate-500">Zero-Fee Internal Treasury Transfer</p>
+                  <h3 className="text-lg font-black text-slate-900 dark:text-white">{t('Inter-Wallet Internal Transfer')}</h3>
+                  <p className="text-xs text-slate-500">{t('Zero-Fee Internal Treasury Transfer')}</p>
                 </div>
               </div>
               <button 
@@ -196,7 +198,7 @@ export const WalletView: React.FC<{ accounts: BackendFinancialAccount[]; onRefre
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Source Wallet
+                    {t('Source Wallet')}
                   </label>
                   <select
                     value={fromWallet}
@@ -211,7 +213,7 @@ export const WalletView: React.FC<{ accounts: BackendFinancialAccount[]; onRefre
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Destination Wallet
+                    {t('Destination Wallet')}
                   </label>
                   <select
                     value={toWallet}
@@ -227,7 +229,7 @@ export const WalletView: React.FC<{ accounts: BackendFinancialAccount[]; onRefre
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Transfer Amount ($)
+                  {t('Transfer Amount ($)')}
                 </label>
                 <input 
                   type="number"
@@ -239,7 +241,7 @@ export const WalletView: React.FC<{ accounts: BackendFinancialAccount[]; onRefre
               </div>
 
               <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-[11px] text-emerald-700 dark:text-emerald-300">
-                Transfers between internal wallets execute instantaneously on the Wealth Pooling cryptographic ledger.
+                {t('Transfers between internal wallets execute instantaneously on the Wealth Pooling cryptographic ledger.')}
               </div>
 
               <div className="pt-3 border-t border-slate-100 dark:border-slate-700 flex justify-end gap-3">
@@ -248,13 +250,13 @@ export const WalletView: React.FC<{ accounts: BackendFinancialAccount[]; onRefre
                   onClick={() => setShowTransferModal(false)}
                   className="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 rounded-xl cursor-pointer"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   type="submit"
                   className="px-5 py-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-md cursor-pointer"
                 >
-                  Execute Transfer
+                  {t('Execute Transfer')}
                 </button>
               </div>
             </form>

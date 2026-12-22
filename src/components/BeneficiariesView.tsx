@@ -27,6 +27,7 @@ import { fromServer, toServer } from '../beneficiaries/beneficiaryApi';
 import { TRANSLATIONS } from '../data/translations';
 import { hasOwnerSetShare, useEstateFramework, wasiyyahTotal, willTotal, WASIYYAH_LIMIT_PCT } from '../beneficiaries/estateRules';
 import { EstateExecutorsPanel } from '../beneficiaries/EstateExecutorsPanel';
+import { useT } from '../mobile/i18n';
 
 interface BeneficiariesViewProps {
   beneficiaries: BeneficiaryItem[];
@@ -39,15 +40,16 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
   setBeneficiaries,
   lang
 }) => {
+  const { t } = useT();
   const { authMode } = useRBAC();
   // Signed-in users keep their beneficiaries on the server; the demo keeps its sample people in the browser.
   const saved = authMode !== 'DEMO';
   const [loadError, setLoadError] = useState('');
   useEffect(() => {
     if (!saved) return;
-    apiClient.getBeneficiaries().then((rows) => { setBeneficiaries(rows.map(fromServer)); setLoadError(''); }).catch((cause) => setLoadError(cause instanceof Error ? cause.message : 'Your beneficiaries could not be loaded.'));
+    apiClient.getBeneficiaries().then((rows) => { setBeneficiaries(rows.map(fromServer)); setLoadError(''); }).catch((cause) => setLoadError(cause instanceof Error ? cause.message : t('Your beneficiaries could not be loaded.')));
   }, [saved, setBeneficiaries]);
-  const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
+  const tr = TRANSLATIONS[lang] || TRANSLATIONS.en;
   const [modalOpen, setModalOpen] = useState(false);
   const [editingBeneficiary, setEditingBeneficiary] = useState<BeneficiaryItem | null>(null);
   const [filterRelation, setFilterRelation] = useState<string>('all');
@@ -67,11 +69,11 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
       const link = await apiClient.requestHibahQabul(ben.id);
       setQabulLinks((current) => ({ ...current, [ben.id]: { url: `${window.location.origin}/m/hibah/${link.token}`, expiresAt: link.expiresAt, emailed: link.emailed } }));
     } catch (cause) {
-      showToast(cause instanceof Error ? cause.message : 'The link could not be created.');
+      showToast(cause instanceof Error ? cause.message : t('The link could not be created.'));
     }
   };
 
-  const failed = (cause: unknown) => showToast(cause instanceof Error ? cause.message : 'That was not saved.');
+  const failed = (cause: unknown) => showToast(cause instanceof Error ? cause.message : t('That was not saved.'));
 
   const handleSave = async (item: BeneficiaryItem) => {
     if (saved) {
@@ -79,17 +81,17 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
       const row = editingBeneficiary ? await apiClient.updateBeneficiary(item.id, toServer(item)) : await apiClient.createBeneficiary(toServer(item));
       // Reload: saving one as primary clears the others on the server.
       setBeneficiaries((await apiClient.getBeneficiaries()).map(fromServer));
-      showToast(editingBeneficiary ? `Updated beneficiary: ${row.name}` : `Added new beneficiary: ${row.name}`);
+      showToast(editingBeneficiary ? t('Updated beneficiary: {name}', { name: row.name }) : t('Added new beneficiary: {name}', { name: row.name }));
       setModalOpen(false);
       setEditingBeneficiary(null);
       return;
     }
     if (editingBeneficiary) {
       setBeneficiaries(prev => prev.map(b => b.id === item.id ? item : b));
-      showToast(`Updated beneficiary: ${item.name}`);
+      showToast(t('Updated beneficiary: {name}', { name: item.name }));
     } else {
       setBeneficiaries(prev => [...prev, item]);
-      showToast(`Added new beneficiary: ${item.name}`);
+      showToast(t('Added new beneficiary: {name}', { name: item.name }));
     }
     setModalOpen(false);
     setEditingBeneficiary(null);
@@ -97,7 +99,7 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
 
   const handleDelete = async (id: string) => {
     const target = beneficiaries.find(b => b.id === id);
-    if (target && window.confirm(`Are you sure you want to remove ${target.name} from your beneficiaries?`)) {
+    if (target && window.confirm(t('Are you sure you want to remove {name} from your beneficiaries?', { name: target.name }))) {
       if (saved) {
         try {
           await apiClient.deleteBeneficiary(id);
@@ -107,7 +109,7 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
         }
       }
       setBeneficiaries(prev => prev.filter(b => b.id !== id));
-      showToast(`Removed beneficiary: ${target.name}`);
+      showToast(t('Removed beneficiary: {name}', { name: target.name }));
     }
   };
 
@@ -125,14 +127,14 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
     })));
     const target = beneficiaries.find(b => b.id === id);
     if (target) {
-      showToast(`Designated ${target.name} as Primary Beneficiary`);
+      showToast(t('Designated {name} as Primary Beneficiary', { name: target.name }));
     }
   };
 
   const isIslamic = framework === 'Islamic';
   const usedPct = isIslamic ? wasiyyahTotal(beneficiaries) : willTotal(beneficiaries);
   const limitPct = isIslamic ? WASIYYAH_LIMIT_PCT : 100;
-  const shareLabel = (b: BeneficiaryItem) => (hasOwnerSetShare(b.distributionType) ? `${b.allocationPercent}%` : 'By faraid');
+  const shareLabel = (b: BeneficiaryItem) => (hasOwnerSetShare(b.distributionType) ? `${b.allocationPercent}%` : t('By faraid'));
   const primaryBeneficiary = beneficiaries.find(b => b.isPrimary);
   const waqfTotal = beneficiaries
     .filter(b => b.relation === 'Waqf Foundation' || b.distributionType === 'Zakat & Sadaqah')
@@ -167,12 +169,12 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
         <div>
           <div className="flex items-center gap-2">
             <span className="px-3 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-              Shariah Estate & Wealth Preservation
+              {t('Shariah Estate & Wealth Preservation')}
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1 flex items-center gap-2.5">
             <HeartHandshake className="w-8 h-8 text-emerald-600 dark:text-emerald-400" />
-            <span>Beneficiaries & Estate Instructions</span>
+            <span>{t('Beneficiaries & Estate Instructions')}</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
             Tell the platform how your investments and assets pass on if you die, and who receives profit payouts while you live. Final distribution follows the Syariah court&rsquo;s faraid certificate, or the grant of probate or letters of administration.
@@ -183,10 +185,10 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
             </p>
           )}
           {loadError && <p className="mt-2 max-w-2xl text-xs font-bold text-rose-600">{loadError}</p>}
-          <div className="mt-3 inline-flex rounded-xl border border-slate-200 dark:border-slate-700 p-1 bg-white dark:bg-slate-800 text-xs font-bold" role="group" aria-label="Estate framework">
+          <div className="mt-3 inline-flex rounded-xl border border-slate-200 dark:border-slate-700 p-1 bg-white dark:bg-slate-800 text-xs font-bold" role="group" aria-label={t('Estate framework')}>
             {(['Islamic', 'Civil'] as const).map(option => (
               <button key={option} type="button" onClick={() => setFramework(option)} aria-pressed={framework === option} className={`px-3 py-1.5 rounded-lg ${framework === option ? 'bg-emerald-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}`}>
-                {option === 'Islamic' ? 'Islamic: faraid, hibah, wasiyyah' : 'Civil: will (non-Muslim)'}
+                {option === 'Islamic' ? t('Islamic: faraid, hibah, wasiyyah') : t('Civil: will (non-Muslim)')}
               </button>
             ))}
           </div>
@@ -202,7 +204,7 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
             className="px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-lg shadow-emerald-600/25 transition-all flex items-center gap-2 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>Add Beneficiary</span>
+            <span>{t('Add Beneficiary')}</span>
           </button>
         </div>
       </div>
@@ -211,7 +213,7 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <div className="p-5 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/60 shadow-sm space-y-2">
           <div className="flex items-center justify-between text-slate-400 text-xs font-extrabold uppercase">
-            <span>Total Beneficiaries</span>
+            <span>{t('Total Beneficiaries')}</span>
             <Users className="w-4 h-4 text-emerald-500" />
           </div>
           <p className="text-2xl font-black text-slate-900 dark:text-white">
@@ -224,7 +226,7 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
 
         <div className="p-5 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/60 shadow-sm space-y-2">
           <div className="flex items-center justify-between text-slate-400 text-xs font-extrabold uppercase">
-            <span>{isIslamic ? 'Wasiyyah used' : 'Will allocation'}</span>
+            <span>{isIslamic ? t('Wasiyyah used') : t('Will allocation')}</span>
             <Percent className="w-4 h-4 text-blue-500" />
           </div>
           <div className="flex items-baseline justify-between">
@@ -251,27 +253,27 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
 
         <div className="p-5 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/60 shadow-sm space-y-2">
           <div className="flex items-center justify-between text-slate-400 text-xs font-extrabold uppercase">
-            <span>Primary Recipient</span>
+            <span>{t('Primary Recipient')}</span>
             <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
           </div>
           <p className="text-base font-black text-slate-900 dark:text-white truncate">
-            {primaryBeneficiary?.name || 'None Designated'}
+            {primaryBeneficiary?.name || t('None Designated')}
           </p>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-            {primaryBeneficiary ? `${primaryBeneficiary.relation} • ${shareLabel(primaryBeneficiary)}` : 'Select a primary recipient'}
+            {primaryBeneficiary ? `${primaryBeneficiary.relation} • ${shareLabel(primaryBeneficiary)}` : t('Select a primary recipient')}
           </p>
         </div>
 
         <div className="p-5 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/60 shadow-sm space-y-2">
           <div className="flex items-center justify-between text-slate-400 text-xs font-extrabold uppercase">
-            <span>Waqf & Sadaqah Pool</span>
+            <span>{t('Waqf & Sadaqah Pool')}</span>
             <Building className="w-4 h-4 text-purple-500" />
           </div>
           <p className="text-2xl font-black text-purple-600 dark:text-purple-400">
             {waqfTotal}%
           </p>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            Perpetual charitable endowments
+            {t('Perpetual charitable endowments')}
           </p>
         </div>
       </div>
@@ -285,16 +287,16 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-emerald-500/20 text-emerald-300">
-                {isIslamic ? 'Faraid & Wasiyyah' : 'Will'}
+                {isIslamic ? t('Faraid & Wasiyyah') : t('Will')}
               </span>
-              <span className="text-xs text-slate-300 font-mono">{isIslamic ? 'Wasiyyah: 1/3 maximum, not to heirs' : 'Wills Act 1959'}</span>
+              <span className="text-xs text-slate-300 font-mono">{isIslamic ? t('Wasiyyah: 1/3 maximum, not to heirs') : t('Wills Act 1959')}</span>
             </div>
             <h4 className="text-sm font-black text-white">
-              {isIslamic ? 'How a Muslim estate passes on' : 'How a non-Muslim estate passes on'}
+              {isIslamic ? t('How a Muslim estate passes on') : t('How a non-Muslim estate passes on')}
             </h4>
             <p className="text-xs text-slate-300 max-w-3xl leading-relaxed">
               {isIslamic
-                ? <>The estate is divided among the heirs by <strong>faraid</strong>. A bequest (<strong>wasiyyah</strong>) is limited to <strong>one-third</strong> and cannot go to a faraid heir unless the other heirs agree. To give an heir more, use <strong>Hibah Amanah</strong> during your lifetime.</>
+                ? <>The estate is divided among the heirs by <strong>{t('faraid')}</strong>. A bequest (<strong>{t('wasiyyah')}</strong>{t(') is limited to')} <strong>{t('one-third')}</strong> {t('and cannot go to a faraid heir unless the other heirs agree. To give an heir more, use')} <strong>{t('Hibah Amanah')}</strong> {t('during your lifetime.')}</>
                 : <>Your will names who receives your estate and in what shares. Without a valid will, the estate passes under the Distribution Act 1958.</>}
             </p>
           </div>
@@ -303,7 +305,7 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
         <div className="flex items-center gap-2 shrink-0">
           <span className="px-3 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700 text-[11px] font-bold text-slate-300 flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            <span>Guidance only: confirm with a Shariah adviser or lawyer</span>
+            <span>{t('Guidance only: confirm with a Shariah adviser or lawyer')}</span>
           </span>
         </div>
       </div>
@@ -330,7 +332,7 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
                 : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'
             }`}
           >
-            Family / Heirs
+            {t('Family / Heirs')}
           </button>
           <button
             onClick={() => setFilterRelation('waqf')}
@@ -340,7 +342,7 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
                 : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'
             }`}
           >
-            Waqf & Sadaqah
+            {t('Waqf & Sadaqah')}
           </button>
           <button
             onClick={() => setFilterRelation('profit')}
@@ -350,7 +352,7 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
                 : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'
             }`}
           >
-            Profit Share Only
+            {t('Profit Share Only')}
           </button>
         </div>
 
@@ -361,7 +363,7 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by name, ID, or email..."
+            placeholder={t('Search by name, ID, or email...')}
             className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
           />
         </div>
@@ -372,12 +374,12 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
         <div className="p-12 text-center bg-white dark:bg-slate-800 rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 space-y-3">
           <HeartHandshake className="w-12 h-12 text-slate-400 mx-auto" />
           <h3 className="text-base font-bold text-slate-700 dark:text-slate-300">
-            No Beneficiaries Found
+            {t('No Beneficiaries Found')}
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
             {searchQuery 
-              ? 'No registered beneficiaries matched your search query.' 
-              : 'Add your first beneficiary to set up automated Shariah profit distribution and estate Wasiyyah.'}
+              ? t('No registered beneficiaries matched your search query.') 
+              : t('Add your first beneficiary to set up automated Shariah profit distribution and estate Wasiyyah.')}
           </p>
           <button
             type="button"
@@ -388,7 +390,7 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
             className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow cursor-pointer transition-all inline-flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
-            <span>Add Beneficiary</span>
+            <span>{t('Add Beneficiary')}</span>
           </button>
         </div>
       ) : (
@@ -413,7 +415,7 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
                       {ben.isPrimary && (
                         <span className="bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-black px-2 py-0.5 rounded-full flex items-center gap-1 border border-amber-500/30">
                           <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
-                          Primary Beneficiary
+                          {t('Primary Beneficiary')}
                         </span>
                       )}
                     </div>
@@ -426,7 +428,7 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
                       </span>
                       {ben.hibahAkad && (
                         <span
-                          title="A hibah takes effect only after the recipient accepts it (qabul)."
+                          title={t('A hibah takes effect only after the recipient accepts it (qabul).')}
                           className={`text-[11px] font-bold px-2.5 py-0.5 rounded-lg border ${ben.hibahAkad.qabulStatus === 'Accepted' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20' : 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30'}`}
                         >
                           Qabul: {ben.hibahAkad.qabulStatus}
@@ -434,18 +436,18 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
                       )}
                       {saved && ben.hibahAkad?.qabulStatus === 'Awaiting acceptance' && (
                         <button type="button" onClick={() => void sendQabulLink(ben)} className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 cursor-pointer">
-                          {qabulLinks[ben.id] ? 'New acceptance link' : 'Send acceptance link'}
+                          {qabulLinks[ben.id] ? t('New acceptance link') : t('Send acceptance link')}
                         </button>
                       )}
                       {ben.heirConsentRequired && (
-                        <span title="This wasiyyah holds only if the other heirs agree after your death." className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg border bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30">
+                        <span title={t('This wasiyyah holds only if the other heirs agree after your death.')} className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg border bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30">
                           Needs heirs&rsquo; consent
                         </span>
                       )}
                     </div>
                     {qabulLinks[ben.id] && (
                       <div className="mt-2 p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-500/20 text-[11px] text-slate-600 dark:text-slate-300 space-y-1">
-                        <p>{qabulLinks[ben.id].emailed ? `Emailed to ${ben.email}. ` : ''}Share this link with {ben.name} (for example by WhatsApp); it works until {qabulLinks[ben.id].expiresAt.slice(0, 10)}:</p>
+                        <p>{qabulLinks[ben.id].emailed ? t('Emailed to {email}. ', { email: ben.email }) : ''}Share this link with {ben.name} (for example by WhatsApp); it works until {qabulLinks[ben.id].expiresAt.slice(0, 10)}:</p>
                         <p className="font-mono break-all select-all">{qabulLinks[ben.id].url}</p>
                       </div>
                     )}
@@ -453,7 +455,7 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
 
                   {/* Allocation Badge */}
                   <div className="text-right shrink-0 bg-slate-50 dark:bg-slate-900 px-3 py-1.5 rounded-2xl border border-slate-100 dark:border-slate-700/60">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Share</span>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">{t('Share')}</span>
                     <span className="text-lg font-black text-emerald-600 dark:text-emerald-400 font-mono">
                       {shareLabel(ben)}
                     </span>
@@ -474,7 +476,7 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
                 <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-700/60 text-xs">
                   {ben.identityNumber && (
                     <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
-                      <span className="font-semibold text-[11px]">National / Entity ID:</span>
+                      <span className="font-semibold text-[11px]">{t('National / Entity ID:')}</span>
                       <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{ben.identityNumber}</span>
                     </div>
                   )}
@@ -483,7 +485,7 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
                     <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
                       <span className="font-semibold text-[11px] flex items-center gap-1">
                         <Mail className="w-3.5 h-3.5 text-slate-400" />
-                        <span>Email:</span>
+                        <span>{t('Email:')}</span>
                       </span>
                       <span className="font-medium text-slate-800 dark:text-slate-200">{ben.email}</span>
                     </div>
@@ -493,7 +495,7 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
                     <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
                       <span className="font-semibold text-[11px] flex items-center gap-1">
                         <Phone className="w-3.5 h-3.5 text-slate-400" />
-                        <span>Phone:</span>
+                        <span>{t('Phone:')}</span>
                       </span>
                       <span className="font-mono text-slate-800 dark:text-slate-200">{ben.phone}</span>
                     </div>
@@ -502,7 +504,7 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
                   <div className="flex items-center justify-between text-slate-600 dark:text-slate-400 pt-1">
                     <span className="font-semibold text-[11px] flex items-center gap-1">
                       <Wallet className="w-3.5 h-3.5 text-emerald-500" />
-                      <span>Settlement:</span>
+                      <span>{t('Settlement:')}</span>
                     </span>
                     <span className="font-bold text-slate-800 dark:text-slate-200 text-right truncate max-w-50">
                       {ben.payoutMethod}
@@ -523,7 +525,7 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
                     className="px-3 py-1.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
-                    <span>Edit Details</span>
+                    <span>{t('Edit Details')}</span>
                   </button>
 
                   <button
@@ -532,7 +534,7 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
                     className="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>Delete</span>
+                    <span>{t('Delete')}</span>
                   </button>
                 </div>
 
@@ -543,7 +545,7 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
                     className="px-3 py-1.5 text-xs font-extrabold text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 border border-amber-500/30 rounded-xl transition-all cursor-pointer flex items-center gap-1"
                   >
                     <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                    <span>Set Primary</span>
+                    <span>{t('Set Primary')}</span>
                   </button>
                 )}
               </div>

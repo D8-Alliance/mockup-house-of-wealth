@@ -32,6 +32,7 @@ import { BackendFinancialAccount } from '../services/apiClient';
 import { SponsorAgreementsView } from './sponsor/SponsorAgreementsView';
 import { useRBAC } from '../rbac/RBACContext';
 import { canInvest, isDeliveryPartner } from '../rbac/menuVisibility';
+import { useT } from '../mobile/i18n';
 
 // The big screens load when their tab is first opened, so the first page loads faster.
 const AssetRegisterView = lazy(() => import('../assets/AssetRegisterView').then((m) => ({ default: m.AssetRegisterView })));
@@ -90,9 +91,10 @@ export const MainTabViews: React.FC<MainTabViewsProps> = ({
   onOpenPdpRegister,
   setUser
 }) => {
+  const { t } = useT();
   const { currentRole, authMode, checkPermission } = useRBAC();
   return (
-    <Suspense fallback={<p className="p-6 text-sm text-slate-500">Loading…</p>}>
+    <Suspense fallback={<p className="p-6 text-sm text-slate-500">{t('Loading…')}</p>}>
       {currentTab === 'dashboard' && (
         <RoleGuard tab="dashboard">
           <RoleDashboardView

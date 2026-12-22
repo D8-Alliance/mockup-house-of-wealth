@@ -127,7 +127,7 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
                 <div className="py-2 border-y border-slate-100 dark:border-slate-700">
                   <div className="flex items-baseline gap-1">
                     <span className="text-3xl font-black text-slate-900 dark:text-white">
-                      {plan.isCustomPricing ? 'Custom' : (price === 0 ? 'Free' : `${currency === 'MYR' ? 'RM' : '$'} ${price}`)}
+                      {plan.isCustomPricing ? t('Custom') : (price === 0 ? t('Free') : `${currency === 'MYR' ? 'RM' : '$'} ${price}`)}
                     </span>
                     {!plan.isCustomPricing && price > 0 && (
                       <span className="text-xs text-slate-500">{t('/ month')}</span>
@@ -151,7 +151,7 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
                     {t('AI Credits')}
                   </span>
                   <span className="font-mono font-black text-amber-800 dark:text-amber-200">
-                    {plan.aiCreditsMonthly} / mo
+                    {plan.aiCreditsMonthly} / {t('mo')}
                   </span>
                 </div>
 
@@ -163,7 +163,7 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
                   {plan.featureAccess.map((feat, idx) => (
                     <div key={idx} className="flex items-start gap-2 text-slate-700 dark:text-slate-300">
                       <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                      <span>{feat}</span>
+                      <span>{t(feat)}</span>
                     </div>
                   ))}
                 </div>

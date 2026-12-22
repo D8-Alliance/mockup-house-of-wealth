@@ -2,6 +2,7 @@ import React from 'react';
 import { AiFactList } from '../../services/apiClient';
 import { canInvest } from '../../rbac/menuVisibility';
 import type { UserRole } from '../../rbac/types';
+import { useT } from '../../mobile/i18n';
 
 const STATUS_STYLE: Record<string, string> = {
   OPEN: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300',
@@ -38,19 +39,20 @@ export function factListStarter(role: string): string | null {
  * asset. Labels and values come from the server in the language of the question.
  */
 export const FactListCards: React.FC<{ content: string; facts: AiFactList; openLabel?: string; onOpen?: () => void; compact?: boolean; canOpenPage?: (page: string) => boolean; onOpenPage?: (page: string) => void }> = ({ content, facts, openLabel, onOpen, compact, canOpenPage, onOpenPage }) => {
+  const { t } = useT();
   const paragraphs = content.split('\n\n');
   const heading = facts.items.length ? paragraphs[0] : '';
   const note = paragraphs[paragraphs.length - 1];
   const size = compact ? 'text-[11px]' : 'text-xs';
   return (
     <div className="space-y-2">
-      {heading && <p className={`${compact ? 'text-xs' : 'text-sm'} font-bold`}>{heading}</p>}
+      {heading && <p className={`${compact ? 'text-xs' : 'text-sm'} font-bold`}>{t(heading)}</p>}
       {!facts.items.length && <p className={compact ? 'text-xs' : 'text-sm'}>{paragraphs[0]}</p>}
       {facts.items.map((item) => (
         <div key={item.id} className={`rounded-xl border p-2.5 ${item.kind === 'SUMMARY' ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/40' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900'}`}>
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className={`${size} truncate font-black text-slate-900 dark:text-white`}>{item.title}</p>
+              <p className={`${size} truncate font-black text-slate-900 dark:text-white`}>{t(item.title)}</p>
               {item.subtitle && <p className="truncate text-[10px] text-slate-500">{item.subtitle}</p>}
             </div>
             {item.status && <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-black ${STATUS_STYLE[item.status] ?? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>{item.status}</span>}
@@ -58,7 +60,7 @@ export const FactListCards: React.FC<{ content: string; facts: AiFactList; openL
           <dl className={`mt-1.5 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 ${compact ? 'text-[10px]' : 'text-[11px]'}`}>
             {item.fields.filter((field) => field.label && field.value).map((field) => (
               <React.Fragment key={field.label}>
-                <dt className="text-slate-500">{field.label}</dt>
+                <dt className="text-slate-500">{t(field.label)}</dt>
                 <dd className="font-semibold text-slate-800 dark:text-slate-200">{field.value}</dd>
               </React.Fragment>
             ))}

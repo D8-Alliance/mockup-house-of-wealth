@@ -1,5 +1,5 @@
 import { EngagementHistoryEntry } from '../services/apiClient';
-import { AKAD_LABELS } from './partnershipLabels';
+import { AKAD_LABELS, Translate } from './partnershipLabels';
 import type { EngagementDraft } from './EngagementTermsFields';
 
 export interface TermsChange { label: string; from: string; to: string }
@@ -33,30 +33,30 @@ export function draftChanges(before: EngagementDraft, after: EngagementDraft): T
 }
 
 /** Likely mistakes in the terms about to be sent. They do not block sending; they make the sender look twice. */
-export function draftWarnings(draft: EngagementDraft, context: { assetValue?: number; flagged?: string[] }): string[] {
+export function draftWarnings(draft: EngagementDraft, context: { assetValue?: number; flagged?: string[] }, t: Translate = (text, vars) => text.replace(/\{(\w+)\}/g, (match, key: string) => (vars && key in vars ? String(vars[key]) : match))): string[] {
   const warnings: string[] = [];
   const { terms } = draft;
   const currency = terms.currency ?? 'MYR';
   const length = months(draft.startDate, draft.endDate);
-  if (!(new Date(draft.endDate) > new Date(draft.startDate))) warnings.push('The end date is not after the start date.');
+  if (!(new Date(draft.endDate) > new Date(draft.startDate))) warnings.push(t('The end date is not after the start date.'));
   if (draft.akad === 'MUSHARAKAH') {
-    if (terms.pdpContributionValue === undefined) warnings.push("The delivery partner's capital is empty. It is needed before the offer can be accepted; enter 0 if it adds none.");
+    if (terms.pdpContributionValue === undefined) warnings.push(t("The delivery partner's capital is empty. It is needed before the offer can be accepted; enter 0 if it adds none."));
     if (context.assetValue && terms.contributionValue !== undefined && Math.abs(terms.contributionValue - context.assetValue) / context.assetValue > 0.2) {
-      warnings.push(`The agreed value of the asset (${money(terms.contributionValue, currency)}) is far from its estimated value (${money(context.assetValue, currency)}). Did you mean to enter this as the delivery partner's capital?`);
+      warnings.push(t("The agreed value of the asset ({value}) is far from its estimated value ({estimate}). Did you mean to enter this as the delivery partner's capital?", { value: money(terms.contributionValue, currency), estimate: money(context.assetValue, currency) }));
     }
     const owner = terms.contributionValue ?? 0;
     const pdp = terms.pdpContributionValue;
     if (terms.profitSharePct !== undefined && pdp !== undefined && owner + pdp > 0) {
       const capital = Math.round((owner / (owner + pdp)) * 1000) / 10;
-      if (Math.abs(terms.profitSharePct - capital) > 30) warnings.push(`The owner takes ${terms.profitSharePct}% of profit for ${capital}% of capital. That is allowed when both agree, but check it is not a typo.`);
+      if (Math.abs(terms.profitSharePct - capital) > 30) warnings.push(t('The owner takes {share}% of profit for {capital}% of capital. That is allowed when both agree, but check it is not a typo.', { share: terms.profitSharePct, capital }));
     }
-    if (length < 6) warnings.push(`The partnership runs about ${Math.max(0, Math.round(length))} months: short for a Musharakah.`);
+    if (length < 6) warnings.push(t('The partnership runs about {count} months: short for a Musharakah.', { count: Math.max(0, Math.round(length)) }));
   } else if (context.assetValue && terms.rentAmount) {
     const monthly = terms.rentFrequency === 'WHOLE_PERIOD' ? terms.rentAmount / Math.max(1, length) : terms.rentAmount;
     const yieldPct = (monthly * 12 / context.assetValue) * 100;
-    if (yieldPct < 2 || yieldPct > 25) warnings.push(`A year's rent is about ${Math.round(yieldPct * 10) / 10}% of the asset's value: unusually ${yieldPct < 2 ? 'low' : 'high'}. Check the amount and whether it is monthly or for the whole period.`);
+    if (yieldPct < 2 || yieldPct > 25) warnings.push(t(yieldPct < 2 ? "A year's rent is about {pct}% of the asset's value: unusually low. Check the amount and whether it is monthly or for the whole period." : "A year's rent is about {pct}% of the asset's value: unusually high. Check the amount and whether it is monthly or for the whole period.", { pct: Math.round(yieldPct * 10) / 10 }));
   }
-  if (context.flagged?.length) warnings.push(`The reviewer's checks flagged: ${context.flagged.join('; ')}. Make sure these terms deal with them.`);
+  if (context.flagged?.length) warnings.push(t("The reviewer's checks flagged: {list}. Make sure these terms deal with them.", { list: context.flagged.join('; ') }));
   return warnings;
 }
 

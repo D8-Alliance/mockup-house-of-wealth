@@ -4,8 +4,10 @@ import { AIRecommendationCard } from '../../components/AIRecommendationCard';
 import { PieChart, Sparkles, Filter, ShieldCheck, ArrowRight } from 'lucide-react';
 import { useRBAC } from '../../../rbac/RBACContext';
 import { canInvest } from '../../../rbac/menuVisibility';
+import { useT } from '../../../mobile/i18n';
 
 export const AIInvestmentAdvisor: React.FC<{ user: any }> = ({ user }) => {
+  const { t } = useT();
   const { currentRole } = useRBAC();
   const [riskProfile, setRiskProfile] = useState<'Conservative' | 'Moderate' | 'Balanced' | 'Growth' | 'Aggressive'>('Moderate');
   const [timeHorizonYears, setTimeHorizonYears] = useState(5);
@@ -31,19 +33,19 @@ export const AIInvestmentAdvisor: React.FC<{ user: any }> = ({ user }) => {
         <div>
           <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-extrabold text-[10px] uppercase tracking-wider flex items-center gap-1.5 w-fit">
             <PieChart className="w-3.5 h-3.5" />
-            AI Investor Advisor & Pool Matcher
+            {t('AI Investor Advisor & Pool Matcher')}
           </span>
           <h2 className="text-base font-black text-slate-900 dark:text-white mt-1">
-            Personalized Wealth Pool Matching Engine
+            {t('Personalized Wealth Pool Matching Engine')}
           </h2>
           <p className="text-slate-500 text-[11px] mt-0.5">
-            Evaluates your risk appetite, horizon, and return preferences against active Shariah wealth pools.
+            {t('Evaluates your risk appetite, horizon, and return preferences against active Shariah wealth pools.')}
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Your Risk Profile Preference</label>
+            <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{t('Your Risk Profile Preference')}</label>
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
               {(['Conservative', 'Moderate', 'Balanced', 'Growth', 'Aggressive'] as const).map(rp => (
                 <button
@@ -62,7 +64,7 @@ export const AIInvestmentAdvisor: React.FC<{ user: any }> = ({ user }) => {
           </div>
 
           <div>
-            <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Investment Time Horizon: {timeHorizonYears} Years</label>
+            <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{t('Investment Time Horizon: {timeHorizonYears} Years', { timeHorizonYears })}</label>
             <input
               type="range"
               min={1}
@@ -80,7 +82,7 @@ export const AIInvestmentAdvisor: React.FC<{ user: any }> = ({ user }) => {
           className="px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-lg shadow-emerald-600/20 flex items-center gap-2 cursor-pointer"
         >
           <Sparkles className="w-4 h-4 text-emerald-200" />
-          {loading ? 'Matching Active Pools...' : 'Match Wealth Pools'}
+          {loading ? t('Matching Active Pools...') : t('Match Wealth Pools')}
         </button>
       </div>
 
@@ -96,18 +98,18 @@ export const AIInvestmentAdvisor: React.FC<{ user: any }> = ({ user }) => {
               <AIRecommendationCard
                 key={m.poolId}
                 title={m.poolName}
-                subtitle={`Indicative Return: ${m.indicativeReturn} • Contract: ${m.contract}`}
+                subtitle={t('Indicative Return: {indicativeReturn} • Contract: {contract}', { indicativeReturn: m.indicativeReturn, contract: m.contract })}
                 matchScore={m.matchScorePercent}
-                recommendationText={`${m.poolName} appears potentially aligned with your stated preferences.`}
-                confidence={{ level: 'HIGH', scorePercent: m.matchScorePercent, disclaimer: 'Suitability score based on input risk factors.' }}
+                recommendationText={t('{poolName} appears potentially aligned with your stated preferences.', { poolName: m.poolName })}
+                confidence={{ level: 'HIGH', scorePercent: m.matchScorePercent, disclaimer: t('Suitability score based on input risk factors.') }}
                 positiveFactors={m.reasonsForMatch}
                 concerns={m.potentialConcerns}
                 actions={
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-mono text-slate-400">Pool ID: {m.poolId}</span>
+                    <span className="text-[10px] font-mono text-slate-400">{t('Pool ID: {poolId}', { poolId: m.poolId })}</span>
                     {canInvest(currentRole) && (
                       <button
-                        onClick={() => alert(`Navigating to order wizard for ${m.poolName}`)}
+                        onClick={() => alert(t('Navigating to order wizard for {poolName}', { poolName: m.poolName }))}
                         className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center gap-1.5 cursor-pointer"
                       >
                         Invest in Pool <ArrowRight className="w-3.5 h-3.5" />

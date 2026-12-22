@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { PDPPlan } from '../../revenue/revenueTypes';
 import { PDP_PLANS_CONFIG } from '../../revenue/revenueConfig';
+import { useT } from '../../mobile/i18n';
 
 interface PDPSubscriptionCardProps {
   currentTierId?: string;
@@ -22,6 +23,7 @@ export const PDPSubscriptionCard: React.FC<PDPSubscriptionCardProps> = ({
   activeProjectsCount,
   onSelectPDPPlan
 }) => {
+  const { t } = useT();
   const [showPlansModal, setShowPlansModal] = useState(false);
   const [selectedPlanId, setSelectedPlanId] = useState(currentTierId);
   const currentPlan = PDP_PLANS_CONFIG.find(p => p.id === selectedPlanId) || PDP_PLANS_CONFIG[1];
@@ -50,7 +52,7 @@ export const PDPSubscriptionCard: React.FC<PDPSubscriptionCardProps> = ({
               {currentPlan.name}
             </h3>
             <span className="text-xs text-amber-300 font-bold">
-              {currentPlan.priceMYR === 0 ? 'Free Tier' : `RM ${currentPlan.priceMYR} / month`}
+              {currentPlan.priceMYR === 0 ? t('Free Tier') : `RM ${currentPlan.priceMYR} ${t('/ month')}`}
             </span>
           </div>
         </div>
@@ -110,7 +112,7 @@ export const PDPSubscriptionCard: React.FC<PDPSubscriptionCardProps> = ({
               <Zap className="w-4 h-4 text-amber-400" />
               Prospectus AI Credits
             </span>
-            <span className="font-mono text-white">{currentPlan.aiCreditsMonthly} / mo</span>
+            <span className="font-mono text-white">{currentPlan.aiCreditsMonthly} / {t('mo')}</span>
           </div>
           <div className="text-xs text-white font-semibold">
             Automated Prospectus & Sukuk Drafts
@@ -155,13 +157,13 @@ export const PDPSubscriptionCard: React.FC<PDPSubscriptionCardProps> = ({
                   <div className="space-y-2">
                     <h4 className="font-bold text-sm">{plan.name}</h4>
                     <div className="text-lg font-black text-amber-600">
-                      {plan.priceMYR === 0 ? 'Free' : `RM ${plan.priceMYR}/mo`}
+                      {plan.priceMYR === 0 ? t('Free') : `RM ${plan.priceMYR}/${t('mo')}`}
                     </div>
                     <ul className="text-[11px] space-y-1 text-slate-600 dark:text-slate-400">
                       {plan.features.map((f, i) => (
                         <li key={i} className="flex items-start gap-1">
                           <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
-                          <span>{f}</span>
+                          <span>{t(f)}</span>
                         </li>
                       ))}
                     </ul>

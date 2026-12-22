@@ -4,6 +4,7 @@ import { PageContent, ContentStatus, PageId } from './pageContentTypes';
 import { pageContentService } from './pageContentService';
 import { useRBAC } from '../../rbac/RBACContext';
 import { isAdminRole } from './AdminShariahContentManager';
+import { useT } from '../../mobile/i18n';
 
 interface EditablePageContent {
   content: PageContent;
@@ -59,6 +60,7 @@ export function EditablePageAdminBar({
   canEdit: boolean;
   onEdit: () => void;
 }) {
+  const { t } = useT();
   if (!canEdit) return null;
   return (
     <div className="max-w-[2400px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 -mt-2 mb-4">
@@ -68,17 +70,17 @@ export function EditablePageAdminBar({
             ? 'bg-emerald-500/15 text-emerald-600 border-emerald-500/30'
             : 'bg-amber-500/15 text-amber-600 border-amber-500/30'
         }`}>
-          {status === 'published' ? '● Published' : '● Draft — preview only'}
+          {status === 'published' ? `● ${t('Published')}` : `● ${t('Draft — preview only')}`}
         </span>
         <span className="text-xs text-slate-600 dark:text-slate-300 font-bold">
-          You are viewing as an administrator. Visitors see the published version.
+          {t('You are viewing as an administrator. Visitors see the published version.')}
         </span>
         <div className="ml-auto flex items-center gap-2">
           <button
             onClick={onEdit}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer"
           >
-            <PencilLine className="w-3.5 h-3.5" /> Edit {schemaLabel}
+            <PencilLine className="w-3.5 h-3.5" /> {t('Edit {label}', { label: t(schemaLabel) })}
           </button>
         </div>
       </div>

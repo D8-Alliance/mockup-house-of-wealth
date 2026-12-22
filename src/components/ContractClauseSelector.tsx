@@ -1,6 +1,7 @@
 import React from 'react';
 import { Handshake, Users, Key, Receipt, CheckCircle2 } from 'lucide-react';
 import { ContractType } from '../types';
+import { useT } from '../mobile/i18n';
 
 interface ContractClauseSelectorProps {
   contractType: ContractType;
@@ -8,6 +9,7 @@ interface ContractClauseSelectorProps {
 }
 
 export const ContractClauseSelector: React.FC<ContractClauseSelectorProps> = ({ contractType, setContractType }) => {
+  const { t } = useT();
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div 
@@ -22,9 +24,9 @@ export const ContractClauseSelector: React.FC<ContractClauseSelectorProps> = ({ 
         <div className="p-2.5 w-fit rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold">
           <Handshake className="w-5 h-5" />
         </div>
-        <h4 className="font-extrabold text-base text-slate-900 dark:text-white">Mudarabah</h4>
+        <h4 className="font-extrabold text-base text-slate-900 dark:text-white">{t('Mudarabah')}</h4>
         <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-          Profit-sharing partnership where investor provides capital and manager handles operations.
+          {t('Profit-sharing partnership where investor provides capital and manager handles operations.')}
         </p>
       </div>
 
@@ -40,9 +42,9 @@ export const ContractClauseSelector: React.FC<ContractClauseSelectorProps> = ({ 
         <div className="p-2.5 w-fit rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold">
           <Users className="w-5 h-5" />
         </div>
-        <h4 className="font-extrabold text-base text-slate-900 dark:text-white">Musharakah</h4>
+        <h4 className="font-extrabold text-base text-slate-900 dark:text-white">{t('Musharakah')}</h4>
         <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-          Joint venture where partners contribute both capital and management, sharing profits & losses.
+          {t('Joint venture where partners contribute both capital and management, sharing profits & losses.')}
         </p>
       </div>
 
@@ -58,9 +60,9 @@ export const ContractClauseSelector: React.FC<ContractClauseSelectorProps> = ({ 
         <div className="p-2.5 w-fit rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold">
           <Key className="w-5 h-5" />
         </div>
-        <h4 className="font-extrabold text-base text-slate-900 dark:text-white">Ijarah</h4>
+        <h4 className="font-extrabold text-base text-slate-900 dark:text-white">{t('Ijarah')}</h4>
         <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-          Leasing agreement transferring usufruct of tangible property for a fixed rental rate.
+          {t('Leasing agreement transferring usufruct of tangible property for a fixed rental rate.')}
         </p>
       </div>
 
@@ -76,9 +78,9 @@ export const ContractClauseSelector: React.FC<ContractClauseSelectorProps> = ({ 
         <div className="p-2.5 w-fit rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 font-bold">
           <Receipt className="w-5 h-5" />
         </div>
-        <h4 className="font-extrabold text-base text-slate-900 dark:text-white">Murabaha</h4>
+        <h4 className="font-extrabold text-base text-slate-900 dark:text-white">{t('Murabaha')}</h4>
         <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-          Cost-plus financing where asset cost and disclosed margin are repaid via installments.
+          {t('Cost-plus financing where asset cost and disclosed margin are repaid via installments.')}
         </p>
       </div>
     </div>
