@@ -4,6 +4,7 @@ import { ROLE_DEFINITIONS } from './roleDefinitions';
 import { ROLE_CATEGORIES, UserRole } from './types';
 import { SINGLE_ROLE_MODE, SINGLE_TEST_ROLE } from './runtimeConfig';
 import { useRoleAvailability } from './roleAvailability';
+import { useT } from '../mobile/i18n';
 import { 
   ChevronDown, 
   Check, 
@@ -20,6 +21,7 @@ import {
 
 export const RoleSwitcherBar: React.FC = () => {
   const { currentRole, setRole, roleDef, setShowLoginModal, isAuthenticated, logoutUser, authMode, setAuthMode, assignedRoles, activeUser, tenantContext } = useRBAC();
+  const { t } = useT();
   const [isOpen, setIsOpen] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -50,15 +52,15 @@ export const RoleSwitcherBar: React.FC = () => {
               value={authMode}
               onChange={event => setAuthMode(event.target.value as typeof authMode)}
               className="bg-transparent uppercase font-mono text-[10px] outline-none cursor-pointer"
-              title="Select runtime readiness mode"
+              title={t('Select runtime readiness mode')}
             >
-              <option value="DEMO">DEMO MODE</option>
-              <option value="PRE_PRODUCTION">PRE-PRODUCTION MODE</option>
-              <option value="PRODUCTION">PRODUCTION MODE</option>
+              <option value="DEMO">{t('DEMO MODE')}</option>
+              <option value="PRE_PRODUCTION">{t('PRE-PRODUCTION MODE')}</option>
+              <option value="PRODUCTION">{t('PRODUCTION MODE')}</option>
             </select>
           </label>
 
-          <span className="text-slate-400 font-medium">Active Role:</span>
+          <span className="text-slate-400 font-medium">{t('Active Role:')}</span>
 
           <div className="relative inline-block text-left">
             <button
@@ -67,7 +69,7 @@ export const RoleSwitcherBar: React.FC = () => {
               className={`px-3 py-1 rounded-xl font-black flex items-center gap-2 border transition-all cursor-pointer ${roleDef.badgeColor}`}
             >
               <UserCheck className="w-3.5 h-3.5" />
-              <span>{currentRole}</span>
+              <span>{t(currentRole)}</span>
               <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
             </button>
 
@@ -80,7 +82,7 @@ export const RoleSwitcherBar: React.FC = () => {
                   <div className="flex items-center justify-between">
                     <span className="font-extrabold text-white text-xs flex items-center gap-1.5">
                       <Layers className="w-4 h-4 text-emerald-400" />
-                      {authMode === 'DEMO' ? 'Select Demo Persona' : 'Assigned Roles'}
+                      {authMode === 'DEMO' ? t('Select Demo Persona') : t('Assigned Roles')}
                     </span>
                     <button onClick={() => setIsOpen(false)} className="text-slate-400 hover:text-white">
                       <X className="w-4 h-4" />
@@ -90,14 +92,14 @@ export const RoleSwitcherBar: React.FC = () => {
                    {authMode === 'PRE_PRODUCTION' && (
                      <p className="text-[10px] text-amber-400 flex items-center gap-1">
                        <ShieldAlert className="w-3 h-3" />
-                       Pre-production: real backend preview; MFA is not configured in this mode.
+                       {t('Pre-production: real backend preview; MFA is not configured in this mode.')}
                      </p>
                    )}
 
                    {authMode === 'PRODUCTION' && (
                     <p className="text-[10px] text-amber-400 flex items-center gap-1">
                       <ShieldAlert className="w-3 h-3" />
-                      Production Mode: Limited strictly to your assigned roles.
+                      {t('Production Mode: Limited strictly to your assigned roles.')}
                     </p>
                   )}
 
@@ -105,7 +107,7 @@ export const RoleSwitcherBar: React.FC = () => {
                     <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
                     <input
                       type="text"
-                      placeholder="Filter roles..."
+                      placeholder={t('Filter roles...')}
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       className="w-full pl-8 pr-3 py-1.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 outline-none focus:border-emerald-500"
@@ -143,7 +145,7 @@ export const RoleSwitcherBar: React.FC = () => {
                               >
                                 <div className="space-y-0.5">
                                   <div className="flex items-center gap-1.5">
-                                    <span className="text-xs">{def.role}</span>
+                                    <span className="text-xs">{t(def.role)}</span>
                                     {isSelected && <Check className="w-3.5 h-3.5 text-emerald-400" />}
                                   </div>
                                   <p className="text-[10px] text-slate-400 line-clamp-1">{def.title}</p>
@@ -167,7 +169,7 @@ export const RoleSwitcherBar: React.FC = () => {
           <button
             onClick={() => setShowDetailModal(true)}
             className="p-1 rounded-lg text-slate-400 hover:text-emerald-400 hover:bg-slate-800 transition-colors cursor-pointer"
-            title="View Role Capabilities & Permissions Matrix"
+            title={t('View Role Capabilities & Permissions Matrix')}
           >
             <Info className="w-4 h-4" />
           </button>
@@ -176,7 +178,7 @@ export const RoleSwitcherBar: React.FC = () => {
         {/* Right Action Controls */}
         <div className="flex items-center gap-3">
           <div className="hidden lg:flex items-center gap-2 text-[11px] text-slate-400">
-            <span>Org: <strong className="text-white">{activeUser.organizationName || tenantContext.organisationId}</strong></span>
+            <span>{t('Org:')} <strong className="text-white">{activeUser.organizationName || tenantContext.organisationId}</strong></span>
           </div>
 
           {isAuthenticated ? (
@@ -185,7 +187,7 @@ export const RoleSwitcherBar: React.FC = () => {
               className="px-3 py-1 bg-slate-700 hover:bg-red-600 text-white font-bold text-xs rounded-xl shadow flex items-center gap-1.5 cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span>Sign Out</span>
+              <span>{t('Sign Out')}</span>
             </button>
           ) : (
             <button
@@ -193,7 +195,7 @@ export const RoleSwitcherBar: React.FC = () => {
               className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow flex items-center gap-1.5 cursor-pointer"
             >
               <LogIn className="w-3.5 h-3.5" />
-              <span>Sign In</span>
+              <span>{t('Sign In')}</span>
             </button>
           )}
         </div>
@@ -215,7 +217,7 @@ export const RoleSwitcherBar: React.FC = () => {
               <span className={`px-3 py-1 rounded-xl text-xs font-black border ${roleDef.badgeColor}`}>
                 {roleDef.category}
               </span>
-              <h3 className="text-lg font-black">{currentRole}</h3>
+              <h3 className="text-lg font-black">{t(currentRole)}</h3>
             </div>
 
             <p className="text-xs text-slate-300">{roleDef.description}</p>

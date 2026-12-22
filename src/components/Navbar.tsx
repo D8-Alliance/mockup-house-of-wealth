@@ -30,6 +30,7 @@ import {
 import { NavTab, LanguageCode, UserProfile } from '../types';
 import { LANGUAGES, TRANSLATIONS } from '../data/translations';
 import { useRBAC } from '../rbac/RBACContext';
+import { useT } from '../mobile/i18n';
 import { canSeeCodeReview, canSeePdpOnboarding } from '../rbac/menuVisibility';
 import { LogIn, LogOut } from 'lucide-react';
 import { NavLinks } from './navbar/NavLinks';
@@ -61,29 +62,33 @@ export const Navbar: React.FC<NavbarProps> = ({
   const { canAccessTab, currentRole, roleDef, logoutUser, setShowLoginModal, isAuthenticated } = useRBAC();
 
   const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
+  // Labels without an entry in the old menu table go through the shared Malay table.
+  const { t: tr } = useT();
+  /** A menu label: BM uses the shared Malay table; the other languages keep the old menu table. */
+  const label = (key: string, english: string) => (lang === 'ms' ? tr(TRANSLATIONS.en[key] || english) : t[key] || english);
   const currentLangObj = LANGUAGES.find(l => l.code === lang) || LANGUAGES[0];
 
   const allNavItems: { id: NavTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'dashboard', label: t.dashboard || 'Dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
-    { id: 'sponsor-portal', label: 'Sponsor Portal', icon: <Briefcase className="w-4 h-4 text-amber-500" /> },
-    { id: 'ai-engine', label: 'AI Wealth Engine', icon: <Sparkles className="w-4 h-4 text-emerald-500 animate-pulse" /> },
-    { id: 'admin-center', label: 'Admin Center', icon: <Shield className="w-4 h-4 text-purple-500" /> },
-    { id: 'marketplace', label: t.marketplace || 'Marketplace', icon: <Compass className="w-4 h-4" /> },
-    { id: 'pooling', label: t.pooling || 'Pooling', icon: <HandCoins className="w-4 h-4" /> },
-    { id: 'investments', label: t.investments || 'Investments', icon: <TrendingUp className="w-4 h-4" /> },
-    { id: 'assets', label: t.myAssets || 'Assets', icon: <Landmark className="w-4 h-4" /> },
-    { id: 'asset-partnerships', label: 'Asset Partnerships', icon: <Handshake className="w-4 h-4 text-emerald-600" /> },
-    { id: 'leasing', label: lang === 'ms' ? 'Sewaan' : 'Leasing', icon: <Building2 className="w-4 h-4 text-emerald-600" /> },
-    { id: 'contracts', label: t.myContracts || 'Contracts', icon: <FileText className="w-4 h-4" /> },
-    { id: 'wallet', label: t.wallet || 'Wallet', icon: <Wallet className="w-4 h-4" /> },
-    { id: 'financials', label: t.financials || 'Financials', icon: <Coins className="w-4 h-4" /> },
-    { id: 'beneficiaries', label: t.beneficiaries || 'Beneficiaries', icon: <Users className="w-4 h-4" /> },
-    { id: 'estate-cases', label: 'Estate Cases', icon: <Scale className="w-4 h-4 text-stone-500" /> },
-    { id: 'documents', label: t.documents || 'Documents', icon: <FolderKanban className="w-4 h-4" /> },
-    { id: 'ledger', label: t.ledger || 'Audit Trail', icon: <FileCheck className="w-4 h-4" /> },
-    { id: 'membership', label: 'Membership & Pricing', icon: <CreditCard className="w-4 h-4 text-emerald-500" /> },
-    { id: 'billing-transactions', label: 'Billing & Transactions', icon: <Receipt className="w-4 h-4 text-blue-500" /> },
-    { id: 'profile', label: t.profile || 'Profile', icon: <User className="w-4 h-4" /> }
+    { id: 'dashboard', label: label('dashboard', 'Dashboard'), icon: <LayoutDashboard className="w-4 h-4" /> },
+    { id: 'sponsor-portal', label: tr('Sponsor Portal'), icon: <Briefcase className="w-4 h-4 text-amber-500" /> },
+    { id: 'ai-engine', label: tr('AI Wealth Engine'), icon: <Sparkles className="w-4 h-4 text-emerald-500 animate-pulse" /> },
+    { id: 'admin-center', label: tr('Admin Center'), icon: <Shield className="w-4 h-4 text-purple-500" /> },
+    { id: 'marketplace', label: label('marketplace', 'Marketplace'), icon: <Compass className="w-4 h-4" /> },
+    { id: 'pooling', label: label('pooling', 'Pooling'), icon: <HandCoins className="w-4 h-4" /> },
+    { id: 'investments', label: label('investments', 'Investments'), icon: <TrendingUp className="w-4 h-4" /> },
+    { id: 'assets', label: label('myAssets', 'Assets'), icon: <Landmark className="w-4 h-4" /> },
+    { id: 'asset-partnerships', label: tr('Asset Partnerships'), icon: <Handshake className="w-4 h-4 text-emerald-600" /> },
+    { id: 'leasing', label: tr('Leasing'), icon: <Building2 className="w-4 h-4 text-emerald-600" /> },
+    { id: 'contracts', label: label('myContracts', 'Contracts'), icon: <FileText className="w-4 h-4" /> },
+    { id: 'wallet', label: label('wallet', 'Wallet'), icon: <Wallet className="w-4 h-4" /> },
+    { id: 'financials', label: label('financials', 'Financials'), icon: <Coins className="w-4 h-4" /> },
+    { id: 'beneficiaries', label: label('beneficiaries', 'Beneficiaries'), icon: <Users className="w-4 h-4" /> },
+    { id: 'estate-cases', label: tr('Estate Cases'), icon: <Scale className="w-4 h-4 text-stone-500" /> },
+    { id: 'documents', label: label('documents', 'Documents'), icon: <FolderKanban className="w-4 h-4" /> },
+    { id: 'ledger', label: label('ledger', 'Audit Trail'), icon: <FileCheck className="w-4 h-4" /> },
+    { id: 'membership', label: tr('Membership & Pricing'), icon: <CreditCard className="w-4 h-4 text-emerald-500" /> },
+    { id: 'billing-transactions', label: tr('Billing & Transactions'), icon: <Receipt className="w-4 h-4 text-blue-500" /> },
+    { id: 'profile', label: label('profile', 'Profile'), icon: <User className="w-4 h-4" /> }
   ];
 
   const navItems = allNavItems.filter(item => canAccessTab(item.id));
@@ -109,10 +114,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               onClick={onOpenPdpRegister}
               className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black bg-purple-600 hover:bg-purple-500 text-white shadow-sm shadow-purple-500/20 transition-all cursor-pointer shrink-0"
-              title="Register as a Pool / Product / Project Delivery Partner (PDP)"
+              title={tr('Register as a Pool / Product / Project Delivery Partner (PDP)')}
             >
               <Building2 className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">PDP Onboarding</span>
+              <span className="hidden md:inline">{tr('PDP Onboarding')}</span>
             </button>
             )}
 
@@ -124,7 +129,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               title="Open Architecture & Code Review Report"
             >
               <Code2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <span className="hidden sm:inline">{t.codeReview}</span>
+              <span className="hidden sm:inline">{label('codeReview', 'Code Review Report')}</span>
             </button>
             )}
 
@@ -144,7 +149,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <div className="fixed inset-0 z-40" onClick={() => setLangMenuOpen(false)} />
                   <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 py-2 z-50 animate-fadeIn">
                     <div className="px-3 py-1 text-[10px] uppercase font-bold text-slate-400 border-b border-slate-100 dark:border-slate-700 mb-1">
-                      D-8 Languages
+                      {tr('D-8 Languages')}
                     </div>
                     {LANGUAGES.map(l => (
                       <button
@@ -179,7 +184,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button 
                 onClick={() => setUserMenuOpen(!userMenuOpen)}
                 className="flex items-center gap-2 pl-1 border-l border-slate-200 dark:border-slate-700 cursor-pointer hover:opacity-80 transition-opacity"
-                title="Account & Role Menu"
+                title={tr('Account & Role Menu')}
               >
                 <img
                   src={user.avatarUrl}
@@ -199,7 +204,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       <p className="font-extrabold text-xs text-slate-900 dark:text-white leading-tight">{user.name}</p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{user.email}</p>
                       <span className={`inline-block text-[10px] font-mono px-2 py-0.5 rounded border font-bold mt-1 ${roleDef.badgeColor}`}>
-                        {currentRole}
+                        {tr(currentRole)}
                       </span>
                     </div>
 
@@ -208,13 +213,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                       {canSeePdpOnboarding(currentRole) && (
                         <button onClick={() => { onOpenPdpRegister(); setUserMenuOpen(false); }} className="xl:hidden w-full text-left px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 flex items-center gap-2 cursor-pointer">
                           <Building2 className="w-4 h-4 text-purple-600" />
-                          <span>PDP Onboarding</span>
+                          <span>{tr('PDP Onboarding')}</span>
                         </button>
                       )}
                       {canSeeCodeReview(currentRole) && (
                         <button onClick={() => { onOpenCodeReview(); setUserMenuOpen(false); }} className="xl:hidden w-full text-left px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 flex items-center gap-2 cursor-pointer">
                           <Code2 className="w-4 h-4 text-emerald-600" />
-                          <span>{t.codeReview}</span>
+                          <span>{label('codeReview', 'Code Review Report')}</span>
                         </button>
                       )}
                       <button
@@ -225,7 +230,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         className="w-full text-left px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2 cursor-pointer"
                       >
                         <CreditCard className="w-4 h-4 text-emerald-500" />
-                        <span>Membership & AI Credits</span>
+                        <span>{tr('Membership & AI Credits')}</span>
                       </button>
 
                       <button
@@ -236,7 +241,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         className="w-full text-left px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2 cursor-pointer"
                       >
                         <User className="w-4 h-4 text-slate-400" />
-                        <span>Account Settings</span>
+                        <span>{tr('Account Settings')}</span>
                       </button>
 
 
@@ -249,7 +254,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                           className="w-full text-left px-4 py-2 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 flex items-center gap-2 cursor-pointer border-t border-slate-100 dark:border-slate-700/60 mt-1"
                         >
                           <LogOut className="w-4 h-4" />
-                          <span>Sign Out Session</span>
+                          <span>{tr('Sign Out')}</span>
                         </button>
                       )}
                     </div>
@@ -301,21 +306,21 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </div>
                   <button onClick={() => { setTab('profile'); setMobileMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
                     <User className="w-4 h-4" />
-                    <span>Account Settings</span>
+                    <span>{tr('Account Settings')}</span>
                   </button>
                   <button onClick={() => { setTab('membership'); setMobileMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
                     <CreditCard className="w-4 h-4" />
-                    <span>Membership & AI Credits</span>
+                    <span>{tr('Membership & AI Credits')}</span>
                   </button>
                   <button onClick={() => { setMobileMenuOpen(false); logoutUser(); }} className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-bold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer">
                     <LogOut className="w-4 h-4" />
-                    <span>Sign Out</span>
+                    <span>{tr('Sign Out')}</span>
                   </button>
                 </>
               ) : (
                 <button onClick={() => { setMobileMenuOpen(false); setShowLoginModal(true); }} className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
                   <LogIn className="w-4 h-4" />
-                  <span>Sign In</span>
+                  <span>{tr('Sign In')}</span>
                 </button>
               )}
             </div>

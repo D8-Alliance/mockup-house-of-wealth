@@ -67,6 +67,21 @@ export const MS_ROADMAP_TEXT: Record<string, string> = {
   'After funding.': 'Selepas pembiayaan.',
   'Completed.': 'Selesai.',
   'Profit is distributed to investors under the akad.': 'Keuntungan diagihkan kepada pelabur mengikut akad.',
+  // Capital and takaful (server/src/capital-takaful/safeguard-rules.ts, safeguard-facts.ts)
+  'The latest feasibility analysis of this project has no Investment Committee approval (a newer analysis replaced the approved one). A Country Admin reopens the project; it is then reviewed again up to the Investment Committee.': 'Analisis kebolehlaksanaan terkini projek ini belum diluluskan oleh Jawatankuasa Pelaburan (analisis yang lebih baharu menggantikan yang telah diluluskan). Country Admin membuka semula projek; ia kemudian disemak semula hingga ke Jawatankuasa Pelaburan.',
+  'Fire and perils (building)': 'Kebakaran dan bencana (bangunan)',
+  'Machinery all-risk / breakdown': 'Semua risiko / kerosakan jentera',
+  'Motor takaful': 'Takaful motor',
+  "Contractor's All Risk": 'Semua Risiko Kontraktor',
+  'Public liability': 'Liabiliti awam',
+  'PERKESO (workers)': 'PERKESO (pekerja)',
+  'Crop takaful': 'Takaful tanaman',
+  'Key person': 'Orang penting',
+  'Other cover': 'Perlindungan lain',
+  'The partnership (Musharakah expense)': 'Perkongsian (perbelanjaan Musharakah)',
+  'Delivery partner or its contractor': 'Rakan pelaksana atau kontraktornya',
+  'Delivery partner': 'Rakan pelaksana',
+  'Employer (required by law)': 'Majikan (dikehendaki oleh undang-undang)',
 };
 
 /** The review stages the server names in "Now at: …". */
@@ -92,4 +107,8 @@ export const MS_ROADMAP_PATTERNS: Array<[RegExp, string | ((match: RegExpExecArr
   [/^(\d+) pool\(s\) open to investors\.$/, '$1 pool dibuka kepada pelabur.'],
   [/^All (\d+) required covers in force\.$/, 'Kesemua $1 perlindungan yang diperlukan berkuat kuasa.'],
   [/^Needed before funds are released: (.+)\.$/, 'Diperlukan sebelum dana dilepaskan: $1.'],
+  [/^The sponsor's own capital must be proved before investors are invited: (.+) of the (.+) minimum \((\d+)% of the project cost\) is proved\.$/, 'Modal sendiri penaja mesti dibuktikan sebelum pelabur dijemput: $1 daripada minimum $2 ($3% daripada kos projek) telah dibuktikan.'],
+  [/^The sponsor's own capital must be deposited before funds are released: (.+) of the (.+) minimum is deposited\.$/, 'Modal sendiri penaja mesti didepositkan sebelum dana dilepaskan: $1 daripada minimum $2 telah didepositkan.'],
+  [/^Required cover is not in place: (.+)\.$/, 'Perlindungan yang diperlukan belum ada: $1.'],
+  [/^(.+) \(lessor\)$/, '$1 (pemberi sewa)'],
 ];

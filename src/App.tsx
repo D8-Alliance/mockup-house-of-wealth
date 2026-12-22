@@ -14,6 +14,7 @@ import { RBACProvider, useRBAC } from './rbac/RBACContext';
 import { PrivacyConsentGate } from './legal/PrivacyConsentGate';
 import { TenancyProvider } from './tenancy/TenancyContext';
 import { RoleSwitcherBar } from './rbac/RoleSwitcherBar';
+import { LanguageProvider } from './mobile/i18n';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PublicLandingPage } from './components/landing/PublicLandingPage';
 
@@ -37,7 +38,14 @@ import { apiClient, BackendFinancialAccount, BackendLedgerTransaction } from './
 function MainAppContent({ user, setUser }: { user: UserProfile; setUser: React.Dispatch<React.SetStateAction<UserProfile>> }) {
   // Returning from ToyyibPay checkout lands on /membership?order_id=…; open that tab so the payment is confirmed.
   const [currentTab, setTab] = useState<NavTab>(() => new URLSearchParams(window.location.search).has('order_id') ? 'membership' : 'dashboard');
-  const [lang, setLang] = useState<LanguageCode>('en');
+  // The chosen language is remembered on this browser.
+  const [lang, setLangState] = useState<LanguageCode>(() => {
+    try { return (LANGUAGES.find(l => l.code === localStorage.getItem('how-web-language'))?.code ?? 'en') as LanguageCode; } catch { return 'en'; }
+  });
+  const setLang = (next: LanguageCode) => {
+    setLangState(next);
+    try { localStorage.setItem('how-web-language', next); } catch { /* lasts for this visit only */ }
+  };
 
   const { showLoginModal, setShowLoginModal, currentRole, canAccessTab, authMode, activeUser } = useRBAC();
 
@@ -117,6 +125,8 @@ function MainAppContent({ user, setUser }: { user: UserProfile; setUser: React.D
 
   return (
     <ErrorBoundary>
+      {/* Screens written with t('English text') show in Malay when BM is chosen; the other languages translate the menu only. */}
+      <LanguageProvider fixed={lang === 'ms' ? 'ms' : 'en'}>
       <div 
         dir={isRtl ? 'rtl' : 'ltr'} 
         className="min-h-screen min-w-0 max-w-full overflow-x-hidden bg-[#f8fafc] dark:bg-[#0f172a] text-slate-800 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200"
@@ -184,6 +194,7 @@ function MainAppContent({ user, setUser }: { user: UserProfile; setUser: React.D
       )}
       {showLoginModal && <LoginModal isOpen={showLoginModal} onClose={() => setShowLoginModal(false)} />}
       </div>
+      </LanguageProvider>
     </ErrorBoundary>
   );
 }

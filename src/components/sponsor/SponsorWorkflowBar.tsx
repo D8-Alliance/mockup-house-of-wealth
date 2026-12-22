@@ -2,6 +2,7 @@ import React from 'react';
 import { WorkflowStage } from './SponsorTypes';
 import { WORKFLOW_STAGES_LIST } from './SponsorData';
 import { CheckCircle2, Clock, CircleAlert } from 'lucide-react';
+import { useT } from '../../mobile/i18n';
 
 interface SponsorWorkflowBarProps {
   currentStage: WorkflowStage;
@@ -9,6 +10,7 @@ interface SponsorWorkflowBarProps {
 }
 
 export const SponsorWorkflowBar: React.FC<SponsorWorkflowBarProps> = ({ currentStage, onSelectStage }) => {
+  const { t } = useT();
   const currentIndex = WORKFLOW_STAGES_LIST.indexOf(currentStage);
 
   return (
@@ -28,7 +30,7 @@ export const SponsorWorkflowBar: React.FC<SponsorWorkflowBarProps> = ({ currentS
           return (
             <React.Fragment key={stage}>
               <div
-                title={stage === 'Due Diligence' ? 'Due diligence: Finance, Risk, Compliance, Shariah and Investment committee review' : stage}
+                title={stage === 'Due Diligence' ? t('Due diligence: Finance, Risk, Compliance, Shariah and Investment committee review') : t(stage)}
                 className={`flex-1 flex flex-col items-center p-2 rounded-lg border text-xs ${stateStyle}`}
               >
                 <div className="flex items-center gap-1 font-semibold mb-1">
@@ -38,7 +40,7 @@ export const SponsorWorkflowBar: React.FC<SponsorWorkflowBarProps> = ({ currentS
                   <span className="text-[10px] opacity-75">#{idx + 1}</span>
                 </div>
                 <span className="text-[11px] font-medium text-center line-clamp-2 leading-tight">
-                  {stage}
+                  {t(stage)}
                 </span>
               </div>
               {idx < WORKFLOW_STAGES_LIST.length - 1 && (

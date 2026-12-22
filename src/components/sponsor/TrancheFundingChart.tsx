@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { BackendFundingRequest } from '../../services/apiClient';
 import { ProjectMilestone } from './SponsorTypes';
 import { formatProjectMoney } from './sponsorMoney';
+import { useT } from '../../mobile/i18n';
 
 /**
  * The project's tranches in date order, one bar each (height = the tranche's amount), coloured by where its money
@@ -57,6 +58,7 @@ export function trancheState(milestone: ProjectMilestone, requests: BackendFundi
 }
 
 export const TrancheFundingChart: React.FC<{ milestones: ProjectMilestone[]; requests: BackendFundingRequest[]; currency: string }> = ({ milestones, requests, currency }) => {
+  const { t } = useT();
   const [hover, setHover] = useState<number | null>(null);
   const tranches = useMemo(() => [...milestones]
     .sort((a, b) => (a.targetDate || '9999').localeCompare(b.targetDate || '9999'))
@@ -78,15 +80,15 @@ export const TrancheFundingChart: React.FC<{ milestones: ProjectMilestone[]; req
   return (
     <figure className="space-y-2">
       <figcaption className="space-y-1">
-        <span className="font-bold text-slate-700">Funding by tranche</span>
+        <span className="font-bold text-slate-700">{t('Funding by tranche')}</span>
         <span className="flex flex-wrap items-center gap-3 text-slate-600">
           {(Object.keys(STATE) as TrancheState[]).map((state) => (
-            <span key={state} className="flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: STATE[state].colour }} />{STATE[state].label} <span className="font-bold text-slate-800">{money(totals[state])}</span></span>
+            <span key={state} className="flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: STATE[state].colour }} />{t(STATE[state].label)} <span className="font-bold text-slate-800">{money(totals[state])}</span></span>
           ))}
         </span>
       </figcaption>
       <div className="relative">
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={`Funding by tranche: ${tranches.map((tranche) => `${tranche.label} ${tranche.title} ${money(tranche.amount)}, ${STATE[tranche.state].label}`).join('; ')}`} onMouseLeave={() => setHover(null)}>
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={`${t('Funding by tranche')}: ${tranches.map((tranche) => `${tranche.label} ${tranche.title} ${money(tranche.amount)}, ${t(STATE[tranche.state].label)}`).join('; ')}`} onMouseLeave={() => setHover(null)}>
           {ticks.map((value) => (
             <g key={value}>
               <line x1={PAD.left} x2={W - PAD.right} y1={y(value)} y2={y(value)} stroke={value === 0 ? MUTED : GRID} strokeWidth={value === 0 ? 1 : 0.75} />
@@ -102,7 +104,7 @@ export const TrancheFundingChart: React.FC<{ milestones: ProjectMilestone[]; req
                 <text x={x + barWidth / 2} y={H - 10} textAnchor="middle" fontSize={10} fill={MUTED}>{tranche.label}</text>
                 {/* One direct label: the latest tranche released. */}
                 {index === lastReleased && hover === null && <text x={x + barWidth / 2} y={y(tranche.amount) - 5} textAnchor="middle" fontSize={10} fontWeight={700} fill={INK}>{shortMoney(tranche.amount, currency)}</text>}
-                <rect x={PAD.left + slot * index} y={PAD.top} width={slot} height={H - PAD.top - PAD.bottom} fill="#ffffff" fillOpacity={0} onMouseEnter={() => setHover(index)} onFocus={() => setHover(index)} tabIndex={0} aria-label={`${tranche.label} ${tranche.title}: ${money(tranche.amount)}, ${STATE[tranche.state].label}`} />
+                <rect x={PAD.left + slot * index} y={PAD.top} width={slot} height={H - PAD.top - PAD.bottom} fill="#ffffff" fillOpacity={0} onMouseEnter={() => setHover(index)} onFocus={() => setHover(index)} tabIndex={0} aria-label={`${tranche.label} ${tranche.title}: ${money(tranche.amount)}, ${t(STATE[tranche.state].label)}`} />
               </g>
             );
           })}
@@ -110,8 +112,8 @@ export const TrancheFundingChart: React.FC<{ milestones: ProjectMilestone[]; req
         {hover !== null && tranches[hover] && (
           <div className="pointer-events-none absolute top-1 max-w-[60%] rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-md text-slate-700 space-y-0.5" style={{ left: `${Math.min(55, Math.max(2, ((PAD.left + slot * hover + slot / 2) / W) * 100 - 14))}%` }}>
             <p className="font-black text-slate-900">{tranches[hover].label}: {tranches[hover].title}</p>
-            {tranches[hover].date && <p className="text-slate-500">Target date {tranches[hover].date}</p>}
-            <p className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-sm" style={{ background: STATE[tranches[hover].state].colour }} />{STATE[tranches[hover].state].label} <span className="font-mono ml-auto pl-3">{money(tranches[hover].amount)}</span></p>
+            {tranches[hover].date && <p className="text-slate-500">{t('Target date')} {tranches[hover].date}</p>}
+            <p className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-sm" style={{ background: STATE[tranches[hover].state].colour }} />{t(STATE[tranches[hover].state].label)} <span className="font-mono ml-auto pl-3">{money(tranches[hover].amount)}</span></p>
           </div>
         )}
       </div>

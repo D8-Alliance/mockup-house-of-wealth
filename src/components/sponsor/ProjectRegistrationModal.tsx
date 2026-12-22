@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { SPONSOR_ENTITY_TYPES, SponsorProject, SponsorOrgType } from './SponsorTypes';
 import { X, Upload, FileText, CheckCircle2, Shield } from 'lucide-react';
+import { useT } from '../../mobile/i18n';
 
 interface ProjectRegistrationModalProps {
   isOpen: boolean;
@@ -15,6 +16,7 @@ interface ProjectRegistrationModalProps {
 }
 
 export const ProjectRegistrationModal: React.FC<ProjectRegistrationModalProps> = ({ isOpen, onClose, onSubmitProject, defaultOrgName = '', editing = null, currency = 'MYR' }) => {
+  const { t } = useT();
   const fixedByPartnership = Boolean(editing?.partnershipIds?.length);
   const [title, setTitle] = useState('');
   const [orgName, setOrgName] = useState(defaultOrgName);
@@ -94,7 +96,7 @@ export const ProjectRegistrationModal: React.FC<ProjectRegistrationModalProps> =
       await onSubmitProject(newProject, { businessPlan: businessPlanFile || undefined, financialProjection: financialProjectionFile || undefined });
       onClose();
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : 'Unable to save the project.');
+      setSubmitError(error instanceof Error ? error.message : t('Unable to save the project.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -112,21 +114,21 @@ export const ProjectRegistrationModal: React.FC<ProjectRegistrationModalProps> =
             <Shield className="w-6 h-6" />
           </div>
           <div>
-            <h3 className="text-xl font-bold text-slate-900 dark:text-white">{editing ? 'Edit Draft Project' : 'Register New Sponsor Project'}</h3>
-            <p className="text-xs text-slate-500">{editing ? 'Correct the details while the project is a draft. Changes are recorded in the audit trail.' : 'Submit a project for Shariah review and investor pooling'}</p>
-            {fixedByPartnership && <p className="mt-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400">Asset partnership {editing?.partnershipIds?.join(', ')} was agreed on this project, so its title, category, Shariah contract and location are fixed. Register a new project for a different venture.</p>}
+            <h3 className="text-xl font-bold text-slate-900 dark:text-white">{editing ? t('Edit Draft Project') : t('Register New Sponsor Project')}</h3>
+            <p className="text-xs text-slate-500">{editing ? t('Correct the details while the project is a draft. Changes are recorded in the audit trail.') : t('Submit a project for Shariah review and investor pooling')}</p>
+            {fixedByPartnership && <p className="mt-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400">{t('Asset partnership {ids} was agreed on this project, so its title, category, Shariah contract and location are fixed. Register a new project for a different venture.', { ids: editing?.partnershipIds?.join(', ') ?? '' })}</p>}
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Project Title</label>
+            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('Project Title')}</label>
             <input
               type="text"
               value={title}
               disabled={fixedByPartnership}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. RISDA Sustainable Latex Processing & Green Energy Facility"
+              placeholder={t('e.g. RISDA Sustainable Latex Processing & Green Energy Facility')}
               className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
               required
             />
@@ -134,7 +136,7 @@ export const ProjectRegistrationModal: React.FC<ProjectRegistrationModalProps> =
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Sponsoring Organization</label>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('Sponsoring Organization')}</label>
               <input
                 type="text"
                 value={orgName}
@@ -144,55 +146,55 @@ export const ProjectRegistrationModal: React.FC<ProjectRegistrationModalProps> =
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Sponsor Entity Type</label>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('Sponsor Entity Type')}</label>
               <select
                 value={orgType}
                 onChange={(e) => setOrgType(e.target.value as SponsorOrgType)}
                 required
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
               >
-                <option value="">Choose your entity type…</option>
-                {SPONSOR_ENTITY_TYPES.map((entityType) => <option key={entityType} value={entityType}>{entityType}</option>)}
+                <option value="">{t('Choose your entity type…')}</option>
+                {SPONSOR_ENTITY_TYPES.map((entityType) => <option key={entityType} value={entityType}>{t(entityType)}</option>)}
               </select>
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Category</label>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('Category')}</label>
               <select
                 value={category}
                 disabled={fixedByPartnership}
                 onChange={(e) => setCategory(e.target.value as any)}
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
               >
-                <option value="Green Energy & Solar">Green Energy & Solar</option>
-                <option value="Agro-Industrial">Agro-Industrial</option>
-                <option value="SME Export">SME Export</option>
-                <option value="Commercial Real Estate">Commercial Real Estate</option>
-                <option value="Social Waqf Housing">Social Waqf Housing</option>
+                <option value="Green Energy & Solar">{t('Green Energy & Solar')}</option>
+                <option value="Agro-Industrial">{t('Agro-Industrial')}</option>
+                <option value="SME Export">{t('SME Export')}</option>
+                <option value="Commercial Real Estate">{t('Commercial Real Estate')}</option>
+                <option value="Social Waqf Housing">{t('Social Waqf Housing')}</option>
               </select>
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Shariah Contract Structure</label>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('Shariah Contract Structure')}</label>
               <select
                 value={shariahContract}
                 disabled={fixedByPartnership}
                 onChange={(e) => setShariahContract(e.target.value as any)}
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
               >
-                <option value="Ijarah (Lease)">Ijarah (Lease)</option>
-                <option value="Mudarabah (Profit Share)">Mudarabah (Profit Share)</option>
-                <option value="Musharakah (Partnership)">Musharakah (Partnership)</option>
-                <option value="Istisna (Manufacturing)">Istisna (Manufacturing)</option>
-                <option value="Murabahah (Cost-Plus)">Murabahah (Cost-Plus)</option>
+                <option value="Ijarah (Lease)">{t('Ijarah (Lease)')}</option>
+                <option value="Mudarabah (Profit Share)">{t('Mudarabah (Profit Share)')}</option>
+                <option value="Musharakah (Partnership)">{t('Musharakah (Partnership)')}</option>
+                <option value="Istisna (Manufacturing)">{t('Istisna (Manufacturing)')}</option>
+                <option value="Murabahah (Cost-Plus)">{t('Murabahah (Cost-Plus)')}</option>
               </select>
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Target Funding ({currency === 'MYR' ? 'RM' : currency})</label>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('Target Funding')} ({currency === 'MYR' ? 'RM' : currency})</label>
               <input
                 type="number"
                 value={targetFunding}
@@ -202,7 +204,7 @@ export const ProjectRegistrationModal: React.FC<ProjectRegistrationModalProps> =
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Expected Yield (% a year)</label>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('Expected Yield (% a year)')}</label>
               <input
                 type="number"
                 min="0"
@@ -216,7 +218,7 @@ export const ProjectRegistrationModal: React.FC<ProjectRegistrationModalProps> =
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Tenure (Months)</label>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('Tenure (Months)')}</label>
               <input
                 type="number"
                 min="1"
@@ -231,25 +233,25 @@ export const ProjectRegistrationModal: React.FC<ProjectRegistrationModalProps> =
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Location</label>
+            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('Location')}</label>
             <input
               type="text"
               value={location}
               disabled={fixedByPartnership}
               onChange={(e) => setLocation(e.target.value)}
-              placeholder="e.g. Kuantan, Pahang"
+              placeholder={t('e.g. Kuantan, Pahang')}
               maxLength={200}
               className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
             />
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Project Description & Scope</label>
+            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('Project Description & Scope')}</label>
             <textarea
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Provide key objective, capital utilization plan, social impact, and asset backing..."
+              placeholder={t('Provide key objective, capital utilization plan, social impact, and asset backing...')}
               className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
               required
             />
@@ -258,10 +260,10 @@ export const ProjectRegistrationModal: React.FC<ProjectRegistrationModalProps> =
           {!editing && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
             <div className="border border-dashed border-slate-300 dark:border-slate-700 rounded-xl p-3 text-center bg-slate-50/50 dark:bg-slate-800/50">
               <FileText className="w-5 h-5 mx-auto text-amber-500 mb-1" />
-              <span className="block font-semibold text-slate-700 dark:text-slate-300">Business Plan Document</span>
-              <p className="text-[10px] text-slate-500 mb-2">PDF, DOCX up to 25MB</p>
+              <span className="block font-semibold text-slate-700 dark:text-slate-300">{t('Business Plan Document')}</span>
+              <p className="text-[10px] text-slate-500 mb-2">{t('PDF, DOCX up to 25MB')}</p>
               <label className="inline-block px-3 py-1 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 font-semibold rounded-lg text-[11px] cursor-pointer">
-                {businessPlanFile ? `Selected: ${businessPlanFile.name}` : 'Choose File'}
+                {businessPlanFile ? t('Selected: {file}', { file: businessPlanFile.name }) : t('Choose File')}
                 <input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="hidden" onChange={(event) => setBusinessPlanFile(event.target.files?.[0] || null)} />
               </label>
             </div>
@@ -269,9 +271,9 @@ export const ProjectRegistrationModal: React.FC<ProjectRegistrationModalProps> =
             <div className="border border-dashed border-slate-300 dark:border-slate-700 rounded-xl p-3 text-center bg-slate-50/50 dark:bg-slate-800/50">
               <Upload className="w-5 h-5 mx-auto text-indigo-500 mb-1" />
               <span className="block font-semibold text-slate-700 dark:text-slate-300">Financial Projection (5Y)</span>
-              <p className="text-[10px] text-slate-500 mb-2">XLSX, CSV up to 25MB</p>
+              <p className="text-[10px] text-slate-500 mb-2">{t('XLSX, CSV up to 25MB')}</p>
               <label className="inline-block px-3 py-1 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 font-semibold rounded-lg text-[11px] cursor-pointer">
-                {financialProjectionFile ? `Selected: ${financialProjectionFile.name}` : 'Choose File'}
+                {financialProjectionFile ? t('Selected: {file}', { file: financialProjectionFile.name }) : t('Choose File')}
                 <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={(event) => setFinancialProjectionFile(event.target.files?.[0] || null)} />
               </label>
             </div>
@@ -284,14 +286,14 @@ export const ProjectRegistrationModal: React.FC<ProjectRegistrationModalProps> =
               onClick={onClose}
               className="px-4 py-2 border border-slate-300 dark:border-slate-700 rounded-xl font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
               className="px-5 py-2 bg-linear-to-r from-amber-500 to-emerald-600 hover:from-amber-600 hover:to-emerald-700 text-white font-semibold rounded-xl flex items-center gap-1.5 shadow-md disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <CheckCircle2 className="w-4 h-4" /> {isSubmitting ? 'Saving...' : editing ? 'Save changes' : 'Save as Draft'}
+              <CheckCircle2 className="w-4 h-4" /> {isSubmitting ? t('Saving...') : editing ? t('Save changes') : t('Save as Draft')}
             </button>
           </div>
         </form>

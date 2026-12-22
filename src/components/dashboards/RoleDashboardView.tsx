@@ -33,6 +33,7 @@ import {
 import { MetricCard } from './MetricCard';
 import { ExecutiveDashboardWidgets } from './ExecutiveDashboardWidgets';
 import { apiClient, DashboardSummary } from '../../services/apiClient';
+import { useT } from '../../mobile/i18n';
 
 interface RoleDashboardViewProps {
   user: UserProfile;
@@ -55,6 +56,7 @@ export const RoleDashboardView: React.FC<RoleDashboardViewProps> = ({
   onOpenPdpRegister
 }) => {
   const { currentRole, roleDef, checkPermission, canAccessTab, tenantContext, isAuthenticated } = useRBAC();
+  const { t } = useT();
   // The organisation the user acts for, e.g. "FELCRA", shown under their name.
   const [organisationName, setOrganisationName] = useState('');
   React.useEffect(() => {
@@ -71,10 +73,10 @@ export const RoleDashboardView: React.FC<RoleDashboardViewProps> = ({
       .then((list) => {
         const own = list.filter((project) => project.organisationId === tenantContext.organisationId);
         const drafts = own.filter((project) => project.status === 'DRAFT').length;
-        setProjectSummary(`${own.length} project${own.length === 1 ? '' : 's'}${own.length ? `: ${drafts} draft, ${own.length - drafts} submitted or further` : ' yet. Register your first one.'}`);
+        setProjectSummary(own.length ? t('{count} projects: {drafts} draft, {later} submitted or further', { count: own.length, drafts, later: own.length - drafts }) : t('No projects yet. Register your first one.'));
       })
       .catch(() => setProjectSummary(null));
-  }, [currentRole, tenantContext.organisationId]);
+  }, [currentRole, tenantContext.organisationId, t]);
   // Real counts for the asset card, for the roles that register or verify assets.
   const [assetSummary, setAssetSummary] = useState<string | null>(null);
   React.useEffect(() => {
@@ -84,18 +86,18 @@ export const RoleDashboardView: React.FC<RoleDashboardViewProps> = ({
         const active = list.filter((asset) => asset.status !== 'WITHDRAWN');
         const verified = active.filter((asset) => asset.status === 'VERIFIED').length;
         const waiting = active.filter((asset) => asset.status === 'SUBMITTED').length;
-        setAssetSummary(`${active.length} asset${active.length === 1 ? '' : 's'} registered: ${verified} verified, ${waiting} awaiting verification.`);
+        setAssetSummary(t('{count} assets registered: {verified} verified, {waiting} awaiting verification.', { count: active.length, verified, waiting }));
       })
       .catch(() => setAssetSummary(null));
-  }, [currentRole]);
+  }, [currentRole, t]);
   const quickLinks = ([
-    { tab: 'sponsor-portal', title: 'My Projects', text: projectSummary ?? 'Register projects, upload evidence and follow their review.', action: 'Open Sponsor Portal', icon: <FolderKanban className="w-5 h-5 text-amber-500" />, linkClass: 'text-amber-600 dark:text-amber-400' },
-    { tab: 'assets', title: 'Asset Holdings', text: assetSummary ?? 'Land, buildings and machinery registered for Shariah-compliant use.', action: 'View Assets', icon: <Building2 className="w-5 h-5 text-emerald-500" />, linkClass: 'text-emerald-600 dark:text-emerald-400' },
-    { tab: 'asset-partnerships', title: 'Asset Partnerships', text: 'Assets offered to projects, project asset needs, and offers waiting for a response.', action: 'Open Asset Partnerships', icon: <Handshake className="w-5 h-5 text-emerald-500" />, linkClass: 'text-emerald-600 dark:text-emerald-400' },
-    { tab: 'contracts', title: 'Islamic Contracts', text: 'Your Islamic agreements and where each one is in Legal and Shariah review.', action: 'View Contracts', icon: <Coins className="w-5 h-5 text-blue-500" />, linkClass: 'text-blue-600 dark:text-blue-400' },
-    { tab: 'pooling', title: 'Wealth Pools', text: 'Browse open Mudarabah and Waqf pools and their funding progress.', action: 'Explore Pools', icon: <HandCoins className="w-5 h-5 text-emerald-500" />, linkClass: 'text-emerald-600 dark:text-emerald-400' },
-    { tab: 'investments', title: 'Pools and My Investments', text: 'Open pools to invest in, your orders, and whether Finance has confirmed your payment.', action: 'Open Investments', icon: <TrendingUp className="w-5 h-5 text-blue-500" />, linkClass: 'text-blue-600 dark:text-blue-400' },
-    { tab: 'marketplace', title: 'Marketplace & Liquidity', text: 'Discover Sukuk offerings and Waqf pool allocations across D-8 nations.', action: 'Explore Opportunities', icon: <Globe2 className="w-5 h-5 text-purple-500" />, linkClass: 'text-purple-600 dark:text-purple-400' },
+    { tab: 'sponsor-portal', title: t('My Projects'), text: projectSummary ?? t('Register projects, upload evidence and follow their review.'), action: t('Open Sponsor Portal'), icon: <FolderKanban className="w-5 h-5 text-amber-500" />, linkClass: 'text-amber-600 dark:text-amber-400' },
+    { tab: 'assets', title: t('Asset Holdings'), text: assetSummary ?? t('Land, buildings and machinery registered for Shariah-compliant use.'), action: t('View Assets'), icon: <Building2 className="w-5 h-5 text-emerald-500" />, linkClass: 'text-emerald-600 dark:text-emerald-400' },
+    { tab: 'asset-partnerships', title: t('Asset Partnerships'), text: t('Assets offered to projects, project asset needs, and offers waiting for a response.'), action: t('Open Asset Partnerships'), icon: <Handshake className="w-5 h-5 text-emerald-500" />, linkClass: 'text-emerald-600 dark:text-emerald-400' },
+    { tab: 'contracts', title: t('Islamic Contracts'), text: t('Your Islamic agreements and where each one is in Legal and Shariah review.'), action: t('View Contracts'), icon: <Coins className="w-5 h-5 text-blue-500" />, linkClass: 'text-blue-600 dark:text-blue-400' },
+    { tab: 'pooling', title: t('Wealth Pools'), text: t('Browse open Mudarabah and Waqf pools and their funding progress.'), action: t('Explore Pools'), icon: <HandCoins className="w-5 h-5 text-emerald-500" />, linkClass: 'text-emerald-600 dark:text-emerald-400' },
+    { tab: 'investments', title: t('Pools and My Investments'), text: t('Open pools to invest in, your orders, and whether Finance has confirmed your payment.'), action: t('Open Investments'), icon: <TrendingUp className="w-5 h-5 text-blue-500" />, linkClass: 'text-blue-600 dark:text-blue-400' },
+    { tab: 'marketplace', title: t('Marketplace & Liquidity'), text: t('Discover Sukuk offerings and Waqf pool allocations across D-8 nations.'), action: t('Explore Opportunities'), icon: <Globe2 className="w-5 h-5 text-purple-500" />, linkClass: 'text-purple-600 dark:text-purple-400' },
   ] satisfies { tab: NavTab; title: string; text: string; action: string; icon: React.ReactNode; linkClass: string }[])
     // Only investors invest; a delivery partner or asset owner has no investments to track.
     .filter(link => canAccessTab(link.tab) && (link.tab !== 'investments' || canInvest(currentRole)))
@@ -106,7 +108,7 @@ export const RoleDashboardView: React.FC<RoleDashboardViewProps> = ({
   const todo = useDashboardTasks(setTab);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [summaryFailed, setSummaryFailed] = useState(false);
-  const pending = summaryFailed ? '—' : 'Loading...';
+  const pending = summaryFailed ? '—' : t('Loading...');
   const summaryMoney = (value: number) => `${summary?.currency === 'MYR' ? 'RM' : summary?.currency ?? ''} ${value.toLocaleString()}`;
 
   React.useEffect(() => {
@@ -120,9 +122,9 @@ export const RoleDashboardView: React.FC<RoleDashboardViewProps> = ({
       <div className="bg-linear-to-r from-slate-900 via-slate-800 to-slate-900 rounded-3xl px-5 py-4 sm:px-6 text-white border border-slate-700/60 shadow-lg">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div className="min-w-0 space-y-1">
-            <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">Welcome back, {user.name}</h1>
+            <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">{t('Welcome back, {name}', { name: user.name })}</h1>
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className={`px-2.5 py-0.5 rounded-full font-black uppercase tracking-wider border ${roleDef.badgeColor}`}>{currentRole}</span>
+              <span className={`px-2.5 py-0.5 rounded-full font-black uppercase tracking-wider border ${roleDef.badgeColor}`}>{t(currentRole)}</span>
               {isAuthenticated && currentRole !== 'Guest' && (
                 <span className="flex items-center gap-1.5 font-bold text-amber-300"><Building2 className="w-4 h-4" />{organisationName || tenantContext.organisationId}</span>
               )}
@@ -138,7 +140,7 @@ export const RoleDashboardView: React.FC<RoleDashboardViewProps> = ({
                 className="px-4 py-2.5 bg-purple-600 hover:bg-purple-500 text-white font-black text-xs rounded-xl shadow-lg flex items-center gap-2 cursor-pointer transition-all"
               >
                 <Building2 className="w-4 h-4" />
-                <span>PDP Onboarding</span>
+                <span>{t('PDP Onboarding')}</span>
               </button>
             )}
 
@@ -149,7 +151,7 @@ export const RoleDashboardView: React.FC<RoleDashboardViewProps> = ({
                 className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-lg flex items-center gap-2 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                <span>Register Asset</span>
+                <span>{t('Register Asset')}</span>
               </button>
             )}
 
@@ -160,7 +162,7 @@ export const RoleDashboardView: React.FC<RoleDashboardViewProps> = ({
                 className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-lg flex items-center gap-2 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                <span>Submit New Project</span>
+                <span>{t('Submit New Project')}</span>
               </button>
             )}
 
@@ -172,7 +174,7 @@ export const RoleDashboardView: React.FC<RoleDashboardViewProps> = ({
                 className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold text-xs rounded-xl border border-slate-600 flex items-center gap-2 cursor-pointer"
               >
                 <Coins className="w-4 h-4 text-emerald-400" />
-                <span>Draft Agreement</span>
+                <span>{t('Draft Agreement')}</span>
               </button>
             )}
 
@@ -182,7 +184,7 @@ export const RoleDashboardView: React.FC<RoleDashboardViewProps> = ({
                 onClick={() => setTab('marketplace')}
                 className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-lg flex items-center gap-2 cursor-pointer"
               >
-                <span>Explore Marketplace</span>
+                <span>{t('Explore Marketplace')}</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
             )}
@@ -215,15 +217,15 @@ export const RoleDashboardView: React.FC<RoleDashboardViewProps> = ({
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                Delivery Partner Architecture
+                {t('Delivery Partner Architecture')}
               </span>
               <span className="text-xs text-slate-400 font-mono">D-8 Wealth Pooling</span>
             </div>
             <h3 className="text-lg font-black text-slate-900 dark:text-white">
-              Are you a Pool, Product, or Project Delivery Partner (PDP)?
+              {t('Are you a Pool, Product, or Project Delivery Partner (PDP)?')}
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-300 max-w-2xl">
-              Complete the 10-step institutional onboarding to register your organisation, certify Shariah governance, submit bank settlement coordinates, and originate D-8 wealth pools.
+              {t('Complete the 10-step institutional onboarding to register your organisation, certify Shariah governance, submit bank settlement coordinates, and originate D-8 wealth pools.')}
             </p>
           </div>
           <button
@@ -231,7 +233,7 @@ export const RoleDashboardView: React.FC<RoleDashboardViewProps> = ({
             className="px-5 py-2.5 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-extrabold text-xs shadow-md shadow-purple-600/30 shrink-0 cursor-pointer flex items-center gap-2"
           >
             <Building2 className="w-4 h-4" />
-            <span>Start PDP Registration</span>
+            <span>{t('Start PDP Registration')}</span>
           </button>
         </div>
       )}
@@ -247,10 +249,10 @@ export const RoleDashboardView: React.FC<RoleDashboardViewProps> = ({
       {/* Platform totals, only for roles without figures of their own (shown above as "Your numbers"). */}
       {(!isAuthenticated || personalKind(currentRole) === 'NONE') && ['Investor', 'Asset Owner', 'Organization Admin', 'Pool Manager', 'Customer Support', 'Guest', 'Shariah Advisor', 'Compliance Officer', 'Risk Officer', 'Finance Officer', 'Auditor'].includes(currentRole) && !['Super Admin', 'Country Admin'].includes(currentRole) && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <MetricCard label="Project Value" value={summary ? summaryMoney(summary.totalProjectValue) : pending} sub="All projects you can see" icon={<Coins className="w-5 h-5 text-emerald-500" />} />
-          <MetricCard label="Funding Required" value={summary ? summaryMoney(summary.fundingRequired) : pending} sub={`${summary?.projectCount ?? 0} projects in scope`} icon={<FileCheck className="w-5 h-5 text-blue-500" />} />
-          <MetricCard label="Active Pools" value={summary ? summary.activePoolCount.toString() : pending} sub="Across the platform" icon={<Award className="w-5 h-5 text-teal-500" />} />
-          <MetricCard label="Active Contracts" value={summary ? summary.contractCount.toString() : pending} sub="Across the platform" icon={<Clock className="w-5 h-5 text-amber-500" />} />
+          <MetricCard label={t('Project Value')} value={summary ? summaryMoney(summary.totalProjectValue) : pending} sub={t('All projects you can see')} icon={<Coins className="w-5 h-5 text-emerald-500" />} />
+          <MetricCard label={t('Funding Required')} value={summary ? summaryMoney(summary.fundingRequired) : pending} sub={t('{count} projects in scope', { count: summary?.projectCount ?? 0 })} icon={<FileCheck className="w-5 h-5 text-blue-500" />} />
+          <MetricCard label={t('Active Pools')} value={summary ? summary.activePoolCount.toString() : pending} sub={t('Across the platform')} icon={<Award className="w-5 h-5 text-teal-500" />} />
+          <MetricCard label={t('Active Contracts')} value={summary ? summary.contractCount.toString() : pending} sub={t('Across the platform')} icon={<Clock className="w-5 h-5 text-amber-500" />} />
         </div>
       )}
 

@@ -2,6 +2,7 @@ import React from 'react';
 import { NavTab } from '../types';
 import { useRBAC } from '../rbac/RBACContext';
 import { WealthPoolingLogo } from './WealthPoolingLogo';
+import { useT } from '../mobile/i18n';
 
 interface FooterProps {
   setTab: (tab: NavTab) => void;
@@ -9,6 +10,7 @@ interface FooterProps {
 
 export const Footer: React.FC<FooterProps> = ({ setTab }) => {
   const { canAccessTab } = useRBAC();
+  const { t } = useT();
   return (
     <footer className="mt-auto border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-10 transition-colors">
       <div className="max-w-600 mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 flex flex-col md:flex-row justify-between items-center gap-6">
@@ -16,7 +18,7 @@ export const Footer: React.FC<FooterProps> = ({ setTab }) => {
           <WealthPoolingLogo compact />
           <span className="text-xs text-slate-500 dark:text-slate-400">Wealth Pooling © 2026</span>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Part of the D-8 Masjid SuperApp Ecosystem. Shariah governance designed with reference to AAOIFI standards.
+            {t('Part of the D-8 Masjid SuperApp Ecosystem. Shariah governance designed with reference to AAOIFI standards.')}
           </p>
         </div>
 
@@ -26,7 +28,7 @@ export const Footer: React.FC<FooterProps> = ({ setTab }) => {
               onClick={() => setTab('pooling')} 
               className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer"
             >
-              Shariah Governance
+              {t('Shariah Governance')}
             </button>
           )}
           {canAccessTab('marketplace') && (
@@ -34,14 +36,14 @@ export const Footer: React.FC<FooterProps> = ({ setTab }) => {
               onClick={() => setTab('marketplace')} 
               className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer"
             >
-              Marketplace
+              {t('Marketplace')}
             </button>
           )}
           <button 
-            onClick={() => alert("Terms & Conditions - Wealth Pooling Platform")}
+            onClick={() => alert(t('Terms & Conditions - Wealth Pooling Platform'))}
             className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer"
           >
-            Terms of Service
+            {t('Terms of Service')}
           </button>
         </div>
       </div>

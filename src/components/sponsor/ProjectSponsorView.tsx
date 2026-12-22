@@ -28,6 +28,7 @@ import { SponsorActionList, SponsorWarnings } from './SponsorActionList';
 import { SponsorCampaigns } from './SponsorCampaigns';
 import { OrganisationKybPanel } from '../../organisations/OrganisationKybPanel';
 import { openAiEngineSection, preferAiProject } from '../../ai/aiEngineNavigation';
+import { useT } from '../../mobile/i18n';
 
 const PROJECT_CATEGORIES: SponsorProject['category'][] = ['Green Energy & Solar', 'Agro-Industrial', 'SME Export', 'Commercial Real Estate', 'Social Waqf Housing'];
 
@@ -68,6 +69,7 @@ interface ProjectSponsorViewProps {
 }
 
 export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNavigate }) => {
+  const { t } = useT();
   // The tenant the server resolved for this sign-in; a Keycloak token carries no organisation claim.
   const { tenantContext, authMode } = useRBAC();
   // The PDP plan card and the report and settings placeholders have no server records; the demo keeps them.
@@ -162,7 +164,7 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
       })
       .catch((error) => {
         setProjects([]);
-        setProjectLoadError(error instanceof Error ? error.message : 'Unable to load projects from the backend.');
+        setProjectLoadError(error instanceof Error ? error.message : t('Unable to load projects from the backend.'));
       });
   }, []);
 
@@ -183,7 +185,7 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
       const saved = await apiClient.updateProjectStatus(project.id, { status, note: status === 'DRAFT' ? 'Returned to draft by the sponsor to correct it.' : 'Submitted for review by the sponsor.' });
       replaceProject({ ...project, serverStatus: saved.status, workflowStage: stageOf(saved.status) });
     } catch (error) {
-      setStatusError(error instanceof Error ? error.message : 'The status was not changed.');
+      setStatusError(error instanceof Error ? error.message : t('The status was not changed.'));
     }
   };
 
@@ -195,7 +197,7 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
       return;
     }
     const session = authService.getAuthState().session;
-    if (!session) throw new Error('Your session has expired. Please sign in again.');
+    if (!session) throw new Error(t('Your session has expired. Please sign in again.'));
 
     const backendProject = await apiClient.createProject({
       projectName: newProj.title,
@@ -277,13 +279,13 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-purple-500/20 text-purple-300 border border-purple-500/30">
-               Project Delivery Partner (PDP) Portal
+               {t('Project Delivery Partner (PDP) Portal')}
             </span>
             <span className="text-xs text-slate-400">• {organisationName || sponsorOrgId} ({tenantContext.countryNodeId.replace(/^CN-/, '')})</span>
           </div>
-          <h1 className="text-2xl font-black text-white tracking-tight">D-8 Capital & Asset Originator Portal</h1>
+          <h1 className="text-2xl font-black text-white tracking-tight">{t('D-8 Capital & Asset Originator Portal')}</h1>
           <p className="text-xs text-slate-300 mt-1 max-w-2xl">
-            Register as a verified PDP, submit projects, and raise funding through Shariah wealth pools across D-8 member nations.
+            {t('Register as a verified PDP, submit projects, and raise funding through Shariah wealth pools across D-8 member nations.')}
           </p>
         </div>
 
@@ -293,7 +295,7 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
             className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 font-black text-slate-950 text-xs rounded-xl shadow-md flex items-center gap-1.5 transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>Register Project</span>
+            <span>{t('Register Project')}</span>
           </button>
 
           {(!pdpApp || pdpApp.userId === userId) && <button
@@ -301,7 +303,7 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
             className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 font-bold text-slate-200 text-xs rounded-xl border border-slate-700 shadow-md flex items-center gap-1.5 transition-all cursor-pointer"
           >
             <ShieldCheck className="w-4 h-4 text-purple-400" />
-            <span>{pdpApp ? 'Edit KYB Onboarding' : 'Register as PDP'}</span>
+            <span>{pdpApp ? t('Edit KYB Onboarding') : t('Register as PDP')}</span>
           </button>}
 
           <button
@@ -314,7 +316,7 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
             }`}
           >
             <Layers className="w-4 h-4" />
-            <span>Launch Wealth Pool</span>
+            <span>{t('Launch Wealth Pool')}</span>
           </button>
         </div>
       </div>
@@ -337,15 +339,15 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
                   <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
                     isPdpActive ? 'bg-emerald-600 text-white' : 'bg-amber-600 text-white'
                   }`}>
-                    PDP {pdpApp.status}
+                    PDP {t(pdpApp.status.replaceAll('_', ' ').toLowerCase())}
                   </span>
                   <span className="text-xs font-mono text-slate-500">{pdpApp.applicationNumber}</span>
                 </div>
                 {pdpApp.reviewNote && (pdpApp.status === 'ADDITIONAL_INFORMATION_REQUIRED' || pdpApp.status === 'REJECTED') && (
-                  <p className="text-xs font-bold text-amber-800 dark:text-amber-300 mt-1">{pdpApp.status === 'REJECTED' ? 'Rejected' : 'The reviewer asks'}: {pdpApp.reviewNote}{pdpApp.status === 'ADDITIONAL_INFORMATION_REQUIRED' ? ' Use "Edit KYB Onboarding" to correct and submit again.' : ''}</p>
+                  <p className="text-xs font-bold text-amber-800 dark:text-amber-300 mt-1">{pdpApp.status === 'REJECTED' ? t('Rejected') : t('The reviewer asks')}: {pdpApp.reviewNote}{pdpApp.status === 'ADDITIONAL_INFORMATION_REQUIRED' ? ` ${t('Use "Edit KYB Onboarding" to correct and submit again.')}` : ''}</p>
                 )}
                 <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                  Node: <span className="font-bold">{pdpApp.countryName} ({pdpApp.countryCode})</span> • Category: <span className="font-semibold">{pdpApp.businessCategory}</span> • Settlement: <span className="font-mono font-bold text-purple-600">{pdpApp.bankInfo?.accountNumber} ({pdpApp.bankInfo?.bankName})</span>
+                  {t('Node:')} <span className="font-bold">{pdpApp.countryName} ({pdpApp.countryCode})</span> {t('• Category:')} <span className="font-semibold">{pdpApp.businessCategory}</span> {t('• Settlement:')} <span className="font-mono font-bold text-purple-600">{pdpApp.bankInfo?.accountNumber} ({pdpApp.bankInfo?.bankName})</span>
                 </p>
               </div>
             </div>
@@ -356,7 +358,7 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
                 className="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center gap-1.5 cursor-pointer"
               >
                 <FileText className="w-3.5 h-3.5 text-purple-600" />
-                <span>View KYB Dossier</span>
+                <span>{t('View KYB Dossier')}</span>
               </button>
             </div>
           </div>
@@ -369,11 +371,11 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
       {/* Primary Navigation Tabs */}
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-1 text-xs font-semibold overflow-x-auto scrollbar-thin">
         {[
-          { id: 'dashboard', label: 'Sponsor Dashboard', icon: <Building2 className="w-4 h-4" /> },
-          { id: 'my-projects', label: `My Projects (${projects.length})`, icon: <Layers className="w-4 h-4" /> },
-          { id: 'pdp-dossier', label: 'PDP KYB Profile & UBOs', icon: <ShieldCheck className="w-4 h-4" /> },
-          { id: 'campaigns', label: 'Funding Campaigns', icon: <DollarSign className="w-4 h-4" /> },
-          { id: 'reports', label: demo ? 'Reports & Audit Trail' : 'Reports', icon: <PieChart className="w-4 h-4" /> },
+          { id: 'dashboard', label: t('Sponsor Dashboard'), icon: <Building2 className="w-4 h-4" /> },
+          { id: 'my-projects', label: `${t('My Projects')} (${projects.length})`, icon: <Layers className="w-4 h-4" /> },
+          { id: 'pdp-dossier', label: t('PDP KYB Profile & UBOs'), icon: <ShieldCheck className="w-4 h-4" /> },
+          { id: 'campaigns', label: t('Funding Campaigns'), icon: <DollarSign className="w-4 h-4" /> },
+          { id: 'reports', label: demo ? t('Reports & Audit Trail') : t('Reports'), icon: <PieChart className="w-4 h-4" /> },
         ].map(tab => (
           <button
             key={tab.id}
@@ -405,41 +407,41 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-6 text-xs">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">PDP Corporate Identity & Regulatory Verification</h3>
-               <p className="text-slate-500">Official accreditation on the D-8 Wealth Pooling decentralized ledger.</p>
+              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">{t('PDP Corporate Identity & Regulatory Verification')}</h3>
+               <p className="text-slate-500">{t('Official accreditation on the D-8 Wealth Pooling decentralized ledger.')}</p>
             </div>
             <button
               onClick={() => setIsPdpOnboardingModalOpen(true)}
               className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold flex items-center gap-1.5 cursor-pointer shadow-md"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>Update Dossier</span>
+              <span>{t('Update Dossier')}</span>
             </button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
-              <span className="font-extrabold text-slate-800 dark:text-slate-200 block">Entity Registration</span>
+              <span className="font-extrabold text-slate-800 dark:text-slate-200 block">{t('Entity Registration')}</span>
               <p className="font-bold text-sm text-slate-900 dark:text-white">{pdpApp.organisationName}</p>
-              <p className="text-slate-500">Reg: <span className="font-mono text-purple-600">{pdpApp.registrationNumber}</span></p>
-              <p className="text-slate-500">Tax ID: <span className="font-mono">{pdpApp.taxIdentificationNumber}</span></p>
-              <p className="text-slate-500">Address: {pdpApp.registeredAddress}</p>
+              <p className="text-slate-500">{t('Reg:')} <span className="font-mono text-purple-600">{pdpApp.registrationNumber}</span></p>
+              <p className="text-slate-500">{t('Tax ID:')} <span className="font-mono">{pdpApp.taxIdentificationNumber}</span></p>
+              <p className="text-slate-500">{t('Address:')} {pdpApp.registeredAddress}</p>
             </div>
 
             <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
-              <span className="font-extrabold text-slate-800 dark:text-slate-200 block">Authorised Representative</span>
+              <span className="font-extrabold text-slate-800 dark:text-slate-200 block">{t('Authorised Representative')}</span>
               <p className="font-bold text-sm text-slate-900 dark:text-white">{pdpApp.representative?.fullName}</p>
-              <p className="text-slate-500">Position: <span className="font-bold">{pdpApp.representative?.position}</span></p>
-              <p className="text-slate-500">ID / Passport: <span className="font-mono">{pdpApp.representative?.idPassportNumber}</span></p>
-              <p className="text-slate-500">Email: {pdpApp.representative?.email}</p>
+              <p className="text-slate-500">{t('Position:')} <span className="font-bold">{pdpApp.representative?.position}</span></p>
+              <p className="text-slate-500">{t('ID / Passport:')} <span className="font-mono">{pdpApp.representative?.idPassportNumber}</span></p>
+              <p className="text-slate-500">{t('Email:')} {pdpApp.representative?.email}</p>
             </div>
 
             <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
-              <span className="font-extrabold text-slate-800 dark:text-slate-200 block">Settlement Account</span>
+              <span className="font-extrabold text-slate-800 dark:text-slate-200 block">{t('Settlement Account')}</span>
               <p className="font-bold text-sm text-slate-900 dark:text-white">{pdpApp.bankInfo?.bankName}</p>
-              <p className="text-slate-500">Account: <span className="font-mono font-bold text-purple-600">{pdpApp.bankInfo?.accountNumber}</span></p>
-              <p className="text-slate-500">SWIFT / BIC: <span className="font-mono">{pdpApp.bankInfo?.swiftBicCode}</span></p>
-              <p className="text-slate-500">Currency: <span className="font-bold text-purple-600">{pdpApp.bankInfo?.currency}</span></p>
+              <p className="text-slate-500">{t('Account:')} <span className="font-mono font-bold text-purple-600">{pdpApp.bankInfo?.accountNumber}</span></p>
+              <p className="text-slate-500">{t('SWIFT / BIC:')} <span className="font-mono">{pdpApp.bankInfo?.swiftBicCode}</span></p>
+              <p className="text-slate-500">{t('Currency:')} <span className="font-bold text-purple-600">{pdpApp.bankInfo?.currency}</span></p>
             </div>
           </div>
         </div>
@@ -458,7 +460,7 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-xs font-bold">
-              {([['ACTIVE', `Active (${activeProjects.length})`], ['PAST', `Past (${pastProjects.length})`], ['ALL', `All (${projects.length})`]] as const).map(([id, label]) => (
+              {([['ACTIVE', `${t('Active')} (${activeProjects.length})`], ['PAST', `${t('Past')} (${pastProjects.length})`], ['ALL', `${t('All')} (${projects.length})`]] as const).map(([id, label]) => (
                 <button
                   key={id}
                   type="button"
@@ -475,24 +477,24 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search your projects by name, code or location"
+                placeholder={t('Search your projects by name, code or location')}
                 className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none"
               />
             </div>
             <Filter className="w-4 h-4 text-slate-400" />
-            <select value={filterStage} onChange={(e) => setFilterStage(e.target.value)} aria-label="Stage" className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white">
-              <option value="ALL">All stages</option>
-              {stageOptions.map(stage => <option key={stage} value={stage}>{stage}</option>)}
+            <select value={filterStage} onChange={(e) => setFilterStage(e.target.value)} aria-label={t('Stage')} className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white">
+              <option value="ALL">{t('All stages')}</option>
+              {stageOptions.map(stage => <option key={stage} value={stage}>{t(stage)}</option>)}
             </select>
-            <select value={filterContract} onChange={(e) => setFilterContract(e.target.value)} aria-label="Shariah contract" className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white">
-              <option value="ALL">All contracts</option>
-              {contractOptions.map(contract => <option key={contract} value={contract}>{contract}</option>)}
+            <select value={filterContract} onChange={(e) => setFilterContract(e.target.value)} aria-label={t('Shariah contract')} className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white">
+              <option value="ALL">{t('All contracts')}</option>
+              {contractOptions.map(contract => <option key={contract} value={contract}>{t(contract)}</option>)}
             </select>
-            {filtersOn && <button type="button" onClick={clearFilters} className="text-xs font-bold text-purple-600 hover:underline cursor-pointer">Clear</button>}
+            {filtersOn && <button type="button" onClick={clearFilters} className="text-xs font-bold text-purple-600 hover:underline cursor-pointer">{t('Clear')}</button>}
           </div>
           {filteredProjects.length === 0 && (
             <p className="text-xs text-slate-500">
-              {filtersOn ? 'No project matches these filters.' : filterPhase === 'PAST' ? 'No past projects yet. Completed and rejected projects show here.' : 'No active projects. Register a project to start.'}
+              {filtersOn ? t('No project matches these filters.') : filterPhase === 'PAST' ? t('No past projects yet. Completed and rejected projects show here.') : t('No active projects. Register a project to start.')}
             </p>
           )}
         </div>
@@ -524,7 +526,7 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
                   </div>
 
                   <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap border ${p.serverStatus === 'REJECTED' ? 'bg-rose-500/10 text-rose-600 border-rose-500/30' : isPast(p) ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700' : 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30'}`}>
-                    {stageLabel(p)}
+                    {t(stageLabel(p))}
                   </span>
                 </div>
 
@@ -535,7 +537,7 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
                 {/* Progress bar */}
                 <div className="space-y-1">
                   <div className="flex justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-                    <span>Capital raised: {formatProjectMoney(p.raisedFunding, p.currency)}</span>
+                    <span>{t('Capital raised:')} {formatProjectMoney(p.raisedFunding, p.currency)}</span>
                     <span>{raisedPct}%</span>
                   </div>
                   <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
@@ -547,8 +549,8 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
 
                 <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
                   <div className="flex items-center gap-2 text-slate-500">
-                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">{p.shariahContract}</span>
-                    <span>• {p.expectedYield}</span>
+                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">{t(p.shariahContract)}</span>
+                    <span>• {t(p.expectedYield)}</span>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -556,10 +558,10 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
                       onClick={() => setProjectToPromote(p)}
                       disabled={!['Approved', 'Funding Open', 'Pooling', 'Funded'].includes(p.workflowStage)}
                       className="px-2.5 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 font-bold rounded-xl flex items-center gap-1 transition-colors cursor-pointer text-[11px] disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
-                      title={['Approved', 'Funding Open', 'Pooling', 'Funded'].includes(p.workflowStage) ? 'Promote or feature this campaign in the Global D-8 Marketplace' : 'Promotion unlocks after project approval'}
+                      title={['Approved', 'Funding Open', 'Pooling', 'Funded'].includes(p.workflowStage) ? t('Promote or feature this campaign in the Global D-8 Marketplace') : t('Promotion unlocks after project approval')}
                     >
                       <Megaphone className="w-3.5 h-3.5" />
-                      <span>{['Approved', 'Funding Open', 'Pooling', 'Funded'].includes(p.workflowStage) ? 'Promote' : 'Locked'}</span>
+                      <span>{['Approved', 'Funding Open', 'Pooling', 'Funded'].includes(p.workflowStage) ? t('Promote') : t('Locked')}</span>
                     </button>
 
                     {p.serverStatus === 'DRAFT' && (
@@ -567,7 +569,7 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
                         onClick={() => { setEditingProject(p); setIsRegisterModalOpen(true); }}
                         className="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 font-bold rounded-xl cursor-pointer text-[11px]"
                       >
-                        Edit
+                        {t('Edit')}
                       </button>
                     )}
                     <button
@@ -594,24 +596,24 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
       ) : activeTab === 'reports' ? (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
           <div className="flex justify-between items-center">
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">Project Sponsor Enterprise Financial & Audit Reports</h3>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">{t('Project Sponsor Enterprise Financial & Audit Reports')}</h3>
             <span className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 rounded-xl text-xs font-semibold flex items-center gap-1">
-              <FileSpreadsheet className="w-4 h-4" /> Reports coming soon
+              <FileSpreadsheet className="w-4 h-4" /> {t('Reports coming soon')}
             </span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200 dark:border-slate-700">
-              <h4 className="font-bold text-slate-900 dark:text-white mb-1">FELDA Bio-Refinery IRR & Cash Flow Model</h4>
-              <p className="text-slate-500 mb-2">Detailed 5-year projected yield calculations under SEDA Feed-in tariff rates.</p>
-              <button type="button" disabled className="text-slate-400 dark:text-slate-500 font-bold cursor-not-allowed" title="Report generation is not available yet">
-                Download Report (PDF) - Coming soon
+              <h4 className="font-bold text-slate-900 dark:text-white mb-1">{t('FELDA Bio-Refinery IRR & Cash Flow Model')}</h4>
+              <p className="text-slate-500 mb-2">{t('Detailed 5-year projected yield calculations under SEDA Feed-in tariff rates.')}</p>
+              <button type="button" disabled className="text-slate-400 dark:text-slate-500 font-bold cursor-not-allowed" title={t('Report generation is not available yet')}>
+                {t('Download Report (PDF) - Coming soon')}
               </button>
             </div>
             <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200 dark:border-slate-700">
-              <h4 className="font-bold text-slate-900 dark:text-white mb-1">D-8 Shariah Compliance & Asset Audit Trail</h4>
-              <p className="text-slate-500 mb-2">Verified certificate from D-8 Shariah Advisory Council.</p>
-              <button type="button" disabled className="text-slate-400 dark:text-slate-500 font-bold cursor-not-allowed" title="Certificate download is not available yet">
-                Download Certificate (PDF) - Coming soon
+              <h4 className="font-bold text-slate-900 dark:text-white mb-1">{t('D-8 Shariah Compliance & Asset Audit Trail')}</h4>
+              <p className="text-slate-500 mb-2">{t('Verified certificate from D-8 Shariah Advisory Council.')}</p>
+              <button type="button" disabled className="text-slate-400 dark:text-slate-500 font-bold cursor-not-allowed" title={t('Certificate download is not available yet')}>
+                {t('Download Certificate (PDF) - Coming soon')}
               </button>
             </div>
           </div>
@@ -620,9 +622,9 @@ export const ProjectSponsorView: React.FC<ProjectSponsorViewProps> = ({ onNaviga
         <div className="space-y-4">
           {!pdpApp && (
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm text-xs text-slate-500 space-y-2">
-              <p className="font-semibold text-slate-800 dark:text-slate-200">No PDP application for {organisationName || 'your organisation'} yet</p>
-              <p>Register as a project delivery partner (PDP) to deliver projects and take part in asset partnerships. A KYB reviewer of your country checks the application.</p>
-              <button type="button" onClick={() => setIsPdpOnboardingModalOpen(true)} className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold cursor-pointer">Register as PDP</button>
+              <p className="font-semibold text-slate-800 dark:text-slate-200">{t('No PDP application for {org} yet', { org: organisationName || t('your organisation') })}</p>
+              <p>{t('Register as a project delivery partner (PDP) to deliver projects and take part in asset partnerships. A KYB reviewer of your country checks the application.')}</p>
+              <button type="button" onClick={() => setIsPdpOnboardingModalOpen(true)} className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold cursor-pointer">{t('Register as PDP')}</button>
             </div>
           )}
           <OrganisationKybPanel />

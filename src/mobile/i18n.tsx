@@ -1,9 +1,13 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { apiClient } from '../services/apiClient';
-import { MS } from './i18n.ms';
+import { MS as MOBILE_MS } from './i18n.ms';
+import { WEB_MS } from './i18n.web.ms';
 import { translateServerText } from '../../server/src/notifications/ms-text';
 
 export type Language = 'en' | 'ms';
+
+/** The mini-app's table first, then the web portal's own words (the web portal shares this helper). */
+const MS: Record<string, string> = { ...WEB_MS, ...MOBILE_MS };
 
 const STORAGE_KEY = 'how-mobile-language';
 

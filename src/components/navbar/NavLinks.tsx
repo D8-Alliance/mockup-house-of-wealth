@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { NavTab } from '../../types';
 import { ChevronDown, MoreHorizontal, Check } from 'lucide-react';
+import { useT } from '../../mobile/i18n';
 
 interface NavItem {
   id: NavTab;
@@ -25,6 +26,7 @@ const PRIMARY_TAB_IDS: NavTab[] = [
 ];
 
 export const NavLinks: React.FC<NavLinksProps> = ({ navItems, currentTab, setTab }) => {
+  const { t } = useT();
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
 
   const primaryItems = navItems.filter(item => PRIMARY_TAB_IDS.includes(item.id));
@@ -79,7 +81,7 @@ export const NavLinks: React.FC<NavLinksProps> = ({ navItems, currentTab, setTab
             ) : (
               <>
                 <MoreHorizontal className="w-4 h-4" />
-                <span>More</span>
+                <span>{t('More')}</span>
               </>
             )}
             <ChevronDown className={`w-3.5 h-3.5 transition-transform ${moreMenuOpen ? 'rotate-180' : ''}`} />
