@@ -4694,4 +4694,7 @@ export const WEB_MS: Record<string, string> = {
   'The risk check plus the financial model, evidence gaps, Shariah structure, tranches and verified results so far. Uses credits.': 'Semakan risiko serta model kewangan, kekurangan bukti, struktur Syariah, tranche dan keputusan yang disahkan setakat ini. Menggunakan kredit.',
   'Every plan can invest, track its portfolio, pay zakat and use the AI assistant. Paid plans add AI checks of a pool before you invest, and more AI credits each month.': 'Setiap pelan boleh melabur, menjejak portfolio, membayar zakat dan menggunakan pembantu AI. Pelan berbayar menambah semakan AI bagi pool sebelum anda melabur, dan lebih banyak kredit AI setiap bulan.',
   'Pool checks are for investors.': 'Semakan pool adalah untuk pelabur.',
+  // plan table
+  'Compare plans': 'Banding pelan',
+  'Billed annually ({amount}/yr)': 'Dibilkan setahun sekali ({amount}/thn)',
 };

@@ -8,7 +8,6 @@ import {
   ShieldCheck, 
   Download, 
   Building2,
-  Table,
   Lock,
   ArrowRight
 } from 'lucide-react';
@@ -25,7 +24,6 @@ import {
 import { revenueService } from '../../revenue/revenueService';
 import { MembershipCard } from './MembershipCard';
 import { PlanComparisonTable } from './PlanComparisonTable';
-import { FeatureMatrixTable } from './FeatureMatrixTable';
 import { PDPMembershipView } from './PDPMembershipView';
 import { UpgradeModal } from './UpgradeModal';
 import { CreditBalanceModal } from './CreditBalanceModal';
@@ -56,7 +54,7 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
 
   // Determine initial tab based on user role (RBAC)
   const isSponsor = userRole === 'sponsor' || userRole === 'pdp';
-  const [activeTab, setActiveTab] = useState<'plans' | 'matrix' | 'pdp' | 'reports' | 'credits' | 'billing' | 'future'>(
+  const [activeTab, setActiveTab] = useState<'plans' | 'pdp' | 'reports' | 'credits' | 'billing' | 'future'>(
     isSponsor ? 'pdp' : 'plans'
   );
 
@@ -154,11 +152,6 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
     setSelectedPlanForUpgrade({ plan, interval });
   };
 
-  const handleSelectTierFromMatrix = (tier: MembershipTier) => {
-    const targetPlan = plans.find(p => p.tier === tier) || plans[1];
-    setSelectedPlanForUpgrade({ plan: targetPlan, interval: 'monthly' });
-  };
-
   // Errors propagate so UpgradeModal can show them to the user.
   const handleConfirmUpgrade = async (planId: string, interval: BillingInterval, method: string, creditsToApply = 0) => {
     const result = await apiClient.upgradeMembership({ planId, billingInterval: interval, paymentMethod: method, creditsToApply }) as { paymentUrl?: string };
@@ -240,7 +233,6 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2 text-xs font-bold overflow-x-auto">
         {[
           { id: 'plans', label: 'Intelligence Plans', icon: <Sparkles className="w-4 h-4 text-emerald-500" /> },
-          { id: 'matrix', label: 'Feature Matrix', icon: <Table className="w-4 h-4 text-teal-500" /> },
           { id: 'pdp', label: 'PDP Sponsor Suite', icon: <Building2 className="w-4 h-4 text-blue-500" /> },
           { id: 'reports', label: t('Dossiers ({count})', { count: reports.length }), icon: <FileText className="w-4 h-4 text-purple-500" /> },
           { id: 'credits', label: t('AI Credits ({count})', { count: creditBalance.availableCredits }), icon: <Coins className="w-4 h-4 text-amber-500" /> },
@@ -268,14 +260,6 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
           plans={plans}
           currentTier={membership.tier}
           onSelectPlan={handleSelectPlan}
-        />
-      )}
-
-      {/* Feature matrix */}
-      {activeTab === 'matrix' && (
-        <FeatureMatrixTable
-          currentTier={membership.tier}
-          onSelectPlan={handleSelectTierFromMatrix}
         />
       )}
 
