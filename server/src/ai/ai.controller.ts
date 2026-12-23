@@ -109,6 +109,18 @@ export class AiController {
   @Roles('Super Admin', 'AI Administrator', 'AI Model Reviewer', 'Shariah Advisor', 'Shariah Reviewer', 'Shariah Committee', 'Legal Officer', 'Compliance Officer', 'Risk Officer')
   validateContractRules(@CurrentUser() actor: AuthenticatedUser, @Body() input: ShariahValidationDto) { return this.ai.validateContractRules(actor, input); }
 
+  @Post('pools/:poolId/risk-check')
+  @Roles('Retail Investor', 'HNWI Investor', 'Institutional Investor', 'Corporate Investor', 'Family Office')
+  poolRiskCheck(@CurrentUser() actor: AuthenticatedUser, @Param('poolId') poolId: string) { return this.ai.investorPoolReview(actor, poolId, 'RISK_CHECK'); }
+
+  @Post('pools/:poolId/due-diligence')
+  @Roles('Retail Investor', 'HNWI Investor', 'Institutional Investor', 'Corporate Investor', 'Family Office')
+  poolDueDiligence(@CurrentUser() actor: AuthenticatedUser, @Param('poolId') poolId: string) { return this.ai.investorPoolReview(actor, poolId, 'DUE_DILIGENCE'); }
+
+  @Get('pools/:poolId/reviews/latest')
+  @Roles('Retail Investor', 'HNWI Investor', 'Institutional Investor', 'Corporate Investor', 'Family Office')
+  latestPoolReview(@CurrentUser() actor: AuthenticatedUser, @Param('poolId') poolId: string, @Query('kind') kind: string) { return this.ai.latestInvestorPoolReview(actor, poolId, kind === 'DUE_DILIGENCE' ? 'DUE_DILIGENCE' : 'RISK_CHECK'); }
+
   @Post('due-diligence/analyze')
   @Roles('Super Admin', 'AI Administrator', 'Compliance Officer', 'KYC Officer', 'KYB Officer', 'AML Officer', 'Risk Officer', 'Legal Officer', 'Project Sponsor', 'Project Manager', 'Organization Admin')
   dueDiligence(@CurrentUser() actor: AuthenticatedUser, @Body() input: DueDiligenceDto) { return this.ai.dueDiligence(actor, input); }

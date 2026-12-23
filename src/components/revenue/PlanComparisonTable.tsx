@@ -34,7 +34,7 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
           {t('Transparent Membership & Intelligence Tiers')}
         </h2>
         <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-          {t('All platform users enjoy free access to explore Shariah opportunities. Upgrade to unlock deep AI due diligence, priority pool syndicate allocations, and cross-border risk models.')}
+          {t('Every plan can invest, track its portfolio, pay zakat and use the AI assistant. Paid plans add AI checks of a pool before you invest, and more AI credits each month.')}
         </p>
 
         {/* Interval & Currency Selector Controls */}

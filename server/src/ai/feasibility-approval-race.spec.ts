@@ -23,6 +23,8 @@ function setup(statusWhenSaving: string) {
   const prisma = {
     project: { findUnique: jest.fn(async () => project) },
     aiRun: { update: jest.fn(async () => ({ id: 'RUN-2', output: {} })) },
+    projectLifecycleEvent: { findFirst: jest.fn(async () => null) },
+    projectFeasibilityRevision: { findMany: jest.fn(async (): Promise<unknown[]> => []) },
     $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
   };
   const service = new AiService(prisma as never, { recordActor: jest.fn() } as never, {} as never, {} as never, {} as never, {} as never);
@@ -31,7 +33,7 @@ function setup(statusWhenSaving: string) {
     stub[name] = jest.fn(() => ({ scorePercent: 80, confidenceReasons: [] }));
   }
   stub.analyzeProjectFeasibility = jest.fn(async () => ({ id: 'RUN-2', output: {} }));
-  return { service, tx };
+  return { service, tx, prisma };
 }
 
 describe('a feasibility analysis that finishes after the project was approved', () => {
@@ -46,5 +48,26 @@ describe('a feasibility analysis that finishes after the project was approved', 
     const { service, tx } = setup('DUE_DILIGENCE');
     await service.runProjectFeasibility(sponsor, 'P1');
     expect(tx.projectFeasibilityRevision.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ revisionNumber: 2 }) }));
+  });
+});
+
+describe('the free first feasibility analysis', () => {
+  const included = async (revisions: unknown[]) => {
+    const { service, prisma } = setup('DUE_DILIGENCE');
+    prisma.projectFeasibilityRevision.findMany.mockResolvedValue(revisions);
+    await service.runProjectFeasibility(sponsor, 'P1');
+    return (service as unknown as { analyzeProjectFeasibility: jest.Mock }).analyzeProjectFeasibility.mock.calls[0][2];
+  };
+
+  it('is free when the project version has no analysis yet', async () => {
+    expect(await included([])).toBe(true);
+  });
+
+  it('is free again when the only analysis fell back without the AI', async () => {
+    expect(await included([{ aiRun: { output: { aiNarrative: 'UNAVAILABLE' } } }])).toBe(true);
+  });
+
+  it('costs credits once the version has an analysis', async () => {
+    expect(await included([{ aiRun: { output: {} } }])).toBe(false);
   });
 });

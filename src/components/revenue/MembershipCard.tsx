@@ -7,12 +7,9 @@ import {
   Coins, 
   Zap, 
   ShieldCheck, 
-  FileText,
-  Search,
-  Scale,
   TrendingUp
 } from 'lucide-react';
-import { UserMembership, HoWCreditBalance, MembershipPlan, FeatureUsageStats } from '../../revenue/revenueTypes';
+import { UserMembership, HoWCreditBalance, MembershipPlan } from '../../revenue/revenueTypes';
 import { BackendMembershipStatus } from '../../services/apiClient';
 import { formatDate } from './membershipFormat';
 import { useT } from '../../mobile/i18n';
@@ -31,7 +28,6 @@ interface MembershipCardProps {
   membership: UserMembership;
   currentPlan: MembershipPlan;
   creditBalance: HoWCreditBalance;
-  featureUsage: FeatureUsageStats;
   onOpenUpgradeModal: () => void;
   onOpenCreditModal: () => void;
 }
@@ -42,7 +38,6 @@ export const MembershipCard: React.FC<MembershipCardProps> = ({
   membership,
   currentPlan,
   creditBalance,
-  featureUsage,
   onOpenUpgradeModal,
   onOpenCreditModal
 }) => {
@@ -186,48 +181,6 @@ export const MembershipCard: React.FC<MembershipCardProps> = ({
           <p className="text-[11px] text-slate-300">
             {isFree ? t('Free Forever (Zero Platform Fee)') : t('Last payment method used for this plan')}
           </p>
-        </div>
-      </div>
-
-      {/* Feature Usage Tracker Bar */}
-      <div className="pt-2 border-t border-white/10 space-y-2">
-        <div className="flex items-center justify-between text-xs">
-          <span className="text-[11px] uppercase tracking-wider text-slate-300 font-bold">
-            {t('Feature Usage This Month:')}
-          </span>
-          <span className="text-[11px] text-emerald-400 font-medium">
-            Reset on {formatDate(membership.currentPeriodEnd)}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="p-2.5 rounded-xl bg-white/5 border border-white/10 space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-slate-300">
-              <span className="flex items-center gap-1"><Zap className="w-3 h-3 text-amber-400" /> {t('AI Queries')}</span>
-              <span className="font-mono font-bold text-white">{featureUsage.aiAssistantQueriesUsed} / {featureUsage.aiAssistantQueriesLimit}</span>
-            </div>
-          </div>
-
-          <div className="p-2.5 rounded-xl bg-white/5 border border-white/10 space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-slate-300">
-              <span className="flex items-center gap-1"><Search className="w-3 h-3 text-blue-400" /> {t('Due Diligence')}</span>
-              <span className="font-mono font-bold text-white">{featureUsage.aiDueDiligenceScansUsed} / {featureUsage.aiDueDiligenceScansLimit}</span>
-            </div>
-          </div>
-
-          <div className="p-2.5 rounded-xl bg-white/5 border border-white/10 space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-slate-300">
-              <span className="flex items-center gap-1"><Scale className="w-3 h-3 text-purple-400" /> {t('Contract Scans')}</span>
-              <span className="font-mono font-bold text-white">{featureUsage.aiContractScansUsed} / {featureUsage.aiContractScansLimit}</span>
-            </div>
-          </div>
-
-          <div className="p-2.5 rounded-xl bg-white/5 border border-white/10 space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-slate-300">
-              <span className="flex items-center gap-1"><FileText className="w-3 h-3 text-emerald-400" /> {t('Reports Unlocked')}</span>
-              <span className="font-mono font-bold text-white">{featureUsage.premiumReportsUnlocked} / {featureUsage.premiumReportsLimit}</span>
-            </div>
-          </div>
         </div>
       </div>
     </div>

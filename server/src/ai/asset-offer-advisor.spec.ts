@@ -24,7 +24,7 @@ describe('AI suggestion while offering an asset to a project need', () => {
     prisma.projectAssetNeed.findFirst.mockResolvedValueOnce(need);
     await service.assetOfferAdvisor(actor, 'NEED-MYS-1', 'ASSET-MYS-1');
     expect(assets.adviserContext).toHaveBeenCalledWith(actor, 'ASSET-MYS-1');
-    expect(membership.consumeCredits).toHaveBeenCalledWith(actor, 'CONTRACT_ANALYSIS', 'ASSET-MYS-1');
+    expect(membership.consumeCredits).toHaveBeenCalledWith(actor, 'CONTRACT_ANALYSIS', 'ASSET-MYS-1', undefined, { requiredWork: true, included: undefined });
     expect(provider.generate).toHaveBeenCalledWith(expect.objectContaining({
       featureKey: 'asset_offer_advisor',
       systemPrompt: OFFER_ADVISOR_SYSTEM_PROMPT,

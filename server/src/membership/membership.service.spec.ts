@@ -77,6 +77,50 @@ describe('AI credit exemption', () => {
   });
 });
 
+describe('AI tools by membership plan', () => {
+  const pricing = { operationKey: 'DUE_DILIGENCE', featureType: 'DUE_DILIGENCE', operationName: 'Due Diligence', creditsRequired: 30, enabled: true };
+  const setup = (plan: string, balance = 1000) => {
+    const usage = { create: jest.fn().mockResolvedValue({ id: 'USE-1' }) };
+    const prisma = {
+      aiCapabilityPricing: { findUnique: jest.fn().mockResolvedValue(pricing) },
+      aiUsageTransaction: usage,
+      $transaction: jest.fn((fn: (tx: unknown) => unknown) => fn({ aiUsageTransaction: usage })),
+    };
+    const audit = { recordActor: jest.fn().mockResolvedValue(undefined) };
+    const service = new MembershipService(prisma as unknown as PrismaService, audit as unknown as AuditService, {} as ToyyibPayService, {} as FinancialLedgerService);
+    const getWallet = jest.spyOn(service as unknown as { getWallet: () => Promise<unknown> }, 'getWallet').mockResolvedValue({ id: 'W1', subscriptionPlan: plan, availableBalance: balance });
+    return { prisma, audit, service, getWallet };
+  };
+  const as = (role: string) => ({ ...actor, role, assignedRoles: [role] }) as AuthenticatedUser;
+
+  it('locks a tool above the investor\'s plan and names the plan that has it', async () => {
+    const { service } = setup('FREE');
+    await expect(service.assertCanConsume(as('Retail Investor'), 'DUE_DILIGENCE')).rejects.toThrow('This AI tool is part of Wealth Pooling Professional. Upgrade on the Membership page to use it.');
+    await expect(service.assertCanConsume(as('Retail Investor'), 'CONTRACT_ANALYSIS')).rejects.toThrow('part of Wealth Pooling Plus');
+  });
+
+  it('opens the tools of the investor\'s plan', async () => {
+    await expect(setup('FREE').service.assertCanConsume(as('Retail Investor'), 'SIMPLE_QUERY')).resolves.toBeTruthy();
+    await expect(setup('PLUS').service.assertCanConsume(as('HNWI Investor'), 'CONTRACT_ANALYSIS')).resolves.toBeTruthy();
+    await expect(setup('PROFESSIONAL').service.assertCanConsume(as('Retail Investor'), 'DUE_DILIGENCE')).resolves.toBeTruthy();
+  });
+
+  it('never locks a sponsor\'s work or a required step by plan, but still needs the credits', async () => {
+    await expect(setup('FREE').service.assertCanConsume(as('Project Sponsor'), 'DUE_DILIGENCE')).resolves.toBeTruthy();
+    await expect(setup('FREE').service.assertCanConsume(as('Retail Investor'), 'CONTRACT_ANALYSIS', { requiredWork: true })).resolves.toBeTruthy();
+    await expect(setup('FREE', 5).service.assertCanConsume(as('Project Sponsor'), 'DUE_DILIGENCE')).rejects.toThrow('Insufficient AI Credits');
+  });
+
+  it('records a free use without charging the wallet', async () => {
+    const { prisma, audit, service, getWallet } = setup('FREE', 0);
+    const result = await service.consumeCredits(as('Project Sponsor'), 'DUE_DILIGENCE', 'PROJ-1', undefined, { requiredWork: true, included: true });
+    expect(result).toEqual(expect.objectContaining({ cost: 0, included: true, listPrice: 30 }));
+    expect(getWallet).not.toHaveBeenCalled();
+    expect(prisma.aiUsageTransaction.create).toHaveBeenCalledWith({ data: expect.objectContaining({ creditsConsumed: 0, status: 'INCLUDED' }) });
+    expect(audit.recordActor).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ action: 'ai.credits.included' }));
+  });
+});
+
 describe('AI credit exempt role list', () => {
   it('covers every administrator, the whole Governance & Risk category and Customer Support, and no investor or other operations role', () => {
     expect(AI_CREDIT_EXEMPT_ROLES.size).toBe(21);

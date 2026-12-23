@@ -7,6 +7,7 @@ import { formatProjectMoney } from '../sponsor/sponsorMoney';
 import { PaymentInstructionsCard } from '../../mobile/PaymentInstructionsCard';
 import { PREFERRED_CONTRACT_COUNT } from '../../profile/FinancialPreferencesPanel';
 import { InvestmentAgreementStep } from './InvestmentAgreementStep';
+import { PoolAiChecks } from './PoolAiChecks';
 import { useT } from '../../mobile/i18n';
 
 const NOT_SET_UP = "The platform's bank account for your country is not set up yet, so do not transfer money now. Open \"How to pay\" on this order later in My investment orders to see the account, or cancel the order there.";
@@ -24,8 +25,9 @@ const newKey = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? 
  * qabul), and their own orders. Each order has an investment agreement the investor signs on paper and
  * uploads; it counts once Legal has accepted that and Finance has matched the transfer to the bank.
  */
-export const InvestorPoolsPanel: React.FC = () => {
+export const InvestorPoolsPanel: React.FC<{ onOpenMembership?: () => void }> = ({ onOpenMembership }) => {
   const { t } = useT();
+  const [tier, setTier] = useState<string | null>(null);
   const [pools, setPools] = useState<BackendPoolDetail[]>([]);
   const [orders, setOrders] = useState<BackendInvestmentOrder[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -63,6 +65,7 @@ export const InvestorPoolsPanel: React.FC = () => {
   }, []);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { apiClient.getMyKyc().then(setKyc).catch(() => setKyc(null)).finally(() => setKycLoaded(true)); }, []);
+  useEffect(() => { apiClient.getMembershipStatus().then((status) => setTier(status.tier)).catch(() => setTier('FREE')); }, []);
 
   const invest = async (pool: BackendPoolDetail) => {
     const amount = Number(amounts[pool.poolId]);
@@ -143,6 +146,7 @@ export const InvestorPoolsPanel: React.FC = () => {
                 <span className="font-bold text-slate-700 dark:text-slate-200">{formatProjectMoney(pool.raisedAmount, pool.currency)} of {formatProjectMoney(pool.targetAmount, pool.currency)}</span>
               </div>
               <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden"><div className="h-full bg-emerald-500" style={{ width: `${pct}%` }} /></div>
+              <PoolAiChecks poolId={pool.poolId} tier={tier} onOpenMembership={onOpenMembership} />
               {(pool.relatedPartyAmount ?? 0) > 0 && <p className="text-amber-700 dark:text-amber-300">{t('Related party: {amount} of the money raised comes from entities in the same corporate group as the organisation running this project.', { amount: formatProjectMoney(pool.relatedPartyAmount ?? 0, pool.currency) })}</p>}
               {terms && (
                 <>

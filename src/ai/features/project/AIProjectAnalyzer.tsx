@@ -152,14 +152,9 @@ export const AIProjectAnalyzer: React.FC<{ user: any; projectId?: string }> = ({
     try {
       const requirement = await apiClient.uploadProjectEvidence(projectId, evidenceType, file);
       if (requirement.uploadedDocumentId) await apiClient.analyzeProjectDocument(projectId, requirement.uploadedDocumentId);
-      // Re-running feasibility creates a new DRAFT run, which would discard the
-      // review progress of a run already in human review. Only refresh while
-      // the current run is still a draft.
-      if (canAnalyze && (!projectData || projectData.reviewStage === 'DRAFT')) {
-        setProjectData(await apiClient.analyzeProjectFeasibility(projectId));
-      } else if (projectData) {
-        setEvidenceNotice(t('Evidence recorded. The assessment is in {stage}, so scores were not recalculated; run a new analysis to include this evidence.', { stage: t(projectData.reviewStage?.replaceAll('_', ' ').toLowerCase() ?? '') }));
-      }
+      // The analysis is not re-run on every upload: each run after the free first one costs credits, and a new
+      // run resets the review. The sponsor runs it once the evidence is in.
+      if (projectData) setEvidenceNotice(t('Evidence recorded. Run the analysis again to include it in the feasibility scores.'));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('Unable to upload and verify evidence.'));
     } finally {
@@ -252,7 +247,7 @@ export const AIProjectAnalyzer: React.FC<{ user: any; projectId?: string }> = ({
             <h2 className="mt-1 text-base font-black text-slate-900 dark:text-white">Project Feasibility &amp; Cashflow Evaluation</h2>
             <p className="mt-0.5 text-[11px] text-slate-500">{t('Evaluates real tenant-scoped project data, submitted evidence, NPV, DSCR, cashflow, risk, and funding readiness.')}</p>
           </div>
-          <button onClick={() => void analyze()} disabled={loading || !selectedProjectId || !canAnalyze} className="flex shrink-0 cursor-pointer items-center gap-2 rounded-2xl bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-lg shadow-emerald-600/20 disabled:cursor-not-allowed disabled:opacity-50"><Sparkles className="h-4 w-4 text-emerald-200" />{projectLocked ? t('Locked after approval') : !canAnalyze ? t('View and Governance Only') : loading ? t('Evaluating Business Plan...') : t('Analyze Project Metrics')}</button>
+          <button onClick={() => void analyze()} disabled={loading || !selectedProjectId || !canAnalyze} className="flex shrink-0 cursor-pointer items-center gap-2 rounded-2xl bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-lg shadow-emerald-600/20 disabled:cursor-not-allowed disabled:opacity-50"><Sparkles className="h-4 w-4 text-emerald-200" />{projectLocked ? t('Locked after approval') : !canAnalyze ? t('View and Governance Only') : loading ? t('Evaluating Business Plan...') : t('Analyze Project Metrics')}{!projectLocked && canAnalyze && !loading && (projectData?.nextRunFree ?? !projectData) && <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[9px] font-black uppercase">{t('Free')}</span>}</button>
         </div>
         {projectLocked && (
           <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:flex-row sm:items-center sm:justify-between dark:border-slate-700 dark:bg-slate-900/60">
@@ -271,6 +266,7 @@ export const AIProjectAnalyzer: React.FC<{ user: any; projectId?: string }> = ({
 
       {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 font-semibold text-rose-700">{error}</p>}
       {evidenceNotice && <p role="status" className="rounded-xl bg-amber-50 p-3 font-semibold text-amber-800">{evidenceNotice}</p>}
+      {canAnalyze && !projectLocked && selectedProjectId && <p className="text-[11px] text-slate-500">{(projectData?.nextRunFree ?? !projectData) ? t('The first analysis of this project is free. Upload all the evidence first, then run it; later runs cost AI credits.') : t('This project already has an analysis, so running it again costs AI credits. The first analysis is free again if the project is reopened.')}</p>}
       {projectData?.output?.aiNarrative === 'UNAVAILABLE' && <p role="status" className="rounded-xl bg-amber-50 p-3 font-semibold text-amber-800">{t('The AI adviser did not answer in time, so this analysis has no AI commentary. Every figure is the platform\'s own calculation and the review can go ahead. Run the analysis again later to add the commentary.')}</p>}
       {projectData && <AISectionContainer>
         <div className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-2 dark:border-slate-700 dark:bg-slate-800">{SECTIONS.map((item) => { const badge = item.key === 'evidence' ? (missingEvidence ? t('{count} missing', { count: missingEvidence }) : t('complete')) : item.key === 'review' ? t(projectData.reviewStage?.replaceAll('_', ' ').toLowerCase() ?? '') : ''; return <button key={item.key} type="button" onClick={() => setSection(item.key)} className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-extrabold cursor-pointer ${section === item.key ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700'}`}>{t(item.label)}{badge && <span className={`rounded-full px-1.5 py-0.5 text-[9px] ${section === item.key ? 'bg-white/20' : 'bg-slate-100 dark:bg-slate-900'}`}>{badge}</span>}</button>; })}</div>

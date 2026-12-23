@@ -127,7 +127,8 @@ describe('AiService.latestProjectFeasibility', () => {
   function service(revision: unknown, runs: unknown[] = []) {
     const prisma = {
       project: { findUnique: jest.fn(async () => project) },
-      projectFeasibilityRevision: { findFirst: jest.fn(async () => revision) },
+      projectFeasibilityRevision: { findFirst: jest.fn(async () => revision), findMany: jest.fn(async () => []) },
+      projectLifecycleEvent: { findFirst: jest.fn(async () => null) },
       aiRun: { findMany: jest.fn(async () => runs), findFirst: jest.fn(async () => null) },
     };
     return { prisma, ai: new AiService(prisma as never, { recordActor: jest.fn() } as never, {} as never, {} as never, {} as never, {} as never) };

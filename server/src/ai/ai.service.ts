@@ -34,7 +34,8 @@ import { localisedNoSources, namedStandards, questionLanguage, sourceIsStandard,
 import { guideForRole, isPlatformQuestion, namedGuides, PLATFORM_GUIDE_CATEGORY, platformGuideMissingAnswer, rankGuideSources } from './ai-platform-guide';
 import { AssetRent, EarningsFacts, earningsAnswer, focusEarnings, PoolEarning, ProjectEarning } from './ai-earnings';
 import { assetStatusFilter, filterLabel, namedRows } from './ai-fact-filters';
-import { INVESTOR_ROLES } from '../pools/pool-access';
+import { assertCanViewPool, INVESTOR_ROLES } from '../pools/pool-access';
+import { POOL_REVIEW_FEATURE, POOL_REVIEW_SYSTEM_PROMPT, PoolReviewKind, poolReviewFacts, poolReviewFallback } from './investor-pool-review';
 import { CLOSED_PROJECT_STATUSES } from '../asset-partnerships/asset-partnership-rules';
 import { EARNED_DISTRIBUTION_STATUSES } from '../investments/positions';
 import { GroundedAnswer, groundAnswer, labelSources } from './ai-citations';
@@ -78,6 +79,12 @@ export function shortenForHistory(text: string, limit: number): string {
 const EVIDENCE_AWAITING_VERIFICATION = ['AI_PRECHECKED', 'REQUIRES_REVIEW', 'UPLOADED'];
 /** "Finance Officer" → Finance_Officer, the role names notifications are addressed to. */
 const toPrismaRoles = (roles: readonly string[]) => roles.filter((role) => role !== 'Super Admin').map((role) => role.replace(/ /g, '_') as PrismaUserRole);
+
+/**
+ * AI steps the platform's own process needs: the sponsor's feasibility analysis, contract advice and agreement
+ * checks, and the asset partnership advisers. They cost credits but are never locked by the membership plan.
+ */
+const REQUIRED_WORK_FEATURES: ReadonlySet<string> = new Set(['project_feasibility', 'contract_advisor', 'agreement_gap_scan', 'agreement_generation', 'asset_advisor', 'asset_offer_advisor', 'offer_comparison', 'partnership_review_assistant']);
 
 @Injectable()
 export class AiService {
@@ -876,6 +883,33 @@ export class AiService {
     });
   }
 
+  /**
+   * An investor's own check of a pool they can see: a risk check (Plus) or a due diligence report (Professional).
+   * Charged as RISK_ANALYSIS or DUE_DILIGENCE, so the membership plan decides who may run it.
+   */
+  async investorPoolReview(actor: AuthenticatedUser, poolId: string, kind: PoolReviewKind) {
+    if (!INVESTOR_ROLES.has(actor.role)) throw new ForbiddenException('Pool checks are for investors.');
+    const pool = await this.prisma.wealthPool.findUnique({ where: { poolId } });
+    if (!pool) throw new NotFoundException('Pool not found');
+    assertCanViewPool(actor, pool);
+    const { facts, checks } = await poolReviewFacts(this.prisma, poolId, kind);
+    const prompt = kind === 'RISK_CHECK' ? 'Give a short risk check of this pool for an investor deciding whether to invest.' : 'Give a due diligence report on this pool and its project for an investor deciding whether to invest.';
+    const run = await this.run(actor, POOL_REVIEW_FEATURE[kind], kind === 'RISK_CHECK' ? 'POOL_RISK_CHECK' : 'POOL_DUE_DILIGENCE', prompt, { subjectId: poolId, poolId, kind, facts, checks }, undefined, POOL_REVIEW_SYSTEM_PROMPT, { maxTokens: kind === 'RISK_CHECK' ? 500 : 800, fallback: () => poolReviewFallback(checks) });
+    return this.poolReviewResult(run, kind);
+  }
+
+  /** The investor's last check of the pool, to read again without paying. */
+  async latestInvestorPoolReview(actor: AuthenticatedUser, poolId: string, kind: PoolReviewKind) {
+    const runs = await this.prisma.aiRun.findMany({ where: { userId: actor.userId, featureKey: POOL_REVIEW_FEATURE[kind], status: 'COMPLETED' }, orderBy: { createdAt: 'desc' }, take: 30 });
+    const run = runs.find((item) => (item.input as { poolId?: string } | null)?.poolId === poolId);
+    return run ? this.poolReviewResult(run, kind) : null;
+  }
+
+  private poolReviewResult(run: { id: string; createdAt: Date; input: unknown; output: unknown }, kind: PoolReviewKind) {
+    const input = (run.input ?? {}) as { facts?: unknown; checks?: unknown };
+    return { id: run.id, kind, createdAt: run.createdAt, facts: input.facts ?? {}, checks: input.checks ?? [], output: run.output };
+  }
+
   dueDiligence(actor: AuthenticatedUser, input: DueDiligenceDto) {
     return this.run(actor, 'due_diligence_assistant', 'ANALYZE_DUE_DILIGENCE', input.content || '', input as unknown as Record<string, unknown>);
   }
@@ -1033,12 +1067,13 @@ export class AiService {
      return { ...analysis, ...enrichedResult, missingFields, integrityFlags, validationResult: finalStatus === 'AI_PRECHECKED' ? 'AI pre-check completed. Human verification is required.' : 'Human verification required.', verificationStatus: finalStatus, confidence: { level: confidenceScore >= 70 ? 'MEDIUM' : 'LOW', scorePercent: confidenceScore, disclaimer: 'Text extraction is advisory and requires legal, financial, compliance, and Shariah verification.' } };
   }
 
-  analyzeProjectFeasibility(actor: AuthenticatedUser, input: { projectId: string; project: Record<string, unknown>; documents: Array<Record<string, unknown>>; financialAnalysis: Record<string, unknown>; riskAnalysis: Record<string, unknown> }) {
+  analyzeProjectFeasibility(actor: AuthenticatedUser, input: { projectId: string; project: Record<string, unknown>; documents: Array<Record<string, unknown>>; financialAnalysis: Record<string, unknown>; riskAnalysis: Record<string, unknown> }, included = false) {
     // The platform calculates every figure itself; the model only comments on them. A short context and a short
     // answer keep a CPU model inside the request timeout, and if it still fails the analysis stands on the figures.
     return this.run(actor, 'project_feasibility', 'ANALYZE_PROJECT_FEASIBILITY', 'Assess the supplied project facts and extracted evidence. Do not invent financial figures, documents, assumptions, approvals, or returns. Return a cautious recommendation that identifies missing evidence and requires human review.', feasibilityModelContext(input), undefined, undefined, {
       maxTokens: 450,
       fallback: () => feasibilityFallback(input),
+      included,
     });
   }
 
@@ -1055,7 +1090,8 @@ export class AiService {
     const projectFeasibility = this.buildProjectFeasibilityScore(financialAnalysis, evidenceIntelligence, projectRiskAssessment, project.milestones);
     const riskAnalysis = { ...this.buildFeasibilityRiskAnalysis(project, project.documents, project.evidenceRequirements), projectRiskAssessment };
     const shariahAssessment = this.buildShariahStructureAssessment(project.proposedShariahContract, project, project.documents);
-    const aiRun = await this.analyzeProjectFeasibility(actor, { projectId, project: { projectId, projectCode: project.projectCode, projectName: project.projectName, description: project.description, sector: project.sector, totalProjectCost: project.totalProjectCost.toString(), sponsorContribution: project.sponsorContribution.toString(), fundingRequired: project.fundingRequired.toString(), proposedShariahContract: project.proposedShariahContract, status: project.status, milestones: project.milestones }, documents: project.documents.map(({ extractedText, ...document }) => ({ ...document, textLength: extractedText.length })), financialAnalysis, riskAnalysis });
+    const included = await this.feasibilityRunIncluded(projectId);
+    const aiRun = await this.analyzeProjectFeasibility(actor, { projectId, project: { projectId, projectCode: project.projectCode, projectName: project.projectName, description: project.description, sector: project.sector, totalProjectCost: project.totalProjectCost.toString(), sponsorContribution: project.sponsorContribution.toString(), fundingRequired: project.fundingRequired.toString(), proposedShariahContract: project.proposedShariahContract, status: project.status, milestones: project.milestones }, documents: project.documents.map(({ extractedText, ...document }) => ({ ...document, textLength: extractedText.length })), financialAnalysis, riskAnalysis }, included);
     const investmentReadiness = this.buildInvestmentReadiness(evidenceIntelligence, financialAnalysis, projectRiskAssessment, shariahAssessment, projectFeasibility);
     const confidence = { level: evidenceIntelligence.scorePercent >= 70 ? 'MEDIUM' : 'LOW', scorePercent: evidenceIntelligence.scorePercent, disclaimer: 'Confidence reflects evidence quality and completeness, not project viability.', reasons: evidenceIntelligence.confidenceReasons };
     const output = { ...(aiRun.output || {}), evidenceIntelligence, projectFeasibility, confidence, investmentReadiness, shariahAssessment, humanReviewRequired: true, recommendation: { ...((aiRun.output?.recommendation || {}) as Record<string, unknown>), financialAnalysis, riskAnalysis, evidenceIntelligence, projectFeasibility, confidence, investmentReadiness, shariahAssessment, humanReviewRequired: true, requiresHumanReview: true, disclaimer: 'Assessment uses tenant-scoped project fields and extracted document evidence. It is not legal, financial, investment, or Shariah approval.' } } as Prisma.InputJsonValue;
@@ -1078,7 +1114,18 @@ export class AiService {
     return { ...updated, revisionId: revision.id, revisionNumber: revision.revisionNumber, project: { projectId, projectCode: project.projectCode, projectName: project.projectName, sector: project.sector, fundingRequired: project.fundingRequired, status: project.status }, financialAnalysis, riskAnalysis, evidenceIntelligence, projectFeasibility, confidence, investmentReadiness, shariahAssessment, humanReviewRequired: true, reviewStage: 'DRAFT', roleResponsibility: this.reviewResponsibility('DRAFT') };
   }
 
-  async latestProjectFeasibility(actor: AuthenticatedUser, projectId: string) { const project = await this.prisma.project.findUnique({ where: { projectId }, include: { documents: { select: { fileName: true, extractedText: true, extractionStatus: true } }, evidenceRequirements: true } }); if (!project) throw new NotFoundException('Project not found in the current tenant'); assertProjectAccess(actor, project); const run = await this.currentFeasibilityRun(project); if (!run) return null; const storedOutput = run.output as { recommendation?: { financialAnalysis?: Record<string, unknown>; riskAnalysis?: Record<string, unknown>; evidenceIntelligence?: Record<string, unknown>; confidence?: Record<string, unknown>; investmentReadiness?: Record<string, unknown>; shariahAssessment?: Record<string, unknown> }; evidenceIntelligence?: Record<string, unknown>; confidence?: Record<string, unknown>; investmentReadiness?: Record<string, unknown>; shariahAssessment?: Record<string, unknown>; humanReviewRequired?: boolean } | null; const recommendation = storedOutput?.recommendation; const financialAnalysis = recommendation?.financialAnalysis || {}; const evidenceIntelligence = recommendation?.evidenceIntelligence || storedOutput?.evidenceIntelligence || this.buildEvidenceIntelligence(project, project.documents, financialAnalysis, project.evidenceRequirements); const confidence = recommendation?.confidence || storedOutput?.confidence || { level: Number(evidenceIntelligence.scorePercent || 0) >= 70 ? 'MEDIUM' : 'LOW', scorePercent: evidenceIntelligence.scorePercent || 0, disclaimer: 'Confidence reflects evidence quality and completeness, not project viability.', reasons: evidenceIntelligence.confidenceReasons || [] }; const riskAnalysis = recommendation?.riskAnalysis || {}; const investmentReadiness = recommendation?.investmentReadiness || storedOutput?.investmentReadiness || this.buildInvestmentReadiness(evidenceIntelligence, financialAnalysis, (riskAnalysis as { projectRiskAssessment?: unknown }).projectRiskAssessment || []); const shariahAssessment = recommendation?.shariahAssessment || storedOutput?.shariahAssessment || this.buildShariahStructureAssessment(project.proposedShariahContract, project, project.documents); const { revision, ...runFields } = run; return { ...runFields, analysisRunning: await this.runningProjectAnalysis(project.projectId, project.countryNodeId), revisionId: revision?.id, revisionNumber: revision?.revisionNumber, project: { projectId: project.projectId, projectCode: project.projectCode, projectName: project.projectName, sector: project.sector, fundingRequired: project.fundingRequired, status: project.status }, financialAnalysis, riskAnalysis, evidenceIntelligence, confidence, investmentReadiness, shariahAssessment, humanReviewRequired: storedOutput?.humanReviewRequired !== false, reviewStage: run.reviewStage, roleResponsibility: this.reviewResponsibility(run.reviewStage) }; }
+  async latestProjectFeasibility(actor: AuthenticatedUser, projectId: string) { const project = await this.prisma.project.findUnique({ where: { projectId }, include: { documents: { select: { fileName: true, extractedText: true, extractionStatus: true } }, evidenceRequirements: true } }); if (!project) throw new NotFoundException('Project not found in the current tenant'); assertProjectAccess(actor, project); const run = await this.currentFeasibilityRun(project); if (!run) return null; const storedOutput = run.output as { recommendation?: { financialAnalysis?: Record<string, unknown>; riskAnalysis?: Record<string, unknown>; evidenceIntelligence?: Record<string, unknown>; confidence?: Record<string, unknown>; investmentReadiness?: Record<string, unknown>; shariahAssessment?: Record<string, unknown> }; evidenceIntelligence?: Record<string, unknown>; confidence?: Record<string, unknown>; investmentReadiness?: Record<string, unknown>; shariahAssessment?: Record<string, unknown>; humanReviewRequired?: boolean } | null; const recommendation = storedOutput?.recommendation; const financialAnalysis = recommendation?.financialAnalysis || {}; const evidenceIntelligence = recommendation?.evidenceIntelligence || storedOutput?.evidenceIntelligence || this.buildEvidenceIntelligence(project, project.documents, financialAnalysis, project.evidenceRequirements); const confidence = recommendation?.confidence || storedOutput?.confidence || { level: Number(evidenceIntelligence.scorePercent || 0) >= 70 ? 'MEDIUM' : 'LOW', scorePercent: evidenceIntelligence.scorePercent || 0, disclaimer: 'Confidence reflects evidence quality and completeness, not project viability.', reasons: evidenceIntelligence.confidenceReasons || [] }; const riskAnalysis = recommendation?.riskAnalysis || {}; const investmentReadiness = recommendation?.investmentReadiness || storedOutput?.investmentReadiness || this.buildInvestmentReadiness(evidenceIntelligence, financialAnalysis, (riskAnalysis as { projectRiskAssessment?: unknown }).projectRiskAssessment || []); const shariahAssessment = recommendation?.shariahAssessment || storedOutput?.shariahAssessment || this.buildShariahStructureAssessment(project.proposedShariahContract, project, project.documents); const { revision, ...runFields } = run; return { ...runFields, analysisRunning: await this.runningProjectAnalysis(project.projectId, project.countryNodeId), nextRunFree: await this.feasibilityRunIncluded(project.projectId), revisionId: revision?.id, revisionNumber: revision?.revisionNumber, project: { projectId: project.projectId, projectCode: project.projectCode, projectName: project.projectName, sector: project.sector, fundingRequired: project.fundingRequired, status: project.status }, financialAnalysis, riskAnalysis, evidenceIntelligence, confidence, investmentReadiness, shariahAssessment, humanReviewRequired: storedOutput?.humanReviewRequired !== false, reviewStage: run.reviewStage, roleResponsibility: this.reviewResponsibility(run.reviewStage) }; }
+
+  /**
+   * The Investment Committee approves a feasibility analysis, so every project needs one: the first of each project
+   * version (none yet, or none since the project was last reopened) is free. A run that fell back without the AI's
+   * comments does not use it up. Later runs cost credits.
+   */
+  private async feasibilityRunIncluded(projectId: string) {
+    const reopened = await this.prisma.projectLifecycleEvent.findFirst({ where: { projectId, note: { startsWith: 'Reopened:' } }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } });
+    const revisions = await this.prisma.projectFeasibilityRevision.findMany({ where: { projectId, ...(reopened && { createdAt: { gt: reopened.createdAt } }) }, select: { aiRun: { select: { output: true } } } });
+    return !revisions.some((revision) => (revision.aiRun?.output as { aiNarrative?: string } | null)?.aiNarrative !== 'UNAVAILABLE');
+  }
 
   /**
    * The analysis everyone reviews: the run behind the project's latest revision. A run that failed (e.g. the AI
@@ -1767,9 +1814,9 @@ export class AiService {
    * One AI call, charged and audited. With `options.fallback`, a provider failure does not fail the caller: the
    * run completes with the fallback (marked aiNarrative UNAVAILABLE) and the credits are still returned.
    */
-  private async run(actor: AuthenticatedUser, featureKey: string, action: string, prompt: string, context: Record<string, unknown>, conversationId?: string, systemPrompt?: string, options: { maxTokens?: number; fallback?: (reason: string) => AiProviderResponse } = {}) {
-    const operationKey = featureKey === 'contract_draft' ? 'CONTRACT_ANALYSIS' : featureKey === 'contract_advisor' || featureKey === 'asset_advisor' || featureKey === 'asset_offer_advisor' || featureKey === 'offer_comparison' || featureKey === 'partnership_review_assistant' || featureKey === 'agreement_gap_scan' ? 'CONTRACT_ANALYSIS' : featureKey === 'due_diligence_assistant' ? 'DUE_DILIGENCE' : featureKey === 'project_feasibility' ? 'FULL_PROJECT_INTELLIGENCE' : featureKey === 'chat' ? 'SIMPLE_QUERY' : featureKey === 'shariah_assistant' ? 'RISK_ANALYSIS' : 'PROJECT_SUMMARY';
-    const charge = await this.membership.consumeCredits(actor, operationKey, String(context.projectId || context.subjectId || featureKey));
+  private async run(actor: AuthenticatedUser, featureKey: string, action: string, prompt: string, context: Record<string, unknown>, conversationId?: string, systemPrompt?: string, options: { maxTokens?: number; fallback?: (reason: string) => AiProviderResponse; included?: boolean } = {}) {
+    const operationKey = featureKey === 'contract_draft' ? 'CONTRACT_ANALYSIS' : featureKey === 'contract_advisor' || featureKey === 'asset_advisor' || featureKey === 'asset_offer_advisor' || featureKey === 'offer_comparison' || featureKey === 'partnership_review_assistant' || featureKey === 'agreement_gap_scan' ? 'CONTRACT_ANALYSIS' : featureKey === 'due_diligence_assistant' || featureKey === 'investor_pool_due_diligence' ? 'DUE_DILIGENCE' : featureKey === 'investor_pool_risk' ? 'RISK_ANALYSIS' : featureKey === 'project_feasibility' ? 'FULL_PROJECT_INTELLIGENCE' : featureKey === 'chat' ? 'SIMPLE_QUERY' : featureKey === 'shariah_assistant' ? 'RISK_ANALYSIS' : 'PROJECT_SUMMARY';
+    const charge = await this.membership.consumeCredits(actor, operationKey, String(context.projectId || context.subjectId || featureKey), undefined, { requiredWork: REQUIRED_WORK_FEATURES.has(featureKey), included: options.included });
     const requestId = randomUUID();
     const run = await this.prisma.aiRun.create({ data: { requestId, featureKey, action, userId: actor.userId, organisationId: actor.organisationId, countryNodeId: actor.countryNodeId, conversationId, input: context as Prisma.InputJsonValue, output: { charge: { cost: charge.cost ?? 0, usageTransactionId: charge.usageTransactionId ?? null, exempt: 'exempt' in charge && charge.exempt === true } }, status: 'RUNNING', provider: this.provider.providerName, model: this.provider.modelName } });
     await this.audit.recordActor(actor, { action: 'ai.request', resourceType: 'AiRun', resourceId: run.id, organisationId: actor.organisationId, countryNodeId: actor.countryNodeId, metadata: { featureKey, requestId } });

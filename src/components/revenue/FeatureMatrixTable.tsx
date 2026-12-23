@@ -67,7 +67,7 @@ export const FeatureMatrixTable: React.FC<FeatureMatrixTableProps> = ({
                   : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/50'
               }`}
             >
-              {cat === 'all' ? t('All 16 Features') : t(cat)}
+              {cat === 'all' ? t('All features') : t(cat)}
             </button>
           ))}
         </div>

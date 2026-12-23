@@ -20,8 +20,7 @@ import {
   PremiumReportItem, 
   BillingRecord, 
   BillingInterval,
-  MembershipTier,
-  FeatureUsageStats
+  MembershipTier
 } from '../../revenue/revenueTypes';
 import { revenueService } from '../../revenue/revenueService';
 import { MembershipCard } from './MembershipCard';
@@ -50,7 +49,6 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
   const [plans, setPlans] = useState<MembershipPlan[]>(revenueService.getPlans());
   const [membership, setMembership] = useState<UserMembership>(revenueService.getUserMembership(userId));
   const [creditBalance, setCreditBalance] = useState<HoWCreditBalance>({ userId, totalCredits: 0, usedCredits: 0, availableCredits: 0, monthlyAllowance: 0, purchasedCredits: 0, resetDate: '' });
-  const [featureUsage, setFeatureUsage] = useState<FeatureUsageStats>(revenueService.getFeatureUsage(userId));
   const [transactions, setTransactions] = useState<CreditTransaction[]>(revenueService.getCreditTransactions(userId));
   const [reports, setReports] = useState<PremiumReportItem[]>(revenueService.getPremiumReports());
   const [billingRecords, setBillingRecords] = useState<BillingRecord[]>(revenueService.getBillingRecords(userId));
@@ -69,7 +67,6 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
     const unsub = revenueService.subscribe(() => {
       setPlans(revenueService.getPlans());
       // Membership itself comes from the API (refreshMembership), not the local mock store.
-      setFeatureUsage(revenueService.getFeatureUsage(userId));
       setTransactions(revenueService.getCreditTransactions(userId));
       setReports(revenueService.getPremiumReports());
       setBillingRecords(revenueService.getBillingRecords(userId));
@@ -235,7 +232,6 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
         membership={membership}
         currentPlan={currentPlan}
         creditBalance={creditBalance}
-        featureUsage={featureUsage}
         onOpenUpgradeModal={() => setSelectedPlanForUpgrade({ plan: currentPlan.tier === 'FREE' ? plans[1] : plans[2], interval: 'monthly' })}
         onOpenCreditModal={() => setShowCreditModal(true)}
       />
@@ -244,7 +240,7 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2 text-xs font-bold overflow-x-auto">
         {[
           { id: 'plans', label: 'Intelligence Plans', icon: <Sparkles className="w-4 h-4 text-emerald-500" /> },
-          { id: 'matrix', label: '16-Feature Matrix', icon: <Table className="w-4 h-4 text-teal-500" /> },
+          { id: 'matrix', label: 'Feature Matrix', icon: <Table className="w-4 h-4 text-teal-500" /> },
           { id: 'pdp', label: 'PDP Sponsor Suite', icon: <Building2 className="w-4 h-4 text-blue-500" /> },
           { id: 'reports', label: t('Dossiers ({count})', { count: reports.length }), icon: <FileText className="w-4 h-4 text-purple-500" /> },
           { id: 'credits', label: t('AI Credits ({count})', { count: creditBalance.availableCredits }), icon: <Coins className="w-4 h-4 text-amber-500" /> },
@@ -275,7 +271,7 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
         />
       )}
 
-      {/* Comprehensive 16-Feature Matrix */}
+      {/* Feature matrix */}
       {activeTab === 'matrix' && (
         <FeatureMatrixTable
           currentTier={membership.tier}

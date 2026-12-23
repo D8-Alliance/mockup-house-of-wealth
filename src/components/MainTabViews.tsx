@@ -211,7 +211,7 @@ export const MainTabViews: React.FC<MainTabViewsProps> = ({
               <InvestorProfitHistoryPanel />
               <InvestorPerformanceReports />
               <InvestorAgreementsPanel />
-              <InvestorPoolsPanel />
+              <InvestorPoolsPanel onOpenMembership={() => setTab('membership')} />
             </div>
           ) : authMode !== 'DEMO' ? (
             ORDER_DETAIL_ROLES.includes(currentRole) ? <PlatformOrdersPanel /> : <PoolFundingSummaryPanel />

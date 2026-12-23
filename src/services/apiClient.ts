@@ -543,6 +543,8 @@ export const apiClient = {
       body: JSON.stringify(input),
     }),
   getMembershipStatus: () => request<BackendMembershipStatus>('/membership/me'),
+  runPoolReview: (poolId: string, kind: PoolReviewKind) => request<PoolReview>(`/ai/pools/${encodeURIComponent(poolId)}/${kind === 'RISK_CHECK' ? 'risk-check' : 'due-diligence'}`, { method: 'POST' }),
+  getLatestPoolReview: (poolId: string, kind: PoolReviewKind) => request<PoolReview | null>(`/ai/pools/${encodeURIComponent(poolId)}/reviews/latest?kind=${kind}`),
   getPaymentOptions: () => request<{ simulatedPaymentsAllowed: boolean }>('/membership/payment-options'),
   getProjectPerformanceReports: (projectId: string) => request<PerformanceReport[]>(`/performance-reports/projects/${encodeURIComponent(projectId)}`),
   savePerformanceReport: (projectId: string, year: number, quarter: number, input: PerformanceReportInput) => request<PerformanceReport>(`/performance-reports/projects/${encodeURIComponent(projectId)}/${year}/${quarter}`, { method: 'PUT', body: JSON.stringify(input) }),
@@ -2126,6 +2128,8 @@ export interface BackendFeasibilityAssessment {
   id: string;
   /** An AI analysis of the project still being made: review decisions wait for it. */
   analysisRunning?: { startedAt: string; kind: 'FEASIBILITY' | 'EVIDENCE' } | null;
+  /** The next analysis is free: the first of this project version (none yet, or none since the last reopen). */
+  nextRunFree?: boolean;
   requestId: string;
   project?: { projectId: string; projectCode: string; projectName: string; sector: string; fundingRequired: number | string; status: string };
   /** aiNarrative UNAVAILABLE: the model did not answer, so the run stands on the platform's calculated figures alone. */
@@ -2248,6 +2252,17 @@ export interface BackendCreditTransaction {
   amountMYR?: number | string | null;
   paymentMethod?: string | null;
   createdAt: string;
+}
+
+export type PoolReviewKind = 'RISK_CHECK' | 'DUE_DILIGENCE';
+/** An investor's AI check of a pool: facts and checks from the platform's records, plus the AI's comment. */
+export interface PoolReview {
+  id: string;
+  kind: PoolReviewKind;
+  createdAt: string;
+  facts: Record<string, unknown>;
+  checks: Array<{ title: string; status: 'OK' | 'WATCH' | 'CONCERN'; detail: string }>;
+  output?: { recommendation?: { summary?: string }; reasoningSummary?: { positiveFactors?: string[]; concerns?: string[] } } | null;
 }
 
 export interface BackendMembershipStatus {

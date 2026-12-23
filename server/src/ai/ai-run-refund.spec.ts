@@ -15,7 +15,7 @@ describe('AI requests that fail', () => {
 
   it('returns the credits and says so when the model does not answer', async () => {
     await expect(run(actor, 'asset_advisor', 'RECOMMEND_CONTRACT', 'Which contract?', { subjectId: 'ASSET-MYS-1' })).rejects.toThrow('Your credits were returned');
-    expect(membership.consumeCredits).toHaveBeenCalledWith(actor, 'CONTRACT_ANALYSIS', 'ASSET-MYS-1');
+    expect(membership.consumeCredits).toHaveBeenCalledWith(actor, 'CONTRACT_ANALYSIS', 'ASSET-MYS-1', undefined, { requiredWork: true, included: undefined });
     expect(membership.refundFailedUse).toHaveBeenCalledWith(actor, { cost: 20, usageTransactionId: 'USE-1' }, 'AIRUN-RUN-1');
     expect(prisma.aiRun.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'FAILED' }) }));
   });

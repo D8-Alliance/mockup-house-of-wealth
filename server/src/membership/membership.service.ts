@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Optional } from '@nestjs/common';
 import { NotificationService } from '../notifications/notification.service';
 import { membershipReminderDue, REMINDER_DAYS_BEFORE } from './membership-reminders';
 import { platformRevenue } from './platform-revenue';
@@ -12,16 +12,25 @@ import { formatLocalDateTime } from '../tenancy/country-time';
 import { tenantScopeFilter } from '../tenancy/tenant-scope';
 import { FinancialLedgerService, toyyibPayCashAccount } from '../financial/financial-ledger.service';
 import { isAiCreditExempt } from './ai-credit-exemption';
+import { INVESTOR_ROLES } from '../pools/pool-access';
 import { Receipt } from '../billing/receipt-pdf';
 import { RECEIPT_AKAD } from '../billing/receipt-akad';
 
 const AI_CAPABILITIES = ['SIMPLE_QUERY', 'PROJECT_SUMMARY', 'FULL_FEASIBILITY_ANALYSIS', 'INVESTMENT_ANALYSIS', 'RISK_ANALYSIS', 'CONTRACT_ANALYSIS', 'DUE_DILIGENCE', 'FULL_PROJECT_INTELLIGENCE'] as const;
+// The AI tools an investor's plan opens for their own research. Sponsors' and asset owners' required work
+// (feasibility, contract advice, agreement checks) is never limited by plan: see assertCanConsume.
+const FREE_TOOLS: readonly string[] = ['SIMPLE_QUERY', 'PROJECT_SUMMARY'];
+const PLUS_TOOLS: readonly string[] = [...FREE_TOOLS, 'CONTRACT_ANALYSIS', 'RISK_ANALYSIS', 'INVESTMENT_ANALYSIS', 'FULL_FEASIBILITY_ANALYSIS'];
+const ALL_TOOLS: readonly string[] = AI_CAPABILITIES;
 export const PLANS = [
-  { id: 'plan_free', tier: 'FREE', name: 'Wealth Pooling Free', monthlyPriceMYR: 0, annualPriceMYR: 0, monthlyPriceUSD: 0, annualPriceUSD: 0, aiCreditsMonthly: 20, aiCapabilities: AI_CAPABILITIES, userSeats: 1, reportAccess: false, apiAccess: false },
-  { id: 'plan_plus', tier: 'PLUS', name: 'Wealth Pooling Plus', monthlyPriceMYR: 39, annualPriceMYR: 390, monthlyPriceUSD: 9, annualPriceUSD: 90, aiCreditsMonthly: 100, aiCapabilities: AI_CAPABILITIES, userSeats: 3, reportAccess: true, apiAccess: false },
-  { id: 'plan_pro', tier: 'PROFESSIONAL', name: 'Wealth Pooling Professional', monthlyPriceMYR: 149, annualPriceMYR: 1490, monthlyPriceUSD: 35, annualPriceUSD: 350, aiCreditsMonthly: 400, aiCapabilities: AI_CAPABILITIES, userSeats: 10, reportAccess: true, apiAccess: true },
-  { id: 'plan_enterprise', tier: 'ENTERPRISE', name: 'Wealth Pooling Enterprise', monthlyPriceMYR: 999, annualPriceMYR: 9990, monthlyPriceUSD: 240, annualPriceUSD: 2400, aiCreditsMonthly: 2500, aiCapabilities: AI_CAPABILITIES, userSeats: 50, reportAccess: true, apiAccess: true },
+  { id: 'plan_free', tier: 'FREE', name: 'Wealth Pooling Free', monthlyPriceMYR: 0, annualPriceMYR: 0, monthlyPriceUSD: 0, annualPriceUSD: 0, aiCreditsMonthly: 20, aiCapabilities: FREE_TOOLS, userSeats: 1, reportAccess: false, apiAccess: false },
+  { id: 'plan_plus', tier: 'PLUS', name: 'Wealth Pooling Plus', monthlyPriceMYR: 39, annualPriceMYR: 390, monthlyPriceUSD: 9, annualPriceUSD: 90, aiCreditsMonthly: 100, aiCapabilities: PLUS_TOOLS, userSeats: 3, reportAccess: true, apiAccess: false },
+  { id: 'plan_pro', tier: 'PROFESSIONAL', name: 'Wealth Pooling Professional', monthlyPriceMYR: 149, annualPriceMYR: 1490, monthlyPriceUSD: 35, annualPriceUSD: 350, aiCreditsMonthly: 400, aiCapabilities: ALL_TOOLS, userSeats: 10, reportAccess: true, apiAccess: true },
+  { id: 'plan_enterprise', tier: 'ENTERPRISE', name: 'Wealth Pooling Enterprise', monthlyPriceMYR: 999, annualPriceMYR: 9990, monthlyPriceUSD: 240, annualPriceUSD: 2400, aiCreditsMonthly: 2500, aiCapabilities: ALL_TOOLS, userSeats: 50, reportAccess: true, apiAccess: true },
 ] as const;
+
+/** requiredWork: a step the platform's process needs (never locked by plan). included: given free (no credits). */
+export interface AiUseOptions { requiredWork?: boolean; included?: boolean }
 
 export const CREDIT_PACKAGES = [
   { id: 'topup_50', credits: 50, bonusCredits: 0, priceMYR: 25 },
@@ -503,13 +512,19 @@ export class MembershipService {
    * Checks plan entitlement and balance without charging, so callers can bill
    * only after the AI work succeeds. consumeCredits re-checks atomically.
    */
-  async assertCanConsume(actor: AuthenticatedUser, operationKey: string) {
+  async assertCanConsume(actor: AuthenticatedUser, operationKey: string, options: AiUseOptions = {}) {
     const pricing = await this.getPricing(operationKey);
     // Administrators and Shariah reviewers are not limited by plan or balance (ai-credit-exemption.ts).
     if (isAiCreditExempt(actor.role)) return { pricing, wallet: null };
+    // A use the platform gives for free (the first feasibility analysis of a project version).
+    if (options.included) return { pricing, wallet: null, included: true };
     const wallet = await this.getWallet(actor);
     const plan = PLANS.find((candidate) => candidate.tier === wallet.subscriptionPlan) || PLANS[0];
-    if (!plan.aiCapabilities.includes(operationKey as (typeof AI_CAPABILITIES)[number])) throw new BadRequestException('This AI capability is not included in the current subscription plan. Please upgrade plan or purchase credits.');
+    // The plan limits an investor's own research only; sponsors' and asset owners' work is never locked.
+    if (INVESTOR_ROLES.has(actor.role) && !options.requiredWork && !plan.aiCapabilities.includes(operationKey)) {
+      const needed = PLANS.find((candidate) => candidate.aiCapabilities.includes(operationKey));
+      throw new ForbiddenException(`This AI tool is part of ${needed?.name ?? 'a paid plan'}. Upgrade on the Membership page to use it.`);
+    }
     if (wallet.availableBalance < pricing.creditsRequired) throw new BadRequestException('Insufficient AI Credits. Please upgrade plan or purchase credits.');
     return { pricing, wallet };
   }
@@ -528,13 +543,15 @@ export class MembershipService {
     });
   }
 
-  async consumeCredits(actor: AuthenticatedUser, operationKey: string, targetEntity?: string, client?: Prisma.TransactionClient) {
-    const { pricing, wallet } = await this.assertCanConsume(actor, operationKey);
+  async consumeCredits(actor: AuthenticatedUser, operationKey: string, targetEntity?: string, client?: Prisma.TransactionClient, options: AiUseOptions = {}) {
+    const checked = await this.assertCanConsume(actor, operationKey, options);
+    const { pricing, wallet } = checked;
     if (!wallet) {
-      // Exempt role: nothing is charged, but the use is still recorded for reporting and audit.
+      // Exempt role or a free use: nothing is charged, but the use is still recorded for reporting and audit.
+      const included = 'included' in checked && checked.included === true;
       const record = async (tx: Prisma.TransactionClient) => {
-        const usage = await tx.aiUsageTransaction.create({ data: { userId: actor.userId, organisationId: actor.organisationId, featureType: pricing.featureType, operationName: pricing.operationName, creditsConsumed: 0, projectId: targetEntity?.startsWith('PROJ-') ? targetEntity : null, status: 'EXEMPT' } });
-        return { id: usage.id, usageTransactionId: usage.id, operationName: pricing.operationName, cost: 0, exempt: true as const, listPrice: pricing.creditsRequired };
+        const usage = await tx.aiUsageTransaction.create({ data: { userId: actor.userId, organisationId: actor.organisationId, featureType: pricing.featureType, operationName: pricing.operationName, creditsConsumed: 0, projectId: targetEntity?.startsWith('PROJ-') ? targetEntity : null, status: included ? 'INCLUDED' : 'EXEMPT' } });
+        return { id: usage.id, usageTransactionId: usage.id, operationName: pricing.operationName, cost: 0, exempt: true as const, included, listPrice: pricing.creditsRequired };
       };
       if (client) return record(client);
       const result = await this.prisma.$transaction(record);
@@ -561,9 +578,9 @@ export class MembershipService {
     return result;
   }
 
-  recordCreditAudit(actor: AuthenticatedUser, operationKey: string, result: { usageTransactionId: string; operationName: string; cost: number; exempt?: boolean; listPrice?: number }, targetEntity?: string) {
-    const action = result.exempt ? 'ai.credits.exempt' : 'ai.credits.consume';
-    return this.audit.recordActor(actor, { action, resourceType: 'AiUsageTransaction', resourceId: result.usageTransactionId, organisationId: actor.organisationId, countryNodeId: actor.countryNodeId, metadata: { operationKey, operationName: result.operationName, cost: result.cost, targetEntity, ...(result.exempt && { exemptRole: actor.role, listPrice: result.listPrice }) } });
+  recordCreditAudit(actor: AuthenticatedUser, operationKey: string, result: { usageTransactionId: string; operationName: string; cost: number; exempt?: boolean; included?: boolean; listPrice?: number }, targetEntity?: string) {
+    const action = result.included ? 'ai.credits.included' : result.exempt ? 'ai.credits.exempt' : 'ai.credits.consume';
+    return this.audit.recordActor(actor, { action, resourceType: 'AiUsageTransaction', resourceId: result.usageTransactionId, organisationId: actor.organisationId, countryNodeId: actor.countryNodeId, metadata: { operationKey, operationName: result.operationName, cost: result.cost, targetEntity, ...(result.included ? { included: true, listPrice: result.listPrice } : result.exempt && { exemptRole: actor.role, listPrice: result.listPrice }) } });
   }
 
   async topUpCredits(actor: AuthenticatedUser, packageId: string, paymentMethod: string) {
