@@ -16,6 +16,10 @@ export const MS_NOTICE_TITLES: Record<string, string> = {
   'Profit paid to your bank account': 'Keuntungan dibayar ke akaun bank anda',
   'Profit payout did not go through': 'Pembayaran keuntungan tidak berjaya',
   'Bank account verified': 'Akaun bank disahkan',
+  'New bank account added': 'Akaun bank baharu ditambah',
+  'Pool income to confirm': 'Pendapatan pool untuk disahkan',
+  'Pool income not confirmed': 'Pendapatan pool tidak disahkan',
+  'Your profit is waiting for a bank account': 'Keuntungan anda menunggu akaun bank',
   'Order received: transfer to complete it': 'Pesanan diterima: buat pindahan untuk melengkapkannya',
   'Money returned': 'Wang dipulangkan',
   'Investment confirmed': 'Pelaburan disahkan',
@@ -107,6 +111,11 @@ const STAGE_MS: Record<string, string> = {
 const OUTCOME_MS: Record<string, string> = { approved: 'diluluskan', 'approved with conditions': 'diluluskan dengan syarat', rejected: 'ditolak', 'changes requested': 'perubahan diminta' };
 
 export const MS_NOTICE_PATTERNS: Array<[RegExp, string | ((match: RegExpExecArray) => string)]> = [
+  [/^Your profit from (.+?) is credited to you and is waiting for a verified bank account\. Add or check your payout account in Profile; it is sent once the account is verified\.$/, 'Keuntungan anda daripada $1 telah dikreditkan kepada anda dan sedang menunggu akaun bank yang disahkan. Tambah atau semak akaun pembayaran anda di Profil; ia akan dihantar sebaik sahaja akaun disahkan.'],
+  [/^(.+?): (.+?) received \(reference (.+?)\) is waiting for a second Settlement Officer to check the bank's proof\.$/, '$1: $2 diterima (rujukan $3) sedang menunggu Pegawai Penyelesaian kedua menyemak bukti bank.'],
+  [/^Income (.+?) of (.+?) was not confirmed: (.+)\. Record it again with the right figures and proof\.$/, 'Pendapatan $1 sebanyak $2 tidak disahkan: $3. Rekod semula dengan angka dan bukti yang betul.'],
+  [/^Your (.+?) account (.*?) is verified\. Payouts can be paid into it after a 48-hour safety wait\. If you did not add this account, contact support now\.$/, 'Akaun $1 anda $2 telah disahkan. Bayaran boleh dibuat ke akaun ini selepas tempoh menunggu keselamatan 48 jam. Jika anda tidak menambah akaun ini, hubungi sokongan sekarang.'],
+  [/^A (.+?) account (.*?) was added to receive your payouts\. If you did not add it, contact support now\.$/, 'Akaun $1 $2 telah ditambah untuk menerima bayaran anda. Jika anda tidak menambahnya, hubungi sokongan sekarang.'],
   // Investment agreements signed on paper (InvestmentsService.createOrder, InvestmentAgreementsService).
   [/^Print your investment agreement for (.+?), sign it before a witness and upload the scan\. Transfer (.+?)(?: to (.+?))? with reference (\S+)\. It counts in your portfolio once Legal accepts the agreement and Finance confirms the money arrived\.$/, (m) => `Cetak perjanjian pelaburan anda untuk ${m[1]}, tandatangan di hadapan saksi dan muat naik imbasannya. Pindahkan ${m[2]}${m[3] ? ` ke ${m[3]}` : ''} dengan rujukan ${m[4]}. Ia dikira dalam portfolio anda sebaik sahaja Legal menerima perjanjian dan Kewangan mengesahkan wang telah diterima.`],
   [/^An investor uploaded the signed agreement for order (\S+) \((.+)\)\. Check it against the agreement for the order\.$/, 'Seorang pelabur memuat naik perjanjian bertandatangan bagi pesanan $1 ($2). Semak dengan perjanjian bagi pesanan itu.'],

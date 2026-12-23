@@ -11,6 +11,9 @@ import { CreatePayoutDestinationDto } from './payout-destination.dto';
 /** Roles that receive money: investors (profit), PDPs (funding) and asset owners (lease or sale proceeds). */
 export const PAYOUT_ACCOUNT_ROLES: ReadonlySet<string> = new Set([...INVESTOR_ROLES, 'Project Sponsor', 'Project Manager', 'Asset Owner', 'Asset Manager']);
 
+/** A newly verified account receives no payout for 48 hours, so its owner has time to report an account they did not add. */
+export const PAYOUT_COOLING_OFF_MS = 48 * 60 * 60 * 1000;
+
 const PUBLIC_FIELDS = { id: true, ownerUserId: true, provider: true, destinationType: true, destinationHash: true, maskedReference: true, accountHolder: true, currency: true, isDefault: true, status: true, verifiedBy: true, verifiedAt: true, cooldownUntil: true, createdAt: true } as const;
 
 /** Only the last four characters are ever shown again; the full reference stays encrypted. */
@@ -49,6 +52,12 @@ export class PayoutDestinationService {
       return tx.payoutDestination.create({ data: { ownerUserId: owner.userId, organisationId: owner.organisationId, countryNodeId: owner.countryNodeId, provider: input.provider.trim(), destinationType: input.destinationType, encryptedReference, destinationHash, maskedReference: maskReference(reference), accountHolder: input.accountHolder?.trim() || null, currency: input.currency ?? null, isDefault, status: 'PENDING_VERIFICATION', cooldownUntil: new Date(Date.now() + 24 * 60 * 60 * 1000) } });
     });
     await this.audit.recordActor(actor, { action: 'payout.destination.create', resourceType: 'PayoutDestination', resourceId: destination.id, organisationId: destination.organisationId, countryNodeId: destination.countryNodeId, metadata: { provider: destination.provider, destinationType: destination.destinationType, destinationHash: destination.destinationHash } });
+    // Told at once, not only when verified, so an account added by someone else is noticed before any money goes to it.
+    await this.notifications?.notifyUsers([owner.userId], {
+      type: 'PAYOUT_ACCOUNT', title: 'New bank account added',
+      message: `A ${destination.provider} account ${destination.maskedReference ?? ''} was added to receive your payouts. If you did not add it, contact support now.`,
+      resourceType: 'PayoutDestination', resourceId: destination.id, dedupeKey: `payout-account-added:${destination.id}`,
+    });
     return this.publicDestination(destination);
   }
 
@@ -104,11 +113,11 @@ export class PayoutDestinationService {
     if (destination.status === 'REMOVED') throw new BadRequestException('The owner removed this payout account.');
     // Segregation of duties: an operator must not verify the bank account they will be paid into.
     if (destination.ownerUserId === actor.userId) throw new ForbiddenException('This is your own payout account, so another settlement operator must verify it.');
-    const updated = await this.prisma.payoutDestination.update({ where: { id }, data: { status: 'VERIFIED', verifiedBy: actor.userId, verifiedAt: new Date(), cooldownUntil: new Date() } });
+    const updated = await this.prisma.payoutDestination.update({ where: { id }, data: { status: 'VERIFIED', verifiedBy: actor.userId, verifiedAt: new Date(), cooldownUntil: new Date(Date.now() + PAYOUT_COOLING_OFF_MS) } });
     await this.audit.recordActor(actor, { action: 'payout.destination.verify', resourceType: 'PayoutDestination', resourceId: id, organisationId: destination.organisationId, countryNodeId: destination.countryNodeId, metadata: { ownerUserId: destination.ownerUserId, destinationHash: destination.destinationHash } });
     await this.notifications?.notifyUsers([destination.ownerUserId], {
       type: 'PAYOUT_ACCOUNT', title: 'Bank account verified',
-      message: `Your ${destination.provider} account ${destination.maskedReference ?? ''} is verified. Payouts can now be paid into it.`,
+      message: `Your ${destination.provider} account ${destination.maskedReference ?? ''} is verified. Payouts can be paid into it after a 48-hour safety wait. If you did not add this account, contact support now.`,
       resourceType: 'PayoutDestination', resourceId: id, dedupeKey: `payout-account-verified:${id}`,
     });
     return this.publicDestination(updated);

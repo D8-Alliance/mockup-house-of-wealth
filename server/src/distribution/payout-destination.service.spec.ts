@@ -26,6 +26,13 @@ describe('PayoutDestinationService.verify', () => {
     await service.verify(settlement('USR-SECOND'), 'PD-1');
     expect(prisma.payoutDestination.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'VERIFIED', verifiedBy: 'USR-SECOND' }) }));
   });
+
+  it('starts a 48-hour cooling-off when verified, so no payout goes to it straight away', async () => {
+    const before = Date.now();
+    await service.verify(settlement('USR-SECOND'), 'PD-1');
+    const { cooldownUntil } = prisma.payoutDestination.update.mock.calls[0][0].data as { cooldownUntil: Date };
+    expect(cooldownUntil.getTime() - before).toBeGreaterThanOrEqual(48 * 60 * 60 * 1000 - 1000);
+  });
 });
 
 describe('PayoutDestinationService own accounts', () => {

@@ -473,16 +473,30 @@ export const apiClient = {
   manageProject: (projectId: string, action: 'archive' | 'restore' | 'suspend' | 'resume', reason: string) => request<unknown>(`/project-admin/projects/${encodeURIComponent(projectId)}/${action}`, { method: 'POST', body: JSON.stringify({ reason }) }),
   getSettlementPools: () => request<SettlementPool[]>('/distributions/pools'),
   getSettlementDistributions: () => request<SettlementDistribution[]>('/distributions'),
-  recordPoolIncome: (input: { poolId: string; amount: number; reference: string; receivedAt?: string; note?: string }) => request<{ poolId: string; incomeRecorded: number; profitPaidOut: number; available: number }>('/distributions/pool-income', { method: 'POST', body: JSON.stringify(input) }),
-  previewDistribution: (input: { poolId: string; periodName: string; grossRevenue: number; eligibleCosts: number }) => request<DistributionPreview>('/distributions/preview', { method: 'POST', body: JSON.stringify(input) }),
-  createDistribution: (input: { projectId: string; poolId: string; organisationId: string; countryNodeId: string; currency: string; periodName: string; grossRevenue: number; eligibleCosts: number; totalAmount: number; allocations: Array<{ beneficiaryUserId: string; destinationId: string; amount: number }> }) => request<SettlementDistribution>('/distributions', { method: 'POST', body: JSON.stringify(input) }),
-  recordPeriodResult: (input: { projectId: string; poolId: string; organisationId: string; countryNodeId: string; currency: string; periodName: string; grossRevenue: number; eligibleCosts: number }) => request<SettlementDistribution>('/distributions/period-results', { method: 'POST', body: JSON.stringify(input) }),
+  /** Income with the bank's proof; it waits for a second Settlement Officer to confirm it. (The mini-app still calls it without a file until it is updated.) */
+  recordPoolIncome: (input: { poolId: string; amount: number; reference: string; receivedAt?: string; note?: string }, proof?: File) => {
+    const body = new FormData();
+    Object.entries(input).forEach(([key, value]) => { if (value !== undefined && value !== '') body.append(key, String(value)); });
+    if (proof) body.append('file', proof, proof.name);
+    return request<{ receiptId: string; poolId: string; incomeRecorded: number; profitPaidOut: number; available: number }>('/distributions/pool-income', { method: 'POST', body });
+  },
+  getPoolIncome: (poolId?: string) => request<PoolIncomeReceipt[]>(`/distributions/pool-income${poolId ? `?poolId=${encodeURIComponent(poolId)}` : ''}`),
+  confirmPoolIncome: (id: string) => request<unknown>(`/distributions/pool-income/${encodeURIComponent(id)}/confirm`, { method: 'POST' }),
+  rejectPoolIncome: (id: string, reason: string) => request<unknown>(`/distributions/pool-income/${encodeURIComponent(id)}/reject`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  openPoolIncomeProof: (id: string) => openAuthenticatedFile(`/distributions/pool-income/${encodeURIComponent(id)}/proof`),
+  // Pools with akad terms are shared by quarter, from the project's verified performance report. The typed figures are kept for the mini-app until it is updated.
+  previewDistribution: (input: { poolId: string; year?: number; quarter?: number; periodName?: string; grossRevenue?: number; eligibleCosts?: number }) => request<DistributionPreview>('/distributions/preview', { method: 'POST', body: JSON.stringify(input) }),
+  createDistribution: (input: { projectId: string; poolId: string; organisationId: string; countryNodeId: string; currency: string; periodName: string; year?: number; quarter?: number; grossRevenue?: number; eligibleCosts?: number; totalAmount: number; allocations: Array<{ beneficiaryUserId: string; destinationId: string; amount: number }> }) => request<SettlementDistribution>('/distributions', { method: 'POST', body: JSON.stringify(input) }),
+  recordPeriodResult: (input: { projectId: string; poolId: string; organisationId: string; countryNodeId: string; currency: string; periodName?: string; year?: number; quarter?: number; grossRevenue?: number; eligibleCosts?: number }) => request<SettlementDistribution>('/distributions/period-results', { method: 'POST', body: JSON.stringify(input) }),
   submitDistribution: (id: string) => request<SettlementDistribution>(`/distributions/${encodeURIComponent(id)}/submit`, { method: 'POST' }),
   approveDistribution: (id: string, comment?: string) => request<SettlementDistribution>(`/distributions/${encodeURIComponent(id)}/approve`, { method: 'POST', body: JSON.stringify({ comment }) }),
   rejectDistribution: (id: string, comment: string) => request<SettlementDistribution>(`/distributions/${encodeURIComponent(id)}/reject`, { method: 'POST', body: JSON.stringify({ comment }) }),
   processDistribution: (id: string) => request<SettlementDistribution>(`/distributions/${encodeURIComponent(id)}/process`, { method: 'POST' }),
   submitPayout: (payoutId: string, providerReference: string) => request<unknown>(`/distributions/payouts/${encodeURIComponent(payoutId)}/submit`, { method: 'POST', body: JSON.stringify({ providerReference }) }),
-  settlePayout: (payoutId: string) => request<unknown>(`/distributions/payouts/${encodeURIComponent(payoutId)}/settle`, { method: 'POST' }),
+  /** Needs the bank's proof of payment, and a different officer from the one who marked it sent. (The mini-app still calls it without a file until it is updated.) */
+  settlePayout: (payoutId: string, proof?: File) => { const body = new FormData(); if (proof) body.append('file', proof, proof.name); return request<unknown>(`/distributions/payouts/${encodeURIComponent(payoutId)}/settle`, { method: 'POST', body }); },
+  openPayoutProof: (payoutId: string) => openAuthenticatedFile(`/distributions/payouts/${encodeURIComponent(payoutId)}/proof`),
+  releaseHeldShare: (allocationId: string) => request<unknown>(`/distributions/allocations/${encodeURIComponent(allocationId)}/release`, { method: 'POST' }),
   matchBankStatement: (input: { csv: string; currency: string }) => request<BankStatementMatch>('/distributions/payouts/statement-match', { method: 'POST', body: JSON.stringify(input) }),
   settleFromStatement: (input: { items: Array<{ payoutId: string; line: number; description?: string }>; statementName?: string }) => request<{ settled: string[]; failed: Array<{ payoutId: string; reason: string }> }>('/distributions/payouts/statement-settle', { method: 'POST', body: JSON.stringify(input) }),
   failPayout: (payoutId: string, reason: string) => request<unknown>(`/distributions/payouts/${encodeURIComponent(payoutId)}/fail`, { method: 'POST', body: JSON.stringify({ reason }) }),
@@ -2774,11 +2788,44 @@ export interface SettlementPool {
   profitPaidOut: number;
   available: number;
   lastPeriod: { periodName: string; kind: string; status: string } | null;
+  /** Income recorded but not yet confirmed by a second Settlement Officer: not available to pay from. */
+  incomePending?: number;
+  incomePendingCount?: number;
+}
+
+/** Project income recorded for a pool with the bank's proof, waiting for or past a second officer's check. */
+export interface PoolIncomeReceipt {
+  id: string;
+  poolId: string;
+  poolName: string | null;
+  currency: string;
+  amount: number | string;
+  reference: string;
+  receivedAt: string;
+  note: string;
+  fileName: string;
+  mimeType: string;
+  fileSize: number;
+  sha256: string;
+  status: 'PENDING' | 'CONFIRMED' | 'REJECTED';
+  recordedBy: string;
+  recordedByName: string | null;
+  confirmedByName: string | null;
+  confirmedAt: string | null;
+  rejectedByName: string | null;
+  rejectedAt: string | null;
+  rejectionReason: string | null;
+  createdAt: string;
+  canConfirm: boolean;
 }
 
 export interface DistributionPreview {
   pool: { poolId: string; poolName: string; projectId: string; organisationId: string; countryNodeId: string; currency: string; status: string };
   periodName: string;
+  year?: number;
+  quarter?: number;
+  /** The project's verified quarterly report the figures come from, and this pool's share of it. */
+  report?: { id: string; revenue: number; costs: number; verifiedAt: string | null; verifiedByName: string | null; poolSharePct: number } | null;
   grossRevenue: number;
   eligibleCosts: number;
   netResult: number;
@@ -2792,6 +2839,10 @@ export interface DistributionPreview {
   investors: Array<{ userId: string; name: string; capital: number; sharePct: number; amount: number; destination: { id: string; provider: string; maskedReference: string } | null; issue: 'COOLING_OFF' | 'NOT_VERIFIED' | 'NO_ACCOUNT' | null }>;
   funds: { incomeRecorded: number; profitPaidOut: number; available: number };
   problems: string[];
+  /** Investors without a usable account: their share is held and sent once their account is verified. */
+  heldCount?: number;
+  managerSharePct?: number;
+  managerProfit?: number;
 }
 
 export interface SettlementPayout {
@@ -2800,10 +2851,19 @@ export interface SettlementPayout {
   providerReference: string | null;
   failureReason: string | null;
   amount: number | string;
+  /** False for the officer who marked it sent: another officer confirms the money arrived. */
+  canSettle?: boolean;
+  hasProof?: boolean;
+  settlementNote?: string | null;
 }
 
 export interface SettlementDistribution {
   id: string;
+  performanceReportId?: string | null;
+  poolSharePct?: number | string | null;
+  /** The manager's (mudarib's) share under the akad, kept by the PDP: recorded, not paid by the platform. */
+  managerProfit?: number | string | null;
+  investorProfitSharePct?: number | string | null;
   kind: 'PROFIT' | 'LOSS' | 'ABSORBED';
   projectId: string;
   poolId: string | null;

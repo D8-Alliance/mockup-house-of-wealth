@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { RefreshCw, X } from 'lucide-react';
-import { apiClient, apiErrorMessage, DistributionPreview, SettlementDistribution, SettlementPool } from '../../services/apiClient';
+import { FileText, RefreshCw, X } from 'lucide-react';
+import { apiClient, apiErrorMessage, DistributionPreview, PoolIncomeReceipt, SettlementDistribution, SettlementPool } from '../../services/apiClient';
 import { BankStatementMatchPanel } from './BankStatementMatchPanel';
 import { RefundQueuePanel } from './RefundQueuePanel';
 import { useT } from '../../mobile/i18n';
 
-type Section = 'pools' | 'approve' | 'payouts' | 'statement' | 'refunds' | 'history';
+type Section = 'pools' | 'income' | 'approve' | 'payouts' | 'statement' | 'refunds' | 'history';
 
 const CARD = 'rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-5';
 const INPUT = 'mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs';
@@ -16,6 +16,8 @@ const ALERT = 'rounded-xl bg-rose-50 dark:bg-rose-500/10 p-3 text-xs font-bold t
 const THEAD = 'bg-slate-50 dark:bg-slate-900/40 text-[10px] uppercase tracking-wider text-slate-400';
 const today = () => new Date().toISOString().slice(0, 10);
 const num = (value: number | string | null | undefined) => Number(value ?? 0);
+/** The most recent quarter that has ended: the one normally reported and shared next. */
+const lastEndedQuarter = () => { const now = new Date(); const quarter = Math.floor(now.getMonth() / 3); return quarter === 0 ? { year: now.getFullYear() - 1, quarter: 4 } : { year: now.getFullYear(), quarter }; };
 const money = (currency: string, amount: number) => `${currency === 'MYR' ? 'RM' : currency} ${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const STATUS_LABEL: Record<string, string> = {
@@ -25,6 +27,7 @@ const STATUS_LABEL: Record<string, string> = {
 const KIND_LABEL: Record<string, string> = { PROFIT: 'Profit', LOSS: 'Loss', ABSORBED: 'Absorbed by earlier losses' };
 const PAYOUT_LABEL: Record<string, string> = { QUEUED: 'To send', SUBMITTED: 'Sent to bank', SETTLED: 'Paid', FAILED: 'Failed', REVERSED: 'Reversed' };
 const ISSUE_LABEL: Record<string, string> = { NO_ACCOUNT: 'No payout account', NOT_VERIFIED: 'Account not verified', COOLING_OFF: 'Account in cooling-off period' };
+const INCOME_LABEL: Record<string, string> = { PENDING: 'Waiting for a second officer', CONFIRMED: 'Confirmed', REJECTED: 'Not confirmed' };
 
 /**
  * Profit sharing on the web for the Settlement Officer (the same flow as the mini-app's Agihan tab): record the
@@ -36,12 +39,18 @@ export const ProfitDistributionPanel: React.FC = () => {
   const { t } = useT();
   const [section, setSection] = useState<Section>('pools');
   const [distributions, setDistributions] = useState<SettlementDistribution[] | null>(null);
+  const [income, setIncome] = useState<PoolIncomeReceipt[] | null>(null);
   const [error, setError] = useState('');
-  const load = useCallback(() => { setError(''); apiClient.getSettlementDistributions().then(setDistributions).catch((cause) => setError(apiErrorMessage(cause, t('Distributions could not be loaded.')))); }, []);
+  const load = useCallback(() => {
+    setError('');
+    apiClient.getSettlementDistributions().then(setDistributions).catch((cause) => setError(apiErrorMessage(cause, t('Distributions could not be loaded.'))));
+    apiClient.getPoolIncome().then(setIncome).catch((cause) => setError(apiErrorMessage(cause, t('Income records could not be loaded.'))));
+  }, []);
   useEffect(load, [load]);
+  const incomeToConfirm = income?.filter((item) => item.canConfirm).length ?? 0;
   const toApprove = distributions?.filter((item) => item.status === 'PENDING_APPROVAL') ?? [];
   const toPay = distributions?.filter((item) => ['APPROVED', 'PROCESSING', 'FAILED', 'PARTIALLY_SETTLED'].includes(item.status) && item.kind === 'PROFIT') ?? [];
-  const sections: Array<[Section, string, number]> = [['pools', 'Pools', 0], ['approve', 'Approve', toApprove.length], ['payouts', 'Pay out', toPay.length], ['statement', 'Bank statement', 0], ['refunds', 'Refunds', 0], ['history', 'All periods', 0]];
+  const sections: Array<[Section, string, number]> = [['pools', 'Pools', 0], ['income', 'Confirm income', incomeToConfirm], ['approve', 'Approve', toApprove.length], ['payouts', 'Pay out', toPay.length], ['statement', 'Bank statement', 0], ['refunds', 'Refunds', 0], ['history', 'All periods', 0]];
 
   return (
     <div className="space-y-4">
@@ -64,6 +73,7 @@ export const ProfitDistributionPanel: React.FC = () => {
       </div>
       {error && <p role="alert" className={ALERT}>{error}</p>}
       {section === 'pools' && <PoolsSection onChanged={load} />}
+      {section === 'income' && <IncomeSection items={income} onChanged={load} />}
       {section === 'approve' && <DistributionGrid items={toApprove} empty={t('No distribution is waiting for approval.')} onChanged={load} />}
       {section === 'payouts' && <DistributionGrid items={toPay} empty={t('No payout to make.')} onChanged={load} />}
       {section === 'statement' && <BankStatementMatchPanel onSettled={load} />}
@@ -100,7 +110,10 @@ const PoolsSection: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
                       <p className="text-[11px] text-slate-500">{pool.projectName} · {pool.akad}{pool.investorProfitSharePct !== null ? ` · ${t('investors {pct}%', { pct: pool.investorProfitSharePct })}` : ''} · {t('{count} investor(s)', { count: pool.investors })}</p>
                     </td>
                     <td className="p-2.5 text-right font-bold">{money(pool.currency, pool.capital)}</td>
-                    <td className="p-2.5 text-right">{money(pool.currency, pool.incomeRecorded)}</td>
+                    <td className="p-2.5 text-right">
+                      {money(pool.currency, pool.incomeRecorded)}
+                      {(pool.incomePendingCount ?? 0) > 0 && <p className="text-[10px] font-bold text-amber-700 dark:text-amber-300">{t('+ {amount} waiting to be confirmed', { amount: money(pool.currency, pool.incomePending ?? 0) })}</p>}
+                    </td>
                     <td className="p-2.5 text-right">{money(pool.currency, pool.profitPaidOut)}</td>
                     <td className="p-2.5 text-right font-black text-emerald-700 dark:text-emerald-400">{money(pool.currency, pool.available)}</td>
                     <td className="p-2.5 text-[11px] text-slate-500">{pool.lastPeriod ? `${pool.lastPeriod.periodName} (${t(KIND_LABEL[pool.lastPeriod.kind] ?? pool.lastPeriod.kind)}, ${t(STATUS_LABEL[pool.lastPeriod.status] ?? pool.lastPeriod.status)})` : t('None yet')}</td>
@@ -136,6 +149,7 @@ const PoolsSection: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
 const IncomeForm: React.FC<{ pool: SettlementPool; onDone: () => void }> = ({ pool, onDone }) => {
   const { t } = useT();
   const [form, setForm] = useState({ amount: '', reference: '', receivedAt: today(), note: '' });
+  const [proof, setProof] = useState<File | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => setForm((current) => ({ ...current, [key]: event.target.value }));
@@ -143,31 +157,35 @@ const IncomeForm: React.FC<{ pool: SettlementPool; onDone: () => void }> = ({ po
     event.preventDefault();
     setSaving(true);
     setError('');
-    try { await apiClient.recordPoolIncome({ poolId: pool.poolId, amount: Number(form.amount), reference: form.reference, receivedAt: form.receivedAt, note: form.note || undefined }); onDone(); } catch (cause) { setError(apiErrorMessage(cause, t('The income could not be recorded.'))); } finally { setSaving(false); }
+    if (!proof) { setSaving(false); setError(t('Attach the bank\'s proof of the money received.')); return; }
+    try { await apiClient.recordPoolIncome({ poolId: pool.poolId, amount: Number(form.amount), reference: form.reference, receivedAt: form.receivedAt, note: form.note || undefined }, proof); onDone(); } catch (cause) { setError(apiErrorMessage(cause, t('The income could not be recorded.'))); } finally { setSaving(false); }
   };
   return (
     <form onSubmit={save} className="space-y-3">
       <p className="text-[11px] text-slate-500">{t('Record only money that is in the trust account statement. Profit is paid out of this income, never out of investors\' capital.')}</p>
+      <p className="text-[11px] text-slate-500">{t('Attach the bank\'s proof. Another Settlement Officer checks it and confirms the income before profit can be paid from it.')}</p>
       <div className="grid grid-cols-2 gap-2">
-        <label className={LABEL}>Amount received ({pool.currency})<input required type="number" min={0.01} step="0.01" value={form.amount} onChange={set('amount')} className={INPUT} /></label>
+        <label className={LABEL}>{t('Amount received ({currency})', { currency: pool.currency })}<input required type="number" min={0.01} step="0.01" value={form.amount} onChange={set('amount')} className={INPUT} /></label>
         <label className={LABEL}>{t('Date received')}<input required type="date" max={today()} value={form.receivedAt} onChange={set('receivedAt')} className={INPUT} /></label>
       </div>
       <label className={LABEL}>{t('Bank reference')}<input required minLength={3} maxLength={120} value={form.reference} onChange={set('reference')} className={INPUT} /></label>
       <label className={LABEL}>{t('Note (optional)')}<input maxLength={300} value={form.note} onChange={set('note')} className={INPUT} /></label>
+      <label className={LABEL}>{t('Bank proof: statement page or credit advice (PDF, JPG or PNG, max 15 MB)')}<input required type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => setProof(event.target.files?.[0] ?? null)} className={`${INPUT} file:mr-2 file:rounded-lg file:border-0 file:bg-slate-100 file:px-2 file:py-1 file:text-xs`} /></label>
       {error && <p role="alert" className={ALERT}>{error}</p>}
-      <button type="submit" disabled={saving} className={`${PRIMARY} w-full`}>{saving ? t('Saving...') : t('Record income')}</button>
+      <button type="submit" disabled={saving || !proof} className={`${PRIMARY} w-full`}>{saving ? t('Saving...') : t('Record income')}</button>
     </form>
   );
 };
 
 const PeriodForm: React.FC<{ pool: SettlementPool; onDone: () => void }> = ({ pool, onDone }) => {
   const { t } = useT();
-  const [form, setForm] = useState({ periodName: '', grossRevenue: '', eligibleCosts: '' });
+  const [form, setForm] = useState(lastEndedQuarter);
   const [preview, setPreview] = useState<DistributionPreview | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => { setPreview(null); setForm((current) => ({ ...current, [key]: event.target.value })); };
-  const figures = { poolId: pool.poolId, periodName: form.periodName.trim(), grossRevenue: Number(form.grossRevenue), eligibleCosts: Number(form.eligibleCosts) };
+  const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLSelectElement>) => { setPreview(null); setForm((current) => ({ ...current, [key]: Number(event.target.value) })); };
+  const figures = { poolId: pool.poolId, year: form.year, quarter: form.quarter };
+  const years = Array.from({ length: 5 }, (_, index) => lastEndedQuarter().year - index);
   const work = async (event: React.FormEvent) => {
     event.preventDefault();
     setBusy(true);
@@ -178,36 +196,46 @@ const PeriodForm: React.FC<{ pool: SettlementPool; onDone: () => void }> = ({ po
     if (!preview) return;
     setBusy(true);
     setError('');
-    const base = { projectId: pool.projectId, poolId: pool.poolId, organisationId: pool.organisationId, countryNodeId: pool.countryNodeId, currency: pool.currency, periodName: figures.periodName, grossRevenue: figures.grossRevenue, eligibleCosts: figures.eligibleCosts };
+    const base = { projectId: pool.projectId, poolId: pool.poolId, organisationId: pool.organisationId, countryNodeId: pool.countryNodeId, currency: pool.currency, periodName: preview.periodName, year: form.year, quarter: form.quarter };
     try {
       const created = preview.kind === 'PROFIT'
-        ? await apiClient.createDistribution({ ...base, totalAmount: preview.totalAmount, allocations: preview.investors.map((investor) => ({ beneficiaryUserId: investor.userId, destinationId: investor.destination!.id, amount: investor.amount })) })
+        ? await apiClient.createDistribution({ ...base, totalAmount: preview.totalAmount, allocations: preview.investors.map((investor) => ({ beneficiaryUserId: investor.userId, destinationId: investor.destination?.id, amount: investor.amount })) })
         : await apiClient.recordPeriodResult(base);
       // Sent for approval straight away: another officer approves it.
       await apiClient.submitDistribution(created.id);
       onDone();
     } catch (cause) { setError(apiErrorMessage(cause, t('The distribution could not be created.'))); } finally { setBusy(false); }
   };
-  const blocked = !preview || preview.problems.length > 0 || (preview.kind === 'PROFIT' && preview.investors.some((investor) => !investor.destination));
+  const blocked = !preview || preview.problems.length > 0;
   return (
     <div className="space-y-3">
       <form onSubmit={work} className="space-y-3">
-        <label className={LABEL}>{t('Period (e.g. Q4 2026)')}<input required maxLength={120} value={form.periodName} onChange={set('periodName')} className={INPUT} /></label>
+        <p className="text-[11px] text-slate-500">{t('Revenue and costs come from the project\'s quarterly performance report, filled by the project and verified by an auditor. This pool takes its share by capital.')}</p>
         <div className="grid grid-cols-2 gap-2">
-          <label className={LABEL}>{t('Gross revenue')}<input required type="number" min={0} step="0.01" value={form.grossRevenue} onChange={set('grossRevenue')} className={INPUT} /></label>
-          <label className={LABEL}>{t('Eligible costs')}<input required type="number" min={0} step="0.01" value={form.eligibleCosts} onChange={set('eligibleCosts')} className={INPUT} /></label>
+          <label className={LABEL}>{t('Year')}<select value={form.year} onChange={set('year')} className={INPUT}>{years.map((year) => <option key={year} value={year}>{year}</option>)}</select></label>
+          <label className={LABEL}>{t('Quarter')}<select value={form.quarter} onChange={set('quarter')} className={INPUT}>{[1, 2, 3, 4].map((quarter) => <option key={quarter} value={quarter}>Q{quarter}</option>)}</select></label>
         </div>
         <button type="submit" disabled={busy} className={`${SECONDARY} w-full`}>{t('Work out the shares')}</button>
       </form>
       {preview && (
         <div className="space-y-3 border-t border-slate-100 dark:border-slate-700 pt-3">
+          {preview.report && (
+            <div className="rounded-xl bg-emerald-50 dark:bg-emerald-500/10 p-3 text-[11px] space-y-1">
+              <p className="font-black text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5"><FileText className="w-3.5 h-3.5" />{t('Q{quarter} {year} performance report, verified', { quarter: form.quarter, year: form.year })}</p>
+              <p className="text-slate-600 dark:text-slate-300">{t('Project revenue {revenue} · costs {costs}', { revenue: money(pool.currency, preview.report.revenue), costs: money(pool.currency, preview.report.costs) })}</p>
+              <p className="text-slate-600 dark:text-slate-300">{t('This pool\'s share by capital: {pct}%', { pct: preview.report.poolSharePct })}{preview.report.verifiedByName ? ` · ${t('verified by {name}', { name: preview.report.verifiedByName })}` : ''}</p>
+            </div>
+          )}
           <dl className="divide-y divide-slate-100 dark:divide-slate-700 text-xs">
             {([
+              ['Pool revenue', money(pool.currency, preview.grossRevenue)],
+              ['Pool costs', money(pool.currency, preview.eligibleCosts)],
               ['Net result', money(pool.currency, preview.netResult)],
               ['Earlier losses not yet recovered', money(pool.currency, preview.unrecoveredLossBefore)],
               ['Recovered from this period', money(pool.currency, preview.lossOffset)],
               ['Profit to share', money(pool.currency, preview.distributableNet)],
               [t('Investors\' share ({pct}%)', { pct: preview.investorProfitSharePct }), money(pool.currency, preview.totalAmount)],
+              ...(preview.managerProfit !== undefined ? [[t('Manager\'s share ({pct}%), kept by the PDP', { pct: preview.managerSharePct ?? 0 }), money(pool.currency, preview.managerProfit)] as [string, string]] : []),
               ['Income available to pay', money(pool.currency, preview.funds.available)],
             ] as Array<[string, string]>).map(([term, value]) => <div key={term} className="flex justify-between gap-3 py-1.5"><dt className="text-slate-500">{t(term)}</dt><dd className="font-bold text-right">{value}</dd></div>)}
           </dl>
@@ -218,14 +246,15 @@ const PeriodForm: React.FC<{ pool: SettlementPool; onDone: () => void }> = ({ po
                 <li key={investor.userId} className="py-2 text-xs flex justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-bold truncate">{investor.name}</p>
-                    <p className="text-[11px] text-slate-500">{t('{pct}% of capital', { pct: investor.sharePct })} · {investor.destination ? `${investor.destination.provider} ${investor.destination.maskedReference}` : <span className="text-rose-700 dark:text-rose-400 font-bold">{t(ISSUE_LABEL[investor.issue ?? 'NO_ACCOUNT'])}</span>}</p>
+                    <p className="text-[11px] text-slate-500">{t('{pct}% of capital', { pct: investor.sharePct })} · {investor.destination ? `${investor.destination.provider} ${investor.destination.maskedReference}` : <span className="text-amber-700 dark:text-amber-300 font-bold">{t(ISSUE_LABEL[investor.issue ?? 'NO_ACCOUNT'])} · {t('held until verified')}</span>}</p>
                   </div>
                   <p className="font-black shrink-0">{money(pool.currency, investor.amount)}</p>
                 </li>
               ))}
             </ul>
           )}
-          {preview.problems.map((problem) => <p key={problem} className={ALERT}>{problem}</p>)}
+          {(preview.heldCount ?? 0) > 0 && preview.kind === 'PROFIT' && <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">{t('{count} investor(s) have no usable bank account yet. Their share is credited to them and held; the others are paid. Send it from Pay out once their account is verified.', { count: preview.heldCount ?? 0 })}</p>}
+          {preview.problems.map((problem) => <p key={problem} className={ALERT}>{t(problem)}</p>)}
           {preview.kind === 'PROFIT' && preview.totalAmount > preview.funds.available && <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">{t('Record the project income before paying out: approval can go ahead, but payment waits for the income.')}</p>}
           <button type="button" disabled={busy || blocked} onClick={() => void send()} className={`${PRIMARY} w-full`}>{preview.kind === 'PROFIT' ? t('Send for approval') : t('Record the result and send for approval')}</button>
         </div>
@@ -248,6 +277,7 @@ const DistributionCard: React.FC<{ item: SettlementDistribution; onChanged: () =
   const [rejecting, setRejecting] = useState(false);
   const [comment, setComment] = useState('');
   const [refs, setRefs] = useState<Record<string, string>>({});
+  const [proofs, setProofs] = useState<Record<string, File | null>>({});
   const [failing, setFailing] = useState<string | null>(null);
   const act = async (call: () => Promise<unknown>) => {
     setBusy(true);
@@ -261,8 +291,11 @@ const DistributionCard: React.FC<{ item: SettlementDistribution; onChanged: () =
         <p className="text-sm font-black text-slate-900 dark:text-white">{item.poolName ?? item.projectId} · {item.periodName}</p>
         <p className="text-[11px] text-slate-500">{t(KIND_LABEL[item.kind] ?? item.kind)} · {t(STATUS_LABEL[item.status] ?? item.status)} · {t('by {name}', { name: item.createdByName ?? item.createdBy })}</p>
       </div>
+      {item.performanceReportId
+        ? <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5"><FileText className="w-3.5 h-3.5" />{t('Figures from the verified {period} performance report · this pool\'s share {pct}%', { period: item.periodName, pct: num(item.poolSharePct) })}</p>
+        : item.kind === 'PROFIT' && <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">{t('Figures entered by hand (made before verified reports were required).')}</p>}
       <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-        {([['Gross revenue', num(item.grossRevenue)], ['Eligible costs', num(item.eligibleCosts)], ['Recovered losses', num(item.lossOffset)], ['To investors', num(item.totalAmount)]] as Array<[string, number]>).map(([term, value]) => (
+        {([['Gross revenue', num(item.grossRevenue)], ['Eligible costs', num(item.eligibleCosts)], ['Recovered losses', num(item.lossOffset)], ['To investors', num(item.totalAmount)], ...(item.managerProfit !== null && item.managerProfit !== undefined ? [['Manager\'s share (kept by the PDP)', num(item.managerProfit)]] : [])] as Array<[string, number]>).map(([term, value]) => (
           <div key={term} className="rounded-xl bg-slate-50 dark:bg-slate-900/40 p-2"><dt className="text-[10px] text-slate-500">{t(term)}</dt><dd className="font-black">{money(item.currency, value)}</dd></div>
         ))}
       </dl>
@@ -277,10 +310,16 @@ const DistributionCard: React.FC<{ item: SettlementDistribution; onChanged: () =
                   <tr key={allocation.id} className="border-t border-slate-100 dark:border-slate-700 align-top">
                     <td className="p-2">
                       <p className="font-bold">{allocation.beneficiaryName ?? allocation.beneficiaryUserId}</p>
-                      <p className="text-[11px] text-slate-500">{allocation.destination ? `${allocation.destination.provider} ${allocation.destination.maskedReference}${allocation.destination.accountHolder ? ` · ${allocation.destination.accountHolder}` : ''}` : ''}</p>
+                      <p className="text-[11px] text-slate-500">{allocation.destination ? `${allocation.destination.provider} ${allocation.destination.maskedReference}${allocation.destination.accountHolder ? ` · ${allocation.destination.accountHolder}` : ''}` : t('No verified bank account yet: held until there is one')}</p>
                     </td>
                     <td className="p-2 text-right font-black">{money(item.currency, num(allocation.amount))}</td>
                     <td className="p-2 min-w-52.5 space-y-1.5">
+                      {allocation.status === 'HELD' && (
+                        <div className="space-y-1.5">
+                          <p className="text-[11px] font-black text-amber-700 dark:text-amber-300">{t('Held: waiting for a verified bank account')}</p>
+                          <button type="button" disabled={busy} onClick={() => void act(() => apiClient.releaseHeldShare(allocation.id))} className={SECONDARY}>{t('Send now')}</button>
+                        </div>
+                      )}
                       {instruction && <p className={`text-[11px] font-black ${instruction.status === 'SETTLED' ? 'text-emerald-700 dark:text-emerald-400' : instruction.status === 'FAILED' ? 'text-rose-700 dark:text-rose-400' : 'text-amber-700 dark:text-amber-300'}`}>{t(PAYOUT_LABEL[instruction.status])}{instruction.providerReference ? ` · ${instruction.providerReference}` : ''}{instruction.failureReason ? ` · ${instruction.failureReason}` : ''}</p>}
                       {instruction?.status === 'QUEUED' && (
                         <div className="flex gap-1.5">
@@ -289,11 +328,23 @@ const DistributionCard: React.FC<{ item: SettlementDistribution; onChanged: () =
                         </div>
                       )}
                       {instruction?.status === 'SUBMITTED' && failing !== instruction.id && (
-                        <div className="flex gap-1.5">
-                          <button type="button" disabled={busy} onClick={() => void act(() => apiClient.settlePayout(instruction.id))} className={PRIMARY}>{t('Money received')}</button>
-                          <button type="button" disabled={busy} onClick={() => { setFailing(instruction.id); setComment(''); }} className={SECONDARY}>{t('Failed')}</button>
+                        <div className="space-y-1.5">
+                          {instruction.canSettle === false
+                            ? <p className="text-[11px] font-bold text-slate-500">{t('You marked this sent. Another settlement officer confirms the money arrived.')}</p>
+                            : (
+                              <label className="block text-[10px] font-bold text-slate-500">{t('Bank\'s proof of payment')}
+                                <input type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => { const file = event.target.files?.[0]; setProofs((current) => ({ ...current, [instruction.id]: file ?? null })); }} className="mt-0.5 block w-full text-[11px] file:mr-2 file:rounded-lg file:border-0 file:bg-slate-100 file:px-2 file:py-1" />
+                              </label>
+                            )}
+                          <div className="flex gap-1.5">
+                            {instruction.canSettle !== false && <button type="button" disabled={busy || !proofs[instruction.id]} onClick={() => void act(() => apiClient.settlePayout(instruction.id, proofs[instruction.id]!))} className={PRIMARY}>{t('Money received')}</button>}
+                            <button type="button" disabled={busy} onClick={() => { setFailing(instruction.id); setComment(''); }} className={SECONDARY}>{t('Failed')}</button>
+                          </div>
                         </div>
                       )}
+                      {instruction?.status === 'SETTLED' && (instruction.hasProof
+                        ? <button type="button" onClick={() => void apiClient.openPayoutProof(instruction.id).catch((cause) => setError(apiErrorMessage(cause, t('The proof could not be opened.'))))} className={`${SECONDARY} flex items-center gap-1.5`}><FileText className="w-3.5 h-3.5" />{t('Open proof')}</button>
+                        : instruction.settlementNote ? <p className="text-[11px] text-slate-500">{instruction.settlementNote}</p> : null)}
                       {instruction && failing === instruction.id && (
                         <div className="space-y-1.5">
                           <input value={comment} onChange={(event) => setComment(event.target.value)} placeholder={t('Why it failed (e.g. account closed)')} className={`${INPUT} mt-0`} />
@@ -303,7 +354,7 @@ const DistributionCard: React.FC<{ item: SettlementDistribution; onChanged: () =
                           </div>
                         </div>
                       )}
-                      {instruction?.status === 'FAILED' && <button type="button" disabled={busy} onClick={() => void act(() => apiClient.retryPayout(instruction.id))} className={SECONDARY}>{t('Try again')}</button>}
+                      {(instruction?.status === 'FAILED' || instruction?.status === 'REVERSED') && <button type="button" disabled={busy} onClick={() => void act(() => apiClient.retryPayout(instruction.id))} className={SECONDARY}>{t('Try again')}</button>}
                     </td>
                   </tr>
                 );
@@ -329,6 +380,69 @@ const DistributionCard: React.FC<{ item: SettlementDistribution; onChanged: () =
       {item.status === 'APPROVED' && <button type="button" disabled={busy} onClick={() => void act(() => apiClient.processDistribution(item.id))} className={PRIMARY}>{t('Start paying out')}</button>}
       {error && <p role="alert" className={ALERT}>{error}</p>}
     </section>
+  );
+};
+
+/** Income recorded with the bank's proof. A different Settlement Officer opens the proof and confirms or rejects it. */
+const IncomeSection: React.FC<{ items: PoolIncomeReceipt[] | null; onChanged: () => void }> = ({ items, onChanged }) => {
+  const { t } = useT();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [rejecting, setRejecting] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
+  const act = async (call: () => Promise<unknown>) => {
+    setBusy(true);
+    setError('');
+    try { await call(); setRejecting(null); onChanged(); } catch (cause) { setError(apiErrorMessage(cause, t('That did not go through.'))); } finally { setBusy(false); }
+  };
+  if (!items) return <p className={`${CARD} text-xs text-slate-500`}>{t('Loading...')}</p>;
+  const sorted = [...items].sort((a, b) => Number(b.status === 'PENDING') - Number(a.status === 'PENDING'));
+  return (
+    <div className={`${CARD} space-y-3`}>
+      <p className="text-[11px] text-slate-500">{t('Open the proof and check the amount, date, reference and that it reached the trust account. Income counts towards profit only once you confirm it. You cannot confirm income you recorded yourself.')}</p>
+      {error && <p role="alert" className={ALERT}>{error}</p>}
+      {sorted.length === 0 ? <p className="text-xs text-slate-500">{t('No income recorded yet.')}</p> : (
+        <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+          <table className="w-full text-left text-xs">
+            <thead className={THEAD}><tr><th className="p-2.5">{t('Pool')}</th><th className="p-2.5 text-right">{t('Amount')}</th><th className="p-2.5">{t('Bank reference')}</th><th className="p-2.5">{t('Recorded by')}</th><th className="p-2.5">{t('Status')}</th><th className="p-2.5"></th></tr></thead>
+            <tbody>
+              {sorted.map((item) => (
+                <tr key={item.id} className="border-t border-slate-100 dark:border-slate-700 align-top">
+                  <td className="p-2.5"><p className="font-bold">{item.poolName ?? item.poolId}</p><p className="text-[11px] text-slate-500">{t('Received {date}', { date: item.receivedAt.slice(0, 10) })}{item.note ? ` · ${item.note}` : ''}</p></td>
+                  <td className="p-2.5 text-right font-black">{money(item.currency, num(item.amount))}</td>
+                  <td className="p-2.5 font-mono">{item.reference}</td>
+                  <td className="p-2.5 text-slate-500">{item.recordedByName ?? item.recordedBy}</td>
+                  <td className="p-2.5">
+                    <p className={`font-bold ${item.status === 'CONFIRMED' ? 'text-emerald-700 dark:text-emerald-400' : item.status === 'REJECTED' ? 'text-rose-700 dark:text-rose-400' : 'text-amber-700 dark:text-amber-300'}`}>{t(INCOME_LABEL[item.status])}</p>
+                    {item.status === 'CONFIRMED' && item.confirmedByName && <p className="text-[11px] text-slate-500">{t('by {name}', { name: item.confirmedByName })}</p>}
+                    {item.status === 'REJECTED' && <p className="text-[11px] text-slate-500">{item.rejectedByName ? `${t('by {name}', { name: item.rejectedByName })}: ` : ''}{item.rejectionReason}</p>}
+                  </td>
+                  <td className="p-2.5 min-w-56 space-y-1.5">
+                    <button type="button" onClick={() => void apiClient.openPoolIncomeProof(item.id).catch((cause) => setError(apiErrorMessage(cause, t('The proof could not be opened.'))))} className={`${SECONDARY} flex items-center gap-1.5`}><FileText className="w-3.5 h-3.5" />{t('Open proof')}</button>
+                    {item.status === 'PENDING' && !item.canConfirm && <p className="text-[11px] font-bold text-slate-500">{t('Another settlement officer must confirm this.')}</p>}
+                    {item.canConfirm && rejecting !== item.id && (
+                      <div className="flex gap-1.5">
+                        <button type="button" disabled={busy} onClick={() => void act(() => apiClient.confirmPoolIncome(item.id))} className={PRIMARY}>{t('Confirm')}</button>
+                        <button type="button" disabled={busy} onClick={() => { setRejecting(item.id); setReason(''); }} className={SECONDARY}>{t('Reject')}</button>
+                      </div>
+                    )}
+                    {rejecting === item.id && (
+                      <div className="space-y-1.5">
+                        <input value={reason} onChange={(event) => setReason(event.target.value)} placeholder={t('What does not match (e.g. amount on the statement is different)')} className={`${INPUT} mt-0`} />
+                        <div className="flex gap-1.5">
+                          <button type="button" disabled={busy || reason.trim().length < 3} onClick={() => void act(() => apiClient.rejectPoolIncome(item.id, reason.trim()))} className={PRIMARY}>{t('Reject')}</button>
+                          <button type="button" onClick={() => setRejecting(null)} className={SECONDARY}>{t('Cancel')}</button>
+                        </div>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
   );
 };
 

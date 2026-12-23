@@ -1314,6 +1314,12 @@ model Distribution {
   /// Net result shared after offsetting earlier unrecovered losses, and the offset applied.
   distributableNet       Decimal?  @db.Decimal(18, 2)
   lossOffset             Decimal?  @db.Decimal(18, 2)
+  /// The project's verified quarterly report the revenue and costs were taken from.
+  performanceReportId    String?
+  /// This pool's settled capital as a % of all the project's pools' settled capital: its part of the report's figures.
+  poolSharePct           Decimal?  @db.Decimal(7, 4)
+  /// The manager's (mudarib's) share of the profit under the akad. The PDP keeps it; it is recorded, not paid by the platform.
+  managerProfit          Decimal?  @db.Decimal(18, 2)
 
   akadTerms   PoolAkadTerms?           @relation(fields: [akadTermsId], references: [id], onDelete: Restrict)
   allocations DistributionAllocation[]
@@ -1321,6 +1327,39 @@ model Distribution {
 
   @@index([projectId, createdAt])
   @@index([organisationId, countryNodeId])
+}
+
+/// Project income received into the trust account for a pool. One Settlement Officer records it with the bank's
+/// proof; another confirms it, and only then is it posted to the ledger and counts as money to pay profit from.
+model PoolIncomeReceipt {
+  id                  String    @id @default(cuid())
+  poolId              String
+  organisationId      String
+  countryNodeId       String
+  currency            String
+  amount              Decimal   @db.Decimal(18, 2)
+  /// The bank's reference, upper case.
+  reference           String
+  receivedAt          DateTime
+  note                String    @default("")
+  fileName            String
+  mimeType            String
+  fileSize            Int
+  fileContent         Bytes
+  sha256              String
+  /// PENDING, CONFIRMED or REJECTED.
+  status              String    @default("PENDING")
+  recordedBy          String
+  confirmedBy         String?
+  confirmedAt         DateTime?
+  rejectedBy          String?
+  rejectedAt          DateTime?
+  rejectionReason     String?
+  ledgerTransactionId String?
+  createdAt           DateTime  @default(now())
+
+  @@index([poolId, status])
+  @@index([countryNodeId, status])
 }
 
 model DistributionAllocation {
@@ -1402,6 +1441,12 @@ model PayoutInstruction {
   failureReason     String?
   submittedAt       DateTime?
   settledAt         DateTime?
+  /// Who marked it sent, and who confirmed the money arrived: never the same person.
+  submittedBy       String?
+  settledBy         String?
+  /// The bank's proof of payment, or the bank statement line it was matched to.
+  settlementProofId String?
+  settlementNote    String?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
@@ -1411,6 +1456,21 @@ model PayoutInstruction {
 
   @@index([beneficiaryUserId, status])
   @@index([status, createdAt])
+}
+
+/// The bank's proof that payouts were paid (a transfer confirmation or statement page). One file can cover several payouts of one bulk transfer.
+model PayoutSettlementProof {
+  id            String   @id @default(cuid())
+  countryNodeId String
+  fileName      String
+  mimeType      String
+  fileSize      Int
+  fileContent   Bytes
+  sha256        String
+  uploadedBy    String
+  createdAt     DateTime @default(now())
+
+  @@index([countryNodeId, sha256])
 }
 
 model PayoutProviderEvent {

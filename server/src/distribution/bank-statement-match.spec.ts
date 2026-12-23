@@ -102,6 +102,8 @@ describe('DistributionService bank statement', () => {
     const settle = jest.spyOn(service, 'settlePayout').mockResolvedValueOnce({} as never).mockRejectedValueOnce(new Error('Only submitted payouts can be settled.'));
     const result = await service.settleFromStatement(officer, { items: [{ payoutId: 'P1', line: 1 }, { payoutId: 'P2', line: 2 }], statementName: 'dec-2026.csv' });
     expect(settle).toHaveBeenCalledTimes(2);
+    // The statement line is the evidence the money arrived.
+    expect(settle).toHaveBeenCalledWith(officer, 'P1', { statement: { line: 1, description: undefined, statementName: 'dec-2026.csv' } });
     expect(result).toEqual({ settled: ['P1'], failed: [{ payoutId: 'P2', reason: 'Only submitted payouts can be settled.' }] });
     expect(audit.recordActor).toHaveBeenCalledWith(officer, expect.objectContaining({ action: 'payout.statement_settled', metadata: expect.objectContaining({ statementName: 'dec-2026.csv' }) }));
   });

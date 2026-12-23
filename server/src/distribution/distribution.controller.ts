@@ -1,13 +1,14 @@
 import { SkipThrottle } from '@nestjs/throttler';
-import { Body, Controller, Get, Headers, Param, Post, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Post, Query, Req, Res, UnauthorizedException, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { Request } from 'express';
+import { Request, Response } from 'express';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { Public, RequirePermission, Roles } from '../auth/roles.decorator';
 import { AuthenticatedUser } from '../auth/identity.service';
 import { FeatureModuleGuard } from '../modules/feature-module.guard';
 import { RequireFeatureModule } from '../modules/feature-module.decorator';
-import { CreateDistributionDto, DistributionDecisionDto, DistributionPreviewDto, DistributionRejectionDto, PayoutFailureDto, PoolIncomeDto, RecordPeriodResultDto, StatementMatchDto, StatementSettleDto, SubmitPayoutDto } from './distribution.dto';
+import { CreateDistributionDto, DistributionDecisionDto, DistributionPreviewDto, DistributionRejectionDto, PayoutFailureDto, PoolIncomeDto, PoolIncomeRejectionDto, RecordPeriodResultDto, StatementMatchDto, StatementSettleDto, SubmitPayoutDto } from './distribution.dto';
 import { DistributionService } from './distribution.service';
 import { PayoutDestinationService } from './payout-destination.service';
 import { CreatePayoutDestinationDto } from './payout-destination.dto';
@@ -63,11 +64,38 @@ export class DistributionController {
   @RequirePermission('ledger', 'read')
   preview(@CurrentUser() actor: AuthenticatedUser, @Body() input: DistributionPreviewDto) { return this.distributions.preview(actor, input); }
 
-  /** Project income received into the trust account for a pool: the money profit is paid from. */
+  /** Project income received into the trust account for a pool, with the bank's proof. A second operator confirms it. */
   @Post('pool-income')
   @Roles('Super Admin', 'Settlement Officer')
   @RequirePermission('ledger', 'update')
-  recordPoolIncome(@CurrentUser() actor: AuthenticatedUser, @Body() input: PoolIncomeDto) { return this.distributions.recordPoolIncome(actor, input); }
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 15 * 1024 * 1024 } }))
+  recordPoolIncome(@CurrentUser() actor: AuthenticatedUser, @Body() input: PoolIncomeDto, @UploadedFile() file: Express.Multer.File | undefined) { return this.distributions.recordPoolIncome(actor, input, file); }
+
+  @Get('pool-income')
+  @Roles('Super Admin', 'Settlement Officer')
+  @RequirePermission('ledger', 'read')
+  listPoolIncome(@CurrentUser() actor: AuthenticatedUser, @Query('poolId') poolId?: string) { return this.distributions.listPoolIncome(actor, poolId); }
+
+  @Post('pool-income/:id/confirm')
+  @Roles('Super Admin', 'Settlement Officer')
+  @RequirePermission('ledger', 'update')
+  confirmPoolIncome(@CurrentUser() actor: AuthenticatedUser, @Param('id') id: string) { return this.distributions.confirmPoolIncome(actor, id); }
+
+  @Post('pool-income/:id/reject')
+  @Roles('Super Admin', 'Settlement Officer')
+  @RequirePermission('ledger', 'update')
+  rejectPoolIncome(@CurrentUser() actor: AuthenticatedUser, @Param('id') id: string, @Body() input: PoolIncomeRejectionDto) { return this.distributions.rejectPoolIncome(actor, id, input.reason); }
+
+  @Get('pool-income/:id/proof')
+  @Roles('Super Admin', 'Settlement Officer')
+  @RequirePermission('ledger', 'read')
+  async incomeProof(@CurrentUser() actor: AuthenticatedUser, @Param('id') id: string, @Res() response: Response) {
+    const proof = await this.distributions.downloadIncomeProof(actor, id);
+    response.setHeader('Content-Type', proof.mimeType);
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Content-Disposition', `attachment; filename="${proof.fileName.replace(/[^\w.\- ]/g, '_')}"`);
+    response.send(Buffer.from(proof.fileContent));
+  }
 
   @Post(':id/submit')
   @Roles('Super Admin', 'Settlement Officer')
@@ -97,7 +125,25 @@ export class DistributionController {
   @Post('payouts/:payoutId/settle')
   @Roles('Super Admin', 'Settlement Officer')
   @RequirePermission('ledger', 'update')
-  settlePayout(@CurrentUser() actor: AuthenticatedUser, @Param('payoutId') payoutId: string) { return this.distributions.settlePayout(actor, payoutId); }
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 15 * 1024 * 1024 } }))
+  settlePayout(@CurrentUser() actor: AuthenticatedUser, @Param('payoutId') payoutId: string, @UploadedFile() file: Express.Multer.File | undefined) { return this.distributions.settlePayout(actor, payoutId, { proof: file }); }
+
+  @Get('payouts/:payoutId/proof')
+  @Roles('Super Admin', 'Settlement Officer')
+  @RequirePermission('ledger', 'read')
+  async settlementProof(@CurrentUser() actor: AuthenticatedUser, @Param('payoutId') payoutId: string, @Res() response: Response) {
+    const proof = await this.distributions.downloadSettlementProof(actor, payoutId);
+    response.setHeader('Content-Type', proof.mimeType);
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Content-Disposition', `attachment; filename="${proof.fileName.replace(/[^\w.\- ]/g, '_')}"`);
+    response.send(Buffer.from(proof.fileContent));
+  }
+
+  /** Sends a share that was held because the investor had no verified account, once they have one. */
+  @Post('allocations/:allocationId/release')
+  @Roles('Super Admin', 'Settlement Officer')
+  @RequirePermission('ledger', 'update')
+  releaseHeld(@CurrentUser() actor: AuthenticatedUser, @Param('allocationId') allocationId: string) { return this.distributions.releaseHeldAllocation(actor, allocationId); }
 
   @Post('payouts/:payoutId/fail')
   @Roles('Super Admin', 'Settlement Officer')
