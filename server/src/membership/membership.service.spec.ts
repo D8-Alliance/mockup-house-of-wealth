@@ -122,10 +122,11 @@ describe('AI tools by membership plan', () => {
 });
 
 describe('AI credit exempt role list', () => {
-  it('covers every administrator, the whole Governance & Risk category and Customer Support, and no investor or other operations role', () => {
-    expect(AI_CREDIT_EXEMPT_ROLES.size).toBe(21);
+  it('covers every administrator, the whole Governance & Risk category, Customer Support and the finance staff, and no investor or other operations role', () => {
+    expect(AI_CREDIT_EXEMPT_ROLES.size).toBe(25);
+    for (const role of ['Finance Officer', 'Treasury Officer', 'Settlement Officer', 'Reconciliation Officer'] as const) expect(AI_CREDIT_EXEMPT_ROLES.has(role)).toBe(true);
     expect(AI_CREDIT_EXEMPT_ROLES.has('Estate Officer')).toBe(true);
-    for (const role of ['Retail Investor', 'HNWI Investor', 'Institutional Investor', 'Corporate Investor', 'Family Office', 'Project Sponsor', 'Pool Manager', 'Finance Officer', 'Settlement Officer', 'Guest'] as const) expect(AI_CREDIT_EXEMPT_ROLES.has(role)).toBe(false);
+    for (const role of ['Retail Investor', 'HNWI Investor', 'Institutional Investor', 'Corporate Investor', 'Family Office', 'Project Sponsor', 'Pool Manager', 'Asset Owner', 'Portfolio Manager', 'Guest'] as const) expect(AI_CREDIT_EXEMPT_ROLES.has(role)).toBe(false);
   });
 });
 

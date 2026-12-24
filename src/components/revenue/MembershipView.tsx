@@ -38,7 +38,9 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
   const { t } = useT();
   // Sponsors (delivery partners) are on the PDP plans; everyone else on the member plans. The server holds the same split.
   const isSponsor = ['Project Sponsor', 'Project Manager', 'sponsor', 'pdp'].includes(userRole);
-  const [plans, setPlans] = useState<MembershipPlan[]>(isSponsor ? PDP_MEMBERSHIP_PLANS : revenueService.getPlans());
+  // Read from the role on every render, so switching role while this page is open shows the right plans.
+  const [memberPlans, setMemberPlans] = useState<MembershipPlan[]>(revenueService.getPlans());
+  const plans = isSponsor ? PDP_MEMBERSHIP_PLANS : memberPlans;
   const [membership, setMembership] = useState<UserMembership>(revenueService.getUserMembership(userId));
   const [creditBalance, setCreditBalance] = useState<HoWCreditBalance>({ userId, totalCredits: 0, usedCredits: 0, availableCredits: 0, monthlyAllowance: 0, purchasedCredits: 0, resetDate: '' });
   // The member's real credit history and billing count, from the server.
@@ -53,10 +55,10 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
 
   useEffect(() => {
     const unsub = revenueService.subscribe(() => {
-      if (!isSponsor) setPlans(revenueService.getPlans());
+      setMemberPlans(revenueService.getPlans());
     });
     return unsub;
-  }, [userId, isSponsor]);
+  }, [userId]);
 
   const refreshCreditHistory = () => Promise.all([
     apiClient.getMembershipCreditUsage().then(rows => setTransactions(rows.map(row => toCreditEntry(row, t)))),

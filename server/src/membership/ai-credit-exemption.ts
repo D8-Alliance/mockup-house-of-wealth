@@ -34,6 +34,11 @@ export const AI_CREDIT_EXEMPT_ROLES: ReadonlySet<UserRole> = new Set<UserRole>([
   'Legal Officer',
   'Auditor',
   'AI Model Reviewer',
+  // Finance operations: platform staff who move and reconcile money, not members.
+  'Finance Officer',
+  'Treasury Officer',
+  'Settlement Officer',
+  'Reconciliation Officer',
 ]);
 
 export function isAiCreditExempt(role: string): boolean {
