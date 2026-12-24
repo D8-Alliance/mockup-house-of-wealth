@@ -9,7 +9,6 @@ import {
   CheckCircle2, 
   TrendingUp, 
   Layers, 
-  Play, 
   Filter, 
   Plus, 
   Crown,
@@ -21,7 +20,6 @@ import {
 import { AIOperationKey, AIOperationConfig, AICreditBalanceBreakdown, AIUsageLogEntry } from './aiMonetisationTypes';
 import { aiMonetisationService } from './aiMonetisationService';
 import { apiClient, BackendCreditSummary, BackendCreditTransaction } from '../../services/apiClient';
-import { AICreditConfirmationModal } from './AICreditConfirmationModal';
 import { BuyAICreditsModal } from './BuyAICreditsModal';
 import { 
   AI_INFORMATIONAL_DISCLAIMER, 
@@ -42,11 +40,16 @@ export const AIUsageDashboard: React.FC<AIUsageDashboardProps> = ({
   const { t } = useT();
   const [balance, setBalance] = useState<AICreditBalanceBreakdown>({ userId, availableBalance: 0, usedCredits: 0, remainingCredits: 0, usedThisMonth: 0, monthlyAllowance: 0, additionalCredits: 0, totalPoolCredits: 0, resetDate: '', userTier: 'FREE' });
   const [history, setHistory] = useState<AIUsageLogEntry[]>([]);
-  const [operations] = useState<AIOperationConfig[]>(aiMonetisationService.getAIOperations());
-  const [activeTestOp, setActiveTestOp] = useState<AIOperationKey | null>(null);
+  // The price list: each tool's text from the app, its price from the server (what is really charged).
+  const [operations, setOperations] = useState<AIOperationConfig[]>(aiMonetisationService.getAIOperations());
+  useEffect(() => {
+    apiClient.getAiCapabilityPricing().then((prices) => {
+      const price = new Map(prices.map((row) => [row.operationKey, row.creditsRequired]));
+      setOperations(aiMonetisationService.getAIOperations().filter((op) => price.has(op.key)).map((op) => ({ ...op, creditCost: price.get(op.key) ?? op.creditCost })));
+    }).catch(() => undefined);
+  }, []);
   const [showTopUpModal, setShowTopUpModal] = useState(false);
   const [historyFilter, setHistoryFilter] = useState<string>('ALL');
-  const [lastExecutedMessage, setLastExecutedMessage] = useState<string | null>(null);
 
   // Administrators and reviewers are not charged: no balance to top up, no plan to upgrade.
   const exempt = Boolean((balance as { creditExempt?: boolean }).creditExempt);
@@ -71,29 +74,8 @@ export const AIUsageDashboard: React.FC<AIUsageDashboardProps> = ({
     return h.operationKey === historyFilter;
   });
 
-  const handleTestOpConfirm = () => {
-    if (activeTestOp) {
-      const opConfig = aiMonetisationService.getOperationConfig(activeTestOp);
-      setLastExecutedMessage(t('Successfully executed "{name}" (-{creditCost} credits deducted).', { name: opConfig.name, creditCost: opConfig.creditCost }));
-      refresh().catch(() => undefined);
-      setTimeout(() => setLastExecutedMessage(null), 5000);
-    }
-    setActiveTestOp(null);
-  };
-
   return (
     <div className="space-y-6 animate-fadeIn font-sans text-xs">
-      {/* Toast Notification */}
-      {lastExecutedMessage && (
-        <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 flex items-center justify-between shadow-lg">
-          <div className="flex items-center gap-2 font-bold">
-            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-            <span>{lastExecutedMessage}</span>
-          </div>
-          <span className="text-[10px] font-mono text-emerald-600">{t('Balance Updated')}</span>
-        </div>
-      )}
-
       {/* Credit Balance 4-Metric Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-5 rounded-3xl bg-linear-to-br from-purple-900 via-indigo-900 to-slate-900 text-white shadow-xl relative overflow-hidden flex flex-col justify-between">
@@ -243,16 +225,8 @@ export const AIUsageDashboard: React.FC<AIUsageDashboardProps> = ({
 
                 <div className="mt-4 pt-3 border-t border-slate-200/60 dark:border-slate-800 flex items-center justify-between">
                   <span className="text-[10px] text-slate-400">{t('~{sec}s avg', { sec: op.avgExecutionTimeSec })}</span>
-                  {exempt ? <span className="text-[10px] font-bold text-emerald-600">{t('Included for staff')}</span> : <button
-                    onClick={() => setActiveTestOp(op.key)}
-                    className={`px-2.5 py-1.5 rounded-lg font-bold text-[10.5px] flex items-center gap-1 cursor-pointer transition-all ${
-                      hasCredits 
-                        ? 'bg-purple-600 hover:bg-purple-700 text-white shadow-sm' 
-                        : 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
-                    }`}
-                  >
-                    <Play className="w-3 h-3" /> {t('Test & Consume')}
-                  </button>}
+                  {exempt ? <span className="text-[10px] font-bold text-emerald-600">{t('Included for staff')}</span>
+                    : <span className={`text-[10px] font-bold ${hasCredits ? 'text-emerald-600' : 'text-rose-500'}`}>{hasCredits ? t('Enough credits') : t('Not enough credits')}</span>}
                 </div>
               </div>
             );
@@ -372,19 +346,6 @@ export const AIUsageDashboard: React.FC<AIUsageDashboardProps> = ({
           </div>
         </div>
       </div>
-
-      {/* Confirmation Modal */}
-      {activeTestOp && (
-        <AICreditConfirmationModal
-          operationKey={activeTestOp}
-          userId={userId}
-          targetEntity="FELDA Agri Expansion & Shariah Audit"
-          onClose={() => setActiveTestOp(null)}
-          onConfirm={handleTestOpConfirm}
-          onOpenTopUpModal={() => setShowTopUpModal(true)}
-          onOpenMembershipModal={onNavigateToMembership}
-        />
-      )}
 
       {/* Top Up Modal */}
       {showTopUpModal && (

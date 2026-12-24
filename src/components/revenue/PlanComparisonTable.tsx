@@ -4,19 +4,29 @@ import { MembershipPlan, MembershipTier, BillingInterval, FeatureMatrixItem } fr
 import { COMPREHENSIVE_FEATURE_MATRIX } from '../../revenue/featureMatrixConfig';
 import { useT } from '../../mobile/i18n';
 
-const CATEGORIES: FeatureMatrixItem['category'][] = ['Core Access', 'AI Intelligence', 'Risk & Due Diligence', 'Ecosystem & Governance'];
-const MATRIX_KEY: Record<MembershipTier, 'free' | 'plus' | 'professional' | 'enterprise'> = { FREE: 'free', PLUS: 'plus', PROFESSIONAL: 'professional', ENTERPRISE: 'enterprise' };
+const MEMBER_CATEGORIES = ['Core Access', 'AI Intelligence', 'Risk & Due Diligence', 'Ecosystem & Governance'];
+// Which matrix column each plan reads: PDP Standard the free column, Professional and Apex the last two.
+const MATRIX_KEY: Record<MembershipTier, 'free' | 'plus' | 'professional' | 'enterprise'> = { FREE: 'free', PLUS: 'plus', PROFESSIONAL: 'professional', ENTERPRISE: 'enterprise', FREE_PDP: 'free', PRO_PDP: 'professional', ENTERPRISE_PDP: 'enterprise' };
 
 interface PlanComparisonTableProps {
   plans: MembershipPlan[];
   currentTier: MembershipTier;
   onSelectPlan: (plan: MembershipPlan, interval: BillingInterval) => void;
+  /** Rows and their categories; the investor plans' by default. */
+  matrix?: FeatureMatrixItem[];
+  categories?: string[];
+  title?: string;
+  subtitle?: string;
 }
 
 export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
   plans,
   currentTier,
-  onSelectPlan
+  onSelectPlan,
+  matrix = COMPREHENSIVE_FEATURE_MATRIX,
+  categories = MEMBER_CATEGORIES,
+  title = 'Transparent Membership & Intelligence Tiers',
+  subtitle = 'Every plan can invest, track its portfolio, pay zakat and use the AI assistant. Paid plans add AI checks of a pool before you invest, and more AI credits each month.'
 }) => {
   const { t } = useT();
   const [interval, setInterval] = useState<BillingInterval>('monthly');
@@ -31,7 +41,7 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
   // Paid plans are not auto-renewed, so they return to Free on their own when the period ends.
   const renderAction = (plan: MembershipPlan) => {
     if (plan.tier === currentTier) return <div className="w-full py-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 font-bold text-[11px] flex items-center justify-center gap-1"><Check className="w-3.5 h-3.5" />{t('Current Active Plan')}</div>;
-    if (plan.tier === 'FREE') return <p className="text-[10px] text-slate-500">{t('Your plan returns to Free when it ends without renewal')}</p>;
+    if (plan.monthlyPriceMYR === 0) return <p className="text-[10px] text-slate-500">{plan.tier === 'FREE' ? t('Your plan returns to Free when it ends without renewal') : t('Your plan returns to {plan} when it ends without renewal', { plan: t(plan.name) })}</p>;
     return (
       <button onClick={() => onSelectPlan(plan, interval)} className={`w-full py-2 rounded-xl font-bold text-[11px] cursor-pointer ${plan.isPopular ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-slate-900 hover:bg-black dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900'}`}>
         {t('Select {plan}', { plan: t(plan.name) })}
@@ -48,10 +58,10 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
           <span>{t('Configurable Islamic Wealth Intelligence Plans')}</span>
         </div>
         <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-          {t('Transparent Membership & Intelligence Tiers')}
+          {t(title)}
         </h2>
         <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-          {t('Every plan can invest, track its portfolio, pay zakat and use the AI assistant. Paid plans add AI checks of a pool before you invest, and more AI credits each month.')}
+          {t(subtitle)}
         </p>
 
         {/* Interval & Currency Selector Controls */}
@@ -143,12 +153,12 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
             </tr>
           </thead>
           <tbody>
-            {CATEGORIES.map(category => (
+            {categories.map(category => (
               <React.Fragment key={category}>
                 <tr className="bg-slate-50 dark:bg-slate-800/60">
                   <td colSpan={plans.length + 1} className="px-4 py-2 text-[10px] uppercase font-black text-slate-500 tracking-wider">{t(category)}</td>
                 </tr>
-                {COMPREHENSIVE_FEATURE_MATRIX.filter(item => item.category === category).map(item => (
+                {matrix.filter(item => item.category === category).map(item => (
                   <tr key={item.id} className="border-t border-slate-100 dark:border-slate-800">
                     <td className="p-4">
                       <p className="font-bold text-slate-900 dark:text-white">{t(item.name)}</p>

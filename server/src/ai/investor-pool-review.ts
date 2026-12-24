@@ -21,7 +21,10 @@ const num = (value: unknown) => (value === null || value === undefined || value 
 const money = (currency: string, amount: number) => `${currency} ${amount.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const pct = (value: number) => `${Math.round(value * 10) / 10}%`;
 
-export async function poolReviewFacts(prisma: PrismaService, poolId: string, kind: PoolReviewKind) {
+export type ReviewLanguage = 'en' | 'ms';
+
+export async function poolReviewFacts(prisma: PrismaService, poolId: string, kind: PoolReviewKind, lang: ReviewLanguage = 'en') {
+  const tx = (en: string, ms: string) => (lang === 'ms' ? ms : en);
   const pool = await prisma.wealthPool.findUniqueOrThrow({
     where: { poolId },
     include: { project: { select: { projectId: true, projectName: true, sector: true, status: true, description: true, proposedShariahContract: true, organisationId: true, countryNodeId: true, suspendedAt: true, totalProjectCost: true, fundingRequired: true, organisation: { select: { name: true } } } } },
@@ -51,26 +54,26 @@ export async function poolReviewFacts(prisma: PrismaService, poolId: string, kin
 
   const checks: PoolCheck[] = [];
   checks.push(approved
-    ? { title: 'Investment Committee approval', status: 'OK', detail: 'The current feasibility analysis of the project was approved by the Investment Committee.' }
-    : { title: 'Investment Committee approval', status: 'CONCERN', detail: 'The current feasibility analysis has no Investment Committee approval.' });
-  if (project.suspendedAt) checks.push({ title: 'Project suspended', status: 'CONCERN', detail: 'The project is suspended: funding and payouts are paused.' });
+    ? { title: 'Investment Committee approval', status: 'OK', detail: tx('The current feasibility analysis of the project was approved by the Investment Committee.', 'Analisis kebolehlaksanaan semasa projek telah diluluskan oleh Jawatankuasa Pelaburan.') }
+    : { title: 'Investment Committee approval', status: 'CONCERN', detail: tx('The current feasibility analysis has no Investment Committee approval.', 'Analisis kebolehlaksanaan semasa belum diluluskan oleh Jawatankuasa Pelaburan.') });
+  if (project.suspendedAt) checks.push({ title: 'Project suspended', status: 'CONCERN', detail: tx('The project is suspended: funding and payouts are paused.', 'Projek digantung: pembiayaan dan bayaran dihentikan sementara.') });
   if (safeguards) {
     const { capital } = safeguards;
     checks.push(capital.pledged >= capital.required
-      ? { title: "Sponsor's own capital", status: 'OK', detail: `The sponsor pledged ${money(currency, capital.pledged)} of their own money (at least ${capital.pct}% of the project cost is required); ${money(currency, capital.evidenced)} of it is proven to Finance.` }
-      : { title: "Sponsor's own capital", status: 'CONCERN', detail: `The sponsor pledged ${money(currency, capital.pledged)}, less than the ${capital.pct}% required (${money(currency, capital.required)}).` });
+      ? { title: "Sponsor's own capital", status: 'OK', detail: tx(`The sponsor pledged ${money(currency, capital.pledged)} of their own money (at least ${capital.pct}% of the project cost is required); ${money(currency, capital.evidenced)} of it is proven to Finance.`, `Penaja berjanji menyumbang ${money(currency, capital.pledged)} wang sendiri (sekurang-kurangnya ${capital.pct}% daripada kos projek diwajibkan); ${money(currency, capital.evidenced)} daripadanya telah dibuktikan kepada Kewangan.`) }
+      : { title: "Sponsor's own capital", status: 'CONCERN', detail: tx(`The sponsor pledged ${money(currency, capital.pledged)}, less than the ${capital.pct}% required (${money(currency, capital.required)}).`, `Penaja berjanji menyumbang ${money(currency, capital.pledged)}, kurang daripada ${capital.pct}% yang diwajibkan (${money(currency, capital.required)}).`) });
     const uncovered = safeguards.cover.filter((item) => !COVER_MET.includes(item.state));
     checks.push(!safeguards.cover.length
-      ? { title: 'Takaful cover', status: 'OK', detail: 'No takaful cover is required for this project.' }
+      ? { title: 'Takaful cover', status: 'OK', detail: tx('No takaful cover is required for this project.', 'Projek ini tidak memerlukan perlindungan takaful.') }
       : uncovered.length
-        ? { title: 'Takaful cover', status: 'WATCH', detail: `${uncovered.length} of ${safeguards.cover.length} required cover(s) not in force yet: ${uncovered.map((item) => item.coverType).join(', ')}.` }
-        : { title: 'Takaful cover', status: 'OK', detail: `All ${safeguards.cover.length} required cover(s) are in force.` });
+        ? { title: 'Takaful cover', status: 'WATCH', detail: tx(`${uncovered.length} of ${safeguards.cover.length} required cover(s) not in force yet: ${uncovered.map((item) => item.coverType).join(', ')}.`, `${uncovered.length} daripada ${safeguards.cover.length} perlindungan yang diwajibkan belum berkuat kuasa: ${uncovered.map((item) => item.coverType).join(', ')}.`) }
+        : { title: 'Takaful cover', status: 'OK', detail: tx(`All ${safeguards.cover.length} required cover(s) are in force.`, `Kesemua ${safeguards.cover.length} perlindungan yang diwajibkan telah berkuat kuasa.`) });
   }
   const level = riskAssessment.overallLevel;
-  if (level) checks.push({ title: 'Project risk level', status: level === 'LOW' ? 'OK' : level === 'MEDIUM' ? 'WATCH' : 'CONCERN', detail: `The feasibility analysis rates the project's overall risk ${level}.` });
+  if (level) checks.push({ title: 'Project risk level', status: level === 'LOW' ? 'OK' : level === 'MEDIUM' ? 'WATCH' : 'CONCERN', detail: tx(`The feasibility analysis rates the project's overall risk ${level}.`, `Analisis kebolehlaksanaan menilai risiko keseluruhan projek sebagai ${({ LOW: 'RENDAH', MEDIUM: 'SEDERHANA', HIGH: 'TINGGI', CRITICAL: 'KRITIKAL' } as Record<string, string>)[level] ?? level}.`) });
   if (target > 0 && relatedAmount > 0) {
     const share = (relatedAmount / target) * 100;
-    checks.push({ title: 'Related-party money', status: share >= 25 ? 'WATCH' : 'OK', detail: `${money(currency, relatedAmount)} (${pct(share)} of the target) comes from the project organisation's own group.` });
+    checks.push({ title: 'Related-party money', status: share >= 25 ? 'WATCH' : 'OK', detail: tx(`${money(currency, relatedAmount)} (${pct(share)} of the target) comes from the project organisation's own group.`, `${money(currency, relatedAmount)} (${pct(share)} daripada sasaran) datang daripada kumpulan organisasi projek itu sendiri.`) });
   }
 
   const facts: Json = {
@@ -93,16 +96,16 @@ export async function poolReviewFacts(prisma: PrismaService, poolId: string, kin
 
     const irr = (facts.financials as Json).irrPct as number | null;
     const dscr = (facts.financials as Json).dscr as number | null;
-    if (irr === null) checks.push({ title: 'Financial model', status: 'WATCH', detail: 'The return (IRR) could not be worked out from the submitted financial model.' });
-    else checks.push({ title: 'Financial model', status: irr > 0 && (dscr === null || dscr >= 1) ? 'OK' : 'CONCERN', detail: `Project IRR ${pct(irr)}${dscr !== null ? `, debt service cover ${dscr.toFixed(2)}x` : ''}.` });
+    if (irr === null) checks.push({ title: 'Financial model', status: 'WATCH', detail: tx('The return (IRR) could not be worked out from the submitted financial model.', 'Pulangan (IRR) tidak dapat dikira daripada model kewangan yang dihantar.') });
+    else checks.push({ title: 'Financial model', status: irr > 0 && (dscr === null || dscr >= 1) ? 'OK' : 'CONCERN', detail: tx(`Project IRR ${pct(irr)}${dscr !== null ? `, debt service cover ${dscr.toFixed(2)}x` : ''}.`, `IRR projek ${pct(irr)}${dscr !== null ? `, nisbah perlindungan khidmat hutang ${dscr.toFixed(2)}x` : ''}.`) });
     const missing = (facts.evidence as { missing: string[] }).missing;
-    if (missing.length) checks.push({ title: 'Evidence gaps', status: 'WATCH', detail: `Missing or unchecked evidence: ${missing.join(', ')}.` });
+    if (missing.length) checks.push({ title: 'Evidence gaps', status: 'WATCH', detail: tx(`Missing or unchecked evidence: ${missing.join(', ')}.`, `Bukti yang tiada atau belum disemak: ${missing.join(', ')}.`) });
     const behind = reports.filter((report) => Number(report.revenueActual) < Number(report.revenueProjected) * 0.8);
     if (reports.length) checks.push(behind.length
-      ? { title: 'Results so far', status: 'WATCH', detail: `${behind.length} of the last ${reports.length} verified quarter(s) had revenue more than 20% below plan.` }
-      : { title: 'Results so far', status: 'OK', detail: `The last ${reports.length} verified quarter(s) were on plan or close to it.` });
+      ? { title: 'Results so far', status: 'WATCH', detail: tx(`${behind.length} of the last ${reports.length} verified quarter(s) had revenue more than 20% below plan.`, `${behind.length} daripada ${reports.length} suku tahun terakhir yang disahkan mencatat hasil lebih 20% di bawah rancangan.`) }
+      : { title: 'Results so far', status: 'OK', detail: tx(`The last ${reports.length} verified quarter(s) were on plan or close to it.`, `${reports.length} suku tahun terakhir yang disahkan mengikut rancangan atau hampir dengannya.`) });
     const incidents = reports.reduce((sum, report) => sum + report.shariahIncidents, 0);
-    if (incidents) checks.push({ title: 'Shariah incidents', status: 'CONCERN', detail: `${incidents} Shariah incident(s) reported in the verified quarters.` });
+    if (incidents) checks.push({ title: 'Shariah incidents', status: 'CONCERN', detail: tx(`${incidents} Shariah incident(s) reported in the verified quarters.`, `${incidents} insiden Syariah dilaporkan dalam suku tahun yang disahkan.`) });
   }
   return { facts, checks };
 }
@@ -114,9 +117,9 @@ export const POOL_REVIEW_SYSTEM_PROMPT = 'You help an investor understand an inv
   + '"limitations":["..."],"confidence":{"level":"LOW|MEDIUM|HIGH","scorePercent":0,"disclaimer":"..."},"dataSources":["..."],"requiresHumanReview":true}';
 
 /** Without the AI: the checks alone, so the investor still gets the facts (and their credits back). */
-export function poolReviewFallback(checks: PoolCheck[]): AiProviderResponse {
+export function poolReviewFallback(checks: PoolCheck[], lang: ReviewLanguage = 'en'): AiProviderResponse {
   return {
-    recommendation: { summary: 'The AI comment is not available right now. The checks below come straight from the platform\'s records.' },
+    recommendation: { summary: lang === 'ms' ? 'Ulasan AI tidak tersedia buat masa ini. Semakan di bawah diambil terus daripada rekod platform.' : 'The AI comment is not available right now. The checks below come straight from the platform\'s records.' },
     confidence: { level: 'LOW', scorePercent: 0, disclaimer: 'Facts from the platform\'s records only; no AI comment.' },
     reasoningSummary: { positiveFactors: checks.filter((check) => check.status === 'OK').map((check) => check.detail), concerns: checks.filter((check) => check.status !== 'OK').map((check) => check.detail) },
     riskFlags: checks.filter((check) => check.status === 'CONCERN').map((check) => ({ title: check.title, description: check.detail, severity: 'HIGH' as const })),
@@ -124,4 +127,9 @@ export function poolReviewFallback(checks: PoolCheck[]): AiProviderResponse {
     limitations: ['No AI comment: the AI did not answer.'],
     requiresHumanReview: true,
   };
+}
+
+/** Added to an AI instruction so every text value comes back in the user's language. */
+export function replyLanguageRule(lang: ReviewLanguage) {
+  return lang === 'ms' ? ' Write every text value in Bahasa Melayu (Malaysia), in plain words. Keep JSON keys, enum values and any heading you are told to keep exactly as given.' : '';
 }

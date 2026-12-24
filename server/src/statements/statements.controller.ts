@@ -36,6 +36,11 @@ export class StatementsController {
     return this.send(response, await this.statements.projectStatement(actor, projectId, query), query.format);
   }
 
+  @Get('projects/:projectId/investor-register')
+  async investorRegister(@CurrentUser() actor: AuthenticatedUser, @Param('projectId') projectId: string, @Query() query: StatementQueryDto, @Res() response: Response) {
+    return this.send(response, await this.statements.investorRegister(actor, projectId, query), query.format);
+  }
+
   private async send(response: Response, statement: Statement, format: StatementQueryDto['format'] = 'json') {
     if (format === 'json') return response.json(statement);
     const fileName = `${statement.reference}.${format}`;

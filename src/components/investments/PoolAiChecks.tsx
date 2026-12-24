@@ -20,7 +20,7 @@ const STATUS = {
  * report; the server refuses them on other plans. The figures come from the platform's records; the AI only comments.
  */
 export const PoolAiChecks: React.FC<{ poolId: string; tier: string | null; onOpenMembership?: () => void }> = ({ poolId, tier, onOpenMembership }) => {
-  const { t } = useT();
+  const { t, language } = useT();
   const [open, setOpen] = useState<PoolReviewKind | null>(null);
   const [results, setResults] = useState<Partial<Record<PoolReviewKind, PoolReview | null>>>({});
   const [busy, setBusy] = useState(false);
@@ -36,7 +36,7 @@ export const PoolAiChecks: React.FC<{ poolId: string; tier: string | null; onOpe
   const run = async (kind: PoolReviewKind) => {
     setBusy(true);
     setError('');
-    try { const result = await apiClient.runPoolReview(poolId, kind); setResults((current) => ({ ...current, [kind]: result })); } catch (cause) { setError(cause instanceof Error ? cause.message : t('The check could not be run.')); } finally { setBusy(false); }
+    try { const result = await apiClient.runPoolReview(poolId, kind, language === 'ms' ? 'ms' : 'en'); setResults((current) => ({ ...current, [kind]: result })); } catch (cause) { setError(cause instanceof Error ? cause.message : t('The check could not be run.')); } finally { setBusy(false); }
   };
 
   const plan = open ? PLANS[open] : null;

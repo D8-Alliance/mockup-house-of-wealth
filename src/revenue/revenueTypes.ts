@@ -1,4 +1,4 @@
-export type MembershipTier = 'FREE' | 'PLUS' | 'PROFESSIONAL' | 'ENTERPRISE';
+export type MembershipTier = 'FREE' | 'PLUS' | 'PROFESSIONAL' | 'ENTERPRISE' | 'FREE_PDP' | 'PRO_PDP' | 'ENTERPRISE_PDP';
 
 export type UserSegment = 
   | 'Retail Investor'
@@ -120,7 +120,7 @@ export interface FeatureUsageStats {
 
 export interface FeatureMatrixItem {
   id: string;
-  category: 'Core Access' | 'AI Intelligence' | 'Risk & Due Diligence' | 'Ecosystem & Governance';
+  category: string;
   name: string;
   description: string;
   free: string | boolean;
@@ -134,7 +134,8 @@ export interface CreditTransaction {
   userId: string;
   amount: number;
   isDebit: boolean;
-  type: 'ALLOWANCE_GRANT' | 'PURCHASE' | 'AI_ADVISORY' | 'REPORT_UNLOCK' | 'DEEP_DILIGENCE' | 'LISTING_PROMOTION';
+  /** A short label of the kind of entry, e.g. "AI use" or "Bought". */
+  type: string;
   description: string;
   timestamp: string;
   balanceAfter: number;

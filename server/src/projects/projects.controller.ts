@@ -204,6 +204,12 @@ export class ProjectsController {
     return this.projectsService.createAnnouncement(id, body, user);
   }
 
+  @Get(':id/funding-analytics')
+  @Roles('Project Sponsor', 'Project Manager', 'Organization Admin', 'Country Admin', 'Super Admin', 'Finance Officer')
+  fundingAnalytics(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.projectsService.fundingAnalytics(id, user);
+  }
+
   @Get(':id/promotions/packages')
   @Roles('Project Sponsor')
   listPromotionPackages() {
@@ -361,5 +367,6 @@ export interface CreateProjectAnnouncementDto {
 export interface CreateProjectPromotionDto {
   packageId: string;
   startDate: string;
-  paymentMethod: 'RM' | 'CREDITS';
+  /** PLAN: one of the featured promotions included in the sponsor's PDP plan. */
+  paymentMethod: 'RM' | 'CREDITS' | 'PLAN';
 }

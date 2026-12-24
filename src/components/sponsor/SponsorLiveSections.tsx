@@ -68,10 +68,16 @@ export const SponsorMembershipCard: React.FC<{ onOpenMembership?: () => void }> 
         <Crown className="w-5 h-5 text-amber-500" />
         <div>
           <p className="font-black text-slate-900 dark:text-white">{status.planName}</p>
+          {status.pdp && (
+            <p className="text-slate-600 dark:text-slate-300 font-semibold">
+              {t('Active projects: {used} / {limit}', { used: status.pdp.activeProjects, limit: status.pdp.activeProjectLimit === null ? t('Unlimited') : status.pdp.activeProjectLimit })}
+              {status.pdp.includedPromotions.count > 0 && <> · {t('Included promotions left: {count}', { count: status.pdp.includedPromotions.remaining })}</>}
+            </p>
+          )}
           <p className="text-slate-500">{status.lifecycleStatus === 'FREE' ? t('Free plan') : status.lifecycleStatus === 'GRACE' ? t('Ended; usable until {date}', { date: status.graceEndsAt?.slice(0, 10) ?? '' }) : status.billingInterval === 'annual' ? t('{days} days left in this year', { days: status.daysRemaining }) : t('{days} days left in this month', { days: status.daysRemaining })}</p>
         </div>
       </div>
-      {onOpenMembership && <button type="button" onClick={onOpenMembership} className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold cursor-pointer">{t('Membership & billing')}</button>}
+      {onOpenMembership && <button type="button" onClick={onOpenMembership} className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold cursor-pointer">{status.pdp ? t('Compare PDP plans') : t('Membership & billing')}</button>}
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   X, 
   Sparkles, 
@@ -17,6 +17,9 @@ import { apiClient } from '../../services/apiClient';
 import { todayInPlatformZone } from '../../utils/platformTime';
 import { useT } from '../../mobile/i18n';
 
+/** The package an included PDP plan promotion covers (server: INCLUDED_PROMOTION_PACKAGE_ID). */
+const INCLUDED_PROMOTION_PACKAGE_ID = 'pkg_featured_30d';
+
 interface PromoteProjectModalProps {
   projectId: string;
   projectTitle: string;
@@ -30,7 +33,7 @@ export const PromoteProjectModal: React.FC<PromoteProjectModalProps> = ({
   projectId,
   projectTitle,
   orgName,
-  availableCredits = 0,
+  availableCredits: givenCredits = 0,
   onClose,
   onSuccess
 }) => {
@@ -38,7 +41,22 @@ export const PromoteProjectModal: React.FC<PromoteProjectModalProps> = ({
   const packages = marketplaceMonetisationService.getActivePackages().filter(p => p.targetType === 'PROJECT');
   const [selectedPkg, setSelectedPkg] = useState<PromotionPackage>(packages[1] || packages[0]);
   const [startDate, setStartDate] = useState<string>(todayInPlatformZone());
-  const [payMethod, setPayMethod] = useState<'RM' | 'CREDITS'>('RM');
+  const [payMethod, setPayMethod] = useState<'RM' | 'CREDITS' | 'PLAN'>('RM');
+  // Featured promotions (30 days) included in the sponsor's PDP plan and not yet used this period.
+  const [includedLeft, setIncludedLeft] = useState(0);
+  // The AI credit wallet balance the server charges, read here so every caller shows the same figure.
+  const [availableCredits, setAvailableCredits] = useState(givenCredits);
+  useEffect(() => {
+    apiClient.getMembershipCreditSummary().then(summary => setAvailableCredits(summary.availableBalance)).catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    apiClient.getMembershipStatus().then(status => setIncludedLeft(status.pdp?.includedPromotions.remaining ?? 0)).catch(() => setIncludedLeft(0));
+  }, []);
+  const planCovers = includedLeft > 0 && selectedPkg.id === INCLUDED_PROMOTION_PACKAGE_ID;
+  useEffect(() => {
+    if (planCovers) setPayMethod('PLAN');
+    else setPayMethod(method => (method === 'PLAN' ? 'RM' : method));
+  }, [planCovers]);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [promotionError, setPromotionError] = useState('');
@@ -196,6 +214,20 @@ export const PromoteProjectModal: React.FC<PromoteProjectModalProps> = ({
             <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
               {t('Payment Method:')}
             </label>
+            {planCovers && (
+              <button
+                type="button"
+                onClick={() => setPayMethod('PLAN')}
+                className={`w-full p-3 rounded-xl border flex items-center gap-2 text-xs font-bold transition-all cursor-pointer ${
+                  payMethod === 'PLAN'
+                    ? 'border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                    : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>{t('Included in your PDP plan ({count} left)', { count: includedLeft })}</span>
+              </button>
+            )}
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -224,7 +256,7 @@ export const PromoteProjectModal: React.FC<PromoteProjectModalProps> = ({
               >
                 <div className="flex items-center gap-2">
                   <Coins className="w-4 h-4" />
-                  <span>{t('Wealth Pooling Credits ({count} Cr)', { count: selectedPkg.creditsCost })}</span>
+                  <span>{t('AI credits: {count} (you have {balance})', { count: selectedPkg.creditsCost, balance: availableCredits })}</span>
                 </div>
               </button>
             </div>
@@ -267,7 +299,7 @@ export const PromoteProjectModal: React.FC<PromoteProjectModalProps> = ({
               </span>
             ) : (
               <span className="flex items-center gap-1.5">
-                <span>{t('Activate Promotion')} ({selectedPkg.priceMYR === 0 ? t('Free') : `RM ${selectedPkg.priceMYR}`})</span>
+                <span>{t('Activate Promotion')} ({payMethod === 'PLAN' ? t('Included in plan') : selectedPkg.priceMYR === 0 ? t('Free') : `RM ${selectedPkg.priceMYR}`})</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </span>
             )}

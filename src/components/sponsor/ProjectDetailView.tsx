@@ -18,6 +18,8 @@ import {
 import { isProjectLocked } from '../../services/projectLock';
 import { apiClient, BackendFundingRequest, BackendProjectAnnouncement, BackendProjectDocument, CreateProjectAnnouncementInput, ProjectTeamCandidate } from '../../services/apiClient';
 import { authService } from '../../auth/services/authService';
+import { FundingAnalyticsPanel } from './FundingAnalyticsPanel';
+import { OfferMemoPanel } from './OfferMemoPanel';
 import { useT } from '../../mobile/i18n';
 
 interface ProjectDetailViewProps {
@@ -34,7 +36,7 @@ interface ProjectDetailViewProps {
 
 export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ project, onBack, onEdit, onChangeStatus, statusError, onRoadmapAction }) => {
   const { t } = useT();
-  const [activeTab, setActiveTab] = useState<'overview' | 'feasibility' | 'milestones' | 'safeguards' | 'disbursements' | 'dataroom' | 'team' | 'investor-comms' | 'due-diligence'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'feasibility' | 'milestones' | 'safeguards' | 'disbursements' | 'dataroom' | 'team' | 'investor-comms' | 'due-diligence' | 'funding-analytics' | 'offer-memo'>('overview');
   const { activeUser, currentRole } = useRBAC();
   // Bumped when capital or cover changes, so the roadmap reloads.
   const [safeguardVersion, setSafeguardVersion] = useState(0);
@@ -292,6 +294,8 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ project, o
           { id: 'feasibility', label: 'Feasibility', icon: <FileText className="w-4 h-4" /> },
           { id: 'milestones', label: `${t('Milestones')} (${milestones.length})`, icon: <Clock className="w-4 h-4" /> },
           { id: 'safeguards', label: t('Capital & takaful'), icon: <ShieldCheck className="w-4 h-4" /> },
+          { id: 'funding-analytics', label: t('Funding analytics'), icon: <DollarSign className="w-4 h-4" /> },
+          { id: 'offer-memo', label: t('Offer memo'), icon: <FileText className="w-4 h-4" /> },
           { id: 'disbursements', label: project.disbursements.length ? `${t('Disbursements')} (${project.disbursements.length})` : t('Disbursements'), icon: <DollarSign className="w-4 h-4" /> },
            { id: 'dataroom', label: `${t('Data Room')} (${documentsLoaded ? projectDocuments.length : project.documents.length})`, icon: <FileText className="w-4 h-4" /> },
           { id: 'team', label: `${t('Project Team')} (${project.team.length})`, icon: <Users className="w-4 h-4" /> },
@@ -613,6 +617,8 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ project, o
 
       {/* Tab 7: Due Diligence */}
       {activeTab === 'due-diligence' && <ProjectDueDiligencePanel projectId={project.id} />}
+      {activeTab === 'funding-analytics' && <FundingAnalyticsPanel projectId={project.id} currency={project.currency} />}
+      {activeTab === 'offer-memo' && <OfferMemoPanel projectId={project.id} />}
     </div>
   );
 };

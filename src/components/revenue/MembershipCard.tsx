@@ -47,8 +47,10 @@ export const MembershipCard: React.FC<MembershipCardProps> = ({
   const getTierColor = (tier: string) => {
     switch (tier) {
       case 'ENTERPRISE':
+      case 'ENTERPRISE_PDP':
         return 'from-purple-900 via-indigo-950 to-slate-900 border-purple-500/40 text-purple-200';
       case 'PROFESSIONAL':
+      case 'PRO_PDP':
         return 'from-slate-900 via-blue-950 to-slate-900 border-blue-500/40 text-blue-200';
       case 'PLUS':
         return 'from-slate-900 via-emerald-950 to-slate-900 border-emerald-500/40 text-emerald-200';
@@ -57,7 +59,7 @@ export const MembershipCard: React.FC<MembershipCardProps> = ({
     }
   };
 
-  const isFree = membership.tier === 'FREE';
+  const isFree = membership.tier === 'FREE' || membership.tier === 'FREE_PDP';
   const badge = lifecycleBadge[membershipStatus?.lifecycleStatus || (isFree ? 'FREE' : 'ACTIVE')];
   const needsRenewal = membershipStatus?.lifecycleStatus === 'EXPIRING_SOON' || membershipStatus?.lifecycleStatus === 'GRACE';
 

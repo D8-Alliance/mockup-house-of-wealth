@@ -307,6 +307,8 @@ export const apiClient = {
   markNotificationRead: (id: string) => request<BackendNotification>(`/notifications/${encodeURIComponent(id)}/read`, { method: 'POST' }),
   markAllNotificationsRead: () => request<{ count: number }>('/notifications/read-all', { method: 'POST' }),
   getMembershipCreditSummary: () => request<BackendCreditSummary>('/membership/me/credits'),
+  /** What each AI tool costs in credits, as the server charges it. */
+  getAiCapabilityPricing: () => request<Array<{ operationKey: string; featureType: string; operationName: string; creditsRequired: number }>>('/membership/ai-capabilities'),
   getMembershipCreditUsage: () => request<BackendCreditTransaction[]>('/membership/me/credits/usage'),
   getMembershipTransactions: () => request<BackendTransaction[]>('/membership/me/transactions'),
   downloadTransactionReceipt: async (transactionId: string) => {
@@ -419,6 +421,9 @@ export const apiClient = {
     body: JSON.stringify(input),
   }),
   getPromotionPackages: (projectId: string) => request<BackendPromotionPackage[]>(`/projects/${encodeURIComponent(projectId)}/promotions/packages`),
+  draftOfferMemo: (projectId: string, lang: 'en' | 'ms' = 'en') => request<OfferMemo>(`/ai/projects/${encodeURIComponent(projectId)}/offer-memo?lang=${lang}`, { method: 'POST' }),
+  getLatestOfferMemo: (projectId: string) => request<OfferMemo | null>(`/ai/projects/${encodeURIComponent(projectId)}/offer-memo/latest`),
+  getProjectFundingAnalytics: (projectId: string) => request<ProjectFundingAnalytics>(`/projects/${encodeURIComponent(projectId)}/funding-analytics`),
   getProjectPromotions: (projectId: string) => request<BackendProjectPromotion[]>(`/projects/${encodeURIComponent(projectId)}/promotions`),
   createProjectPromotion: (projectId: string, input: CreateProjectPromotionInput) => request<BackendProjectPromotion>(`/projects/${encodeURIComponent(projectId)}/promotions`, {
     method: 'POST',
@@ -543,7 +548,8 @@ export const apiClient = {
       body: JSON.stringify(input),
     }),
   getMembershipStatus: () => request<BackendMembershipStatus>('/membership/me'),
-  runPoolReview: (poolId: string, kind: PoolReviewKind) => request<PoolReview>(`/ai/pools/${encodeURIComponent(poolId)}/${kind === 'RISK_CHECK' ? 'risk-check' : 'due-diligence'}`, { method: 'POST' }),
+  /** lang: the language of the check sentences and the AI comment. */
+  runPoolReview: (poolId: string, kind: PoolReviewKind, lang: 'en' | 'ms' = 'en') => request<PoolReview>(`/ai/pools/${encodeURIComponent(poolId)}/${kind === 'RISK_CHECK' ? 'risk-check' : 'due-diligence'}?lang=${lang}`, { method: 'POST' }),
   getLatestPoolReview: (poolId: string, kind: PoolReviewKind) => request<PoolReview | null>(`/ai/pools/${encodeURIComponent(poolId)}/reviews/latest?kind=${kind}`),
   getPaymentOptions: () => request<{ simulatedPaymentsAllowed: boolean }>('/membership/payment-options'),
   getProjectPerformanceReports: (projectId: string) => request<PerformanceReport[]>(`/performance-reports/projects/${encodeURIComponent(projectId)}`),
@@ -2265,6 +2271,28 @@ export interface PoolReview {
   output?: { recommendation?: { summary?: string }; reasoningSummary?: { positiveFactors?: string[]; concerns?: string[] } } | null;
 }
 
+/** AI offer memo draft of a project (PDP Professional and Apex). */
+export interface OfferMemo { id: string; createdAt: string; summary: string; missing: string[]; sections: Array<{ heading: string; body: string }> }
+
+/** A project's raise for its sponsor (PDP Professional and Apex): amounts only, no investor names. */
+export interface ProjectFundingAnalytics {
+  projectId: string;
+  currency: string | null;
+  target: number;
+  raised: number;
+  raisedPct: number;
+  pending: number;
+  pendingOrders: number;
+  investors: number;
+  averageInvestment: number;
+  largestInvestorPct: number;
+  relatedPartyAmount: number;
+  refunded: number;
+  cancelled: number;
+  bands: Array<{ label: string; investors: number; amount: number }>;
+  daily: Array<{ date: string; amount: number; total: number }>;
+}
+
 export interface BackendMembershipStatus {
   userId: string;
   planId: string;
@@ -2289,6 +2317,10 @@ export interface BackendMembershipStatus {
   fpxFeeMYR: number;
   toyyibPayMinimumMYR: number;
   pendingMembershipPayments: number;
+  /** MEMBER (investor plans) or PDP (sponsor plans). */
+  audience?: 'MEMBER' | 'PDP';
+  /** Sponsors only: what the PDP plan allows and how much the organisation has used. null limits are unlimited. */
+  pdp?: { activeProjectLimit: number | null; activeProjects: number; freeFeasibilityReruns: number | null; includedPromotions: { count: number; periodDays: number; used: number; remaining: number } };
 }
 
 export interface BackendTransaction { id: string; type: string; description: string; status: string; amountMYR: number; amountUSD: number; credits: number; method: string; invoiceNumber?: string | null; createdAt: string; receiptAvailable: boolean; paymentId?: string; gatewayBillCode?: string | null; gatewayTransactionId?: string | null; failureReason?: string | null; fpxFeeMYR?: number; simulated?: boolean; }
@@ -2427,7 +2459,8 @@ export interface BackendProjectPromotion {
 export interface CreateProjectPromotionInput {
   packageId: string;
   startDate: string;
-  paymentMethod: 'RM' | 'CREDITS';
+  /** PLAN: a featured promotion included in the sponsor's PDP plan. */
+  paymentMethod: 'RM' | 'CREDITS' | 'PLAN';
 }
 
 export interface BackendAccess {

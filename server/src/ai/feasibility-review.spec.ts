@@ -46,7 +46,7 @@ function setup(stage: string, options: { activeFinal?: boolean; latestRevisionId
     aiRun: { findFirst: jest.fn(async ({ where }: { where: { status?: string } }) => (where.status === 'RUNNING' ? null : { ...run, reviewStage: state.stage })) },
     $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
   };
-  const service = new AiService(prisma as never, { recordActor: jest.fn() } as never, {} as never, {} as never, {} as never, {} as never);
+  const service = new AiService(prisma as never, { recordActor: jest.fn() } as never, { planFor: jest.fn(async () => ({ freeFeasibilityReruns: 0 })) } as never, {} as never, {} as never, {} as never);
   return { service, state, tx };
 }
 
@@ -131,7 +131,7 @@ describe('AiService.latestProjectFeasibility', () => {
       projectLifecycleEvent: { findFirst: jest.fn(async () => null) },
       aiRun: { findMany: jest.fn(async () => runs), findFirst: jest.fn(async () => null) },
     };
-    return { prisma, ai: new AiService(prisma as never, { recordActor: jest.fn() } as never, {} as never, {} as never, {} as never, {} as never) };
+    return { prisma, ai: new AiService(prisma as never, { recordActor: jest.fn() } as never, { planFor: jest.fn(async () => ({ freeFeasibilityReruns: 0 })) } as never, {} as never, {} as never, {} as never) };
   }
 
   it('shows every reviewer the run of the latest revision, not a newer run that failed', async () => {

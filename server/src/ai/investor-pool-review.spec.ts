@@ -1,7 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import { AuthenticatedUser } from '../auth/identity.service';
 import { AiService } from './ai.service';
-import { poolReviewFacts, poolReviewFallback } from './investor-pool-review';
+import { poolReviewFacts, poolReviewFallback, replyLanguageRule } from './investor-pool-review';
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 jest.mock('../capital-takaful/safeguard-facts', () => ({
@@ -36,6 +36,17 @@ describe('investor pool checks: the facts', () => {
     ]));
     expect(facts).toEqual(expect.objectContaining({ pool: expect.objectContaining({ raised: 400000, fundedPct: 50, investors: 2 }) }));
     expect(facts.financials).toBeUndefined();
+  });
+
+  it('writes the check sentences in Malay for a Malay user, keeping the titles for the app to translate', async () => {
+    const { checks } = await poolReviewFacts(prisma() as never, 'POOL-1', 'RISK_CHECK', 'ms');
+    expect(checks).toEqual(expect.arrayContaining([
+      expect.objectContaining({ title: 'Investment Committee approval', detail: 'Analisis kebolehlaksanaan semasa projek telah diluluskan oleh Jawatankuasa Pelaburan.' }),
+      expect.objectContaining({ title: 'Project risk level', detail: 'Analisis kebolehlaksanaan menilai risiko keseluruhan projek sebagai SEDERHANA.' }),
+    ]));
+    expect(poolReviewFallback(checks, 'ms').recommendation.summary).toContain('Ulasan AI tidak tersedia');
+    expect(replyLanguageRule('ms')).toContain('Bahasa Melayu');
+    expect(replyLanguageRule('en')).toBe('');
   });
 
   it('the due diligence report adds the financial model, evidence gaps and results so far', async () => {

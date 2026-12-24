@@ -1,4 +1,5 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { MembershipService } from '../membership/membership.service';
 import { AuditService } from '../audit/audit.service';
 import { AuthenticatedUser } from '../auth/identity.service';
 import { PrismaService } from '../prisma.service';
@@ -14,6 +15,9 @@ export function incomeTypeOf(akadType: string | null | undefined) {
   if (akadType && isPoolAkadType(akadType)) return `Profit share (${AKAD_RULES[akadType].label})`;
   return 'Unclassified (pool without akad terms)';
 }
+
+/** PDP plans that include the investor register export. */
+const REGISTER_TIERS = ['PRO_PDP', 'ENTERPRISE_PDP'];
 
 /** Staff who may read any project statement inside their tenant. */
 const PROJECT_STATEMENT_STAFF = new Set(['Super Admin', 'Country Admin', 'Organization Admin', 'Finance Officer', 'Auditor', 'Compliance Officer', 'Pool Manager', 'Settlement Officer', 'Portfolio Manager']);
@@ -32,7 +36,7 @@ export interface StatementSection {
 }
 
 export interface Statement {
-  kind: 'INVESTOR' | 'PROJECT' | 'INVESTOR_TAX';
+  kind: 'INVESTOR' | 'PROJECT' | 'INVESTOR_TAX' | 'INVESTOR_REGISTER';
   title: string;
   reference: string;
   generatedAt: string;
@@ -45,7 +49,7 @@ export interface Statement {
 
 @Injectable()
 export class StatementsService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly taxProfiles: TaxProfileService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly taxProfiles: TaxProfileService, @Optional() private readonly membership?: MembershipService) {}
 
   /**
    * Annual income statement for the investor's tax return: profit distributions actually paid
@@ -206,6 +210,67 @@ export class StatementsService {
       ],
     };
     await this.audit.recordActor(actor, { action: 'statement.project.generate', resourceType: 'Project', resourceId: projectId, organisationId: project.organisationId, countryNodeId: project.countryNodeId, metadata: { from: period.from, to: period.to } });
+    return statement;
+  }
+
+  /**
+   * The project's investor register at the period end: each investor's capital per pool, from money Finance received.
+   * For the project's sponsor on PDP Professional or Apex, and staff. Names only: no email, phone or ID number.
+   */
+  async investorRegister(actor: AuthenticatedUser, projectId: string, input: { from?: string; to?: string }): Promise<Statement> {
+    const project = await this.prisma.project.findUnique({ where: { projectId } });
+    if (!project) throw new NotFoundException('Project not found.');
+    if (PROJECT_STATEMENT_STAFF.has(actor.role)) assertTenantScope(actor, project, 'Project');
+    else {
+      if (project.projectSponsorId !== actor.userId) throw new ForbiddenException('Only the project\'s sponsor can export its investor register.');
+      const plan = this.membership ? await this.membership.planFor(actor) : null;
+      if (!plan || !REGISTER_TIERS.includes(plan.tier)) throw new ForbiddenException('The investor register export is part of PDP Professional Sponsor and PDP Apex & GLC Sponsor. Upgrade on the Membership page.');
+    }
+    const period: StatementPeriod = resolvePeriod(input, project.countryNodeId);
+    const [contributions, pools] = await Promise.all([
+      this.prisma.investmentContribution.findMany({ where: { projectId, status: 'POSTED', createdAt: { lt: period.end } }, select: { investorUserId: true, poolId: true, amount: true, currency: true, createdAt: true, order: { select: { relatedParty: true } } }, orderBy: { createdAt: 'asc' } }),
+      this.prisma.wealthPool.findMany({ where: { projectId }, select: { poolId: true, poolName: true } }),
+    ]);
+    const users = await this.prisma.user.findMany({ where: { id: { in: [...new Set(contributions.map((item) => item.investorUserId))] } }, select: { id: true, name: true } });
+    const nameOf = new Map(users.map((user) => [user.id, user.name]));
+    const poolName = new Map(pools.map((pool) => [pool.poolId, pool.poolName]));
+    const holdings = new Map<string, { investor: string; pool: string; amount: number; first: Date; inPeriod: number; related: boolean; currency: string }>();
+    for (const item of contributions) {
+      const key = `${item.investorUserId}|${item.poolId ?? ''}`;
+      const row = holdings.get(key) ?? { investor: item.investorUserId, pool: item.poolId ? poolName.get(item.poolId) ?? item.poolId : '-', amount: 0, first: item.createdAt, inPeriod: 0, related: false, currency: item.currency };
+      row.amount += Number(item.amount);
+      if (item.createdAt >= period.start) row.inPeriod += Number(item.amount);
+      row.related ||= !!item.order?.relatedParty;
+      holdings.set(key, row);
+    }
+    const rows = [...holdings.values()].sort((a, b) => b.amount - a.amount);
+    const total = rows.reduce((sum, row) => sum + row.amount, 0);
+    const when = (date: Date) => formatLocalDateTime(date, project.countryNodeId);
+    const statement: Statement = {
+      kind: 'INVESTOR_REGISTER',
+      title: 'Investor Register',
+      reference: `HOW-REG-${project.projectCode || project.projectId}-${period.to.replace(/-/g, '')}`,
+      generatedAt: when(new Date()),
+      period: { from: period.from, to: period.to, timezone: period.timezone },
+      subject: [['Project', project.projectName], ['Project code', project.projectCode || project.projectId], ['Status', project.status]],
+      summary: [
+        ['Investors', String(new Set(rows.map((row) => row.investor)).size)],
+        ['Capital held at period end', money(total).toFixed(2)],
+        ['Capital received in period', money(rows.reduce((sum, row) => sum + row.inPeriod, 0)).toFixed(2)],
+      ],
+      sections: [{
+        title: 'Investors and capital',
+        columns: ['Investor ID', 'Name', 'Pool', 'Capital', 'Share of project', 'Received in period', 'First investment', 'Related party'],
+        rows: rows.map((row) => [row.investor, nameOf.get(row.investor) ?? '-', row.pool, money(row.amount).toFixed(2), total ? `${((row.amount / total) * 100).toFixed(2)}%` : '-', money(row.inPeriod).toFixed(2), when(row.first), row.related ? 'Yes' : 'No']),
+        note: rows.length ? undefined : 'No investor capital received by the period end.',
+      }],
+      notes: [
+        'Capital is investor money Finance received (posted contributions) up to the period end; orders not yet paid are not included.',
+        'Personal data: use this register only to manage the project and its investors, under the data protection law that applies. Contact details and identity numbers are not included.',
+        DISCLAIMER,
+      ],
+    };
+    await this.audit.recordActor(actor, { action: 'statement.investor_register.generate', resourceType: 'Project', resourceId: projectId, organisationId: project.organisationId, countryNodeId: project.countryNodeId, metadata: { from: period.from, to: period.to, investors: rows.length } });
     return statement;
   }
 

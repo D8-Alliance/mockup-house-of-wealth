@@ -257,3 +257,77 @@ export const FUTURE_REVENUE_CONFIG: FutureRevenueItem[] = [
 // ToyyibPay charges its FPX fee to the payer (server sets billChargeToCustomer=0).
 // Keep in sync with TOYYIBPAY_FPX_FEE_MYR in server/src/membership/membership.service.ts.
 export const TOYYIBPAY_FPX_FEE_MYR = 1;
+
+/**
+ * The PDP plans sponsors choose from on the Membership page, the same plans as the server's
+ * (server/src/membership/membership.service.ts, pdp_*). Only what the platform does is listed;
+ * planned items show as "Coming soon" in the comparison table.
+ */
+export const PDP_MEMBERSHIP_PLANS: MembershipPlan[] = [
+  {
+    id: 'pdp_free',
+    tier: 'FREE_PDP',
+    name: 'PDP Standard',
+    badge: 'Every sponsor',
+    monthlyPriceMYR: 0,
+    annualPriceMYR: 0,
+    monthlyPriceUSD: 0,
+    annualPriceUSD: 0,
+    aiCreditsMonthly: 50,
+    description: 'Everything a sponsor needs to take one project through review, funding and profit distribution.',
+    featureAccess: ['1 active project at a time', '50 AI credits a month', 'First feasibility analysis of each project version free'],
+    projectAccess: '1 active project at a time',
+    reportsAccess: 'Project statements and performance reports',
+    analyticsAccess: 'Funding total',
+    alertsAccess: 'In-app notifications',
+    organizationFeatures: 'Individual account',
+    apiAccess: 'No API access yet',
+    supportLevel: 'Help Center and in-app support',
+    recommendedFor: ['Delivery Partner / Project Sponsor'],
+    isPopular: false
+  },
+  {
+    id: 'pdp_pro',
+    tier: 'PRO_PDP',
+    name: 'PDP Professional Sponsor',
+    badge: 'Recommended for PDPs',
+    monthlyPriceMYR: 99,
+    annualPriceMYR: 990,
+    monthlyPriceUSD: 24,
+    annualPriceUSD: 240,
+    aiCreditsMonthly: 300,
+    description: 'For sponsors running several projects: more projects at once, more AI credits, free re-runs and an included featured promotion.',
+    featureAccess: ['5 active projects at a time', '300 AI credits a month', '3 free feasibility re-runs per project version', '1 featured promotion (30 days) every 3 months'],
+    projectAccess: '5 active projects at a time',
+    reportsAccess: 'Project statements and performance reports',
+    analyticsAccess: 'Funding total',
+    alertsAccess: 'In-app notifications',
+    organizationFeatures: 'Individual account',
+    apiAccess: 'No API access yet',
+    supportLevel: 'Help Center and in-app support',
+    recommendedFor: ['Delivery Partner / Project Sponsor'],
+    isPopular: true
+  },
+  {
+    id: 'pdp_enterprise',
+    tier: 'ENTERPRISE_PDP',
+    name: 'PDP Apex & GLC Sponsor',
+    badge: 'Groups and GLCs',
+    monthlyPriceMYR: 499,
+    annualPriceMYR: 4990,
+    monthlyPriceUSD: 120,
+    annualPriceUSD: 1200,
+    aiCreditsMonthly: 1500,
+    description: 'For apex bodies, GLCs and groups: unlimited projects, unlimited free feasibility runs and two featured promotions a month.',
+    featureAccess: ['Unlimited active projects', '1,500 AI credits a month', 'Every feasibility run free', '2 featured promotions (30 days) a month'],
+    projectAccess: 'Unlimited active projects',
+    reportsAccess: 'Project statements and performance reports',
+    analyticsAccess: 'Funding total',
+    alertsAccess: 'In-app notifications',
+    organizationFeatures: 'Individual account',
+    apiAccess: 'No API access yet',
+    supportLevel: 'Help Center and in-app support',
+    recommendedFor: ['Delivery Partner / Project Sponsor'],
+    isPopular: false
+  }
+];

@@ -2,33 +2,25 @@ import React, { useState, useEffect } from 'react';
 import { 
   Sparkles, 
   CreditCard, 
-  FileText, 
   Coins, 
-  Layers, 
-  ShieldCheck, 
-  Download, 
-  Building2,
-  Lock,
-  ArrowRight
+  Building2
 } from 'lucide-react';
 import { 
   MembershipPlan, 
   UserMembership, 
   HoWCreditBalance, 
   CreditTransaction, 
-  PremiumReportItem, 
-  BillingRecord, 
   BillingInterval,
   MembershipTier
 } from '../../revenue/revenueTypes';
 import { revenueService } from '../../revenue/revenueService';
 import { MembershipCard } from './MembershipCard';
 import { PlanComparisonTable } from './PlanComparisonTable';
-import { PDPMembershipView } from './PDPMembershipView';
+import { PDP_MEMBERSHIP_PLANS } from '../../revenue/revenueConfig';
+import { PDP_FEATURE_MATRIX, PDP_MATRIX_CATEGORIES } from '../../revenue/featureMatrixConfig';
 import { UpgradeModal } from './UpgradeModal';
 import { CreditBalanceModal } from './CreditBalanceModal';
-import { PremiumReportsCatalog } from './PremiumReportsCatalog';
-import { FutureRevenueSection } from './FutureRevenueSection';
+import { toCreditEntry } from './creditHistory';
 import { BillingTransactionsView } from './BillingTransactionsView';
 import { apiClient, apiErrorMessage, BackendMembershipStatus } from '../../services/apiClient';
 import { formatDate } from './membershipFormat';
@@ -44,33 +36,32 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
   userRole = 'investor'
 }) => {
   const { t } = useT();
-  const [plans, setPlans] = useState<MembershipPlan[]>(revenueService.getPlans());
+  // Sponsors (delivery partners) are on the PDP plans; everyone else on the member plans. The server holds the same split.
+  const isSponsor = ['Project Sponsor', 'Project Manager', 'sponsor', 'pdp'].includes(userRole);
+  const [plans, setPlans] = useState<MembershipPlan[]>(isSponsor ? PDP_MEMBERSHIP_PLANS : revenueService.getPlans());
   const [membership, setMembership] = useState<UserMembership>(revenueService.getUserMembership(userId));
   const [creditBalance, setCreditBalance] = useState<HoWCreditBalance>({ userId, totalCredits: 0, usedCredits: 0, availableCredits: 0, monthlyAllowance: 0, purchasedCredits: 0, resetDate: '' });
-  const [transactions, setTransactions] = useState<CreditTransaction[]>(revenueService.getCreditTransactions(userId));
-  const [reports, setReports] = useState<PremiumReportItem[]>(revenueService.getPremiumReports());
-  const [billingRecords, setBillingRecords] = useState<BillingRecord[]>(revenueService.getBillingRecords(userId));
+  // The member's real credit history and billing count, from the server.
+  const [transactions, setTransactions] = useState<CreditTransaction[]>([]);
+  const [billingCount, setBillingCount] = useState(0);
   const [aiModuleDisabled, setAiModuleDisabled] = useState(false);
 
-  // Determine initial tab based on user role (RBAC)
-  const isSponsor = userRole === 'sponsor' || userRole === 'pdp';
-  const [activeTab, setActiveTab] = useState<'plans' | 'pdp' | 'reports' | 'credits' | 'billing' | 'future'>(
-    isSponsor ? 'pdp' : 'plans'
-  );
+  const [activeTab, setActiveTab] = useState<'plans' | 'credits' | 'billing'>('plans');
 
   const [selectedPlanForUpgrade, setSelectedPlanForUpgrade] = useState<{ plan: MembershipPlan; interval: BillingInterval } | null>(null);
   const [showCreditModal, setShowCreditModal] = useState(false);
 
   useEffect(() => {
     const unsub = revenueService.subscribe(() => {
-      setPlans(revenueService.getPlans());
-      // Membership itself comes from the API (refreshMembership), not the local mock store.
-      setTransactions(revenueService.getCreditTransactions(userId));
-      setReports(revenueService.getPremiumReports());
-      setBillingRecords(revenueService.getBillingRecords(userId));
+      if (!isSponsor) setPlans(revenueService.getPlans());
     });
     return unsub;
-  }, [userId]);
+  }, [userId, isSponsor]);
+
+  const refreshCreditHistory = () => Promise.all([
+    apiClient.getMembershipCreditUsage().then(rows => setTransactions(rows.map(row => toCreditEntry(row, t)))),
+    apiClient.getMembershipTransactions().then(rows => setBillingCount(rows.length)),
+  ]).catch(() => undefined);
 
   const refreshCreditBalance = () => apiClient.getMembershipCreditSummary().then(summary => setCreditBalance({
     userId: summary.userId,
@@ -103,6 +94,7 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
   useEffect(() => {
     void refreshCreditBalance();
     void refreshMembership();
+    void refreshCreditHistory();
   }, []);
 
   // ToyyibPay sends the payer back with ?status_id=&billcode=&order_id=. Confirm the
@@ -159,19 +151,15 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
       window.location.assign(result.paymentUrl);
       return;
     }
-    await Promise.all([refreshMembership(), refreshCreditBalance()]);
+    await Promise.all([refreshMembership(), refreshCreditBalance(), refreshCreditHistory()]);
     window.dispatchEvent(new Event('ai-credits-changed'));
     setSelectedPlanForUpgrade(null);
   };
 
   // Renewal re-buys the current plan and interval; the backend extends from the current end date.
   const handleRenew = () => {
-    if (currentPlan.tier === 'FREE') return;
+    if (currentPlan.monthlyPriceMYR === 0) return;
     setSelectedPlanForUpgrade({ plan: currentPlan, interval: membership.billingInterval });
-  };
-
-  const handleUnlockReport = (reportId: string) => {
-    revenueService.unlockPremiumReport(reportId, userId);
   };
 
   const handleTopUpCredits = async (packageId: string, method: string) => {
@@ -180,7 +168,7 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
       window.location.assign(payment.paymentUrl);
       return;
     }
-    await refreshCreditBalance();
+    await Promise.all([refreshCreditBalance(), refreshCreditHistory()]);
   };
 
   return (
@@ -225,19 +213,18 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
         membership={membership}
         currentPlan={currentPlan}
         creditBalance={creditBalance}
-        onOpenUpgradeModal={() => setSelectedPlanForUpgrade({ plan: currentPlan.tier === 'FREE' ? plans[1] : plans[2], interval: 'monthly' })}
+        onOpenUpgradeModal={() => setSelectedPlanForUpgrade({ plan: currentPlan.monthlyPriceMYR === 0 ? plans[1] : plans[2] ?? plans[1], interval: 'monthly' })}
         onOpenCreditModal={() => setShowCreditModal(true)}
       />
 
       {/* Sub-Navigation Tabs */}
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2 text-xs font-bold overflow-x-auto">
         {[
-          { id: 'plans', label: 'Intelligence Plans', icon: <Sparkles className="w-4 h-4 text-emerald-500" /> },
-          { id: 'pdp', label: 'PDP Sponsor Suite', icon: <Building2 className="w-4 h-4 text-blue-500" /> },
-          { id: 'reports', label: t('Dossiers ({count})', { count: reports.length }), icon: <FileText className="w-4 h-4 text-purple-500" /> },
+          isSponsor
+            ? { id: 'plans', label: 'PDP Sponsor Plans', icon: <Building2 className="w-4 h-4 text-blue-500" /> }
+            : { id: 'plans', label: 'Intelligence Plans', icon: <Sparkles className="w-4 h-4 text-emerald-500" /> },
           { id: 'credits', label: t('AI Credits ({count})', { count: creditBalance.availableCredits }), icon: <Coins className="w-4 h-4 text-amber-500" /> },
-          { id: 'billing', label: t('Billing & Receipts ({count})', { count: billingRecords.length }), icon: <CreditCard className="w-4 h-4 text-blue-500" /> },
-          { id: 'future', label: 'Future Roadmap', icon: <ShieldCheck className="w-4 h-4 text-rose-500" /> }
+          { id: 'billing', label: t('Billing & Receipts ({count})', { count: billingCount }), icon: <CreditCard className="w-4 h-4 text-blue-500" /> }
         ].map(tab => (
           <button
             key={tab.id}
@@ -255,31 +242,24 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
       </div>
 
       {/* Plans View */}
-      {activeTab === 'plans' && (
+      {activeTab === 'plans' && isSponsor && membershipStatus?.pdp && <PdpUsageStrip usage={membershipStatus.pdp} credits={currentPlan.aiCreditsMonthly} />}
+      {activeTab === 'plans' && (isSponsor ? (
+        <PlanComparisonTable
+          plans={plans}
+          currentTier={membership.tier}
+          onSelectPlan={handleSelectPlan}
+          matrix={PDP_FEATURE_MATRIX}
+          categories={PDP_MATRIX_CATEGORIES}
+          title="PDP Sponsor Plans"
+          subtitle="Every sponsor gets the feasibility analysis, Shariah review, funding tranches and profit distribution. Paid plans add more projects at once, more AI credits, free feasibility re-runs and included promotions."
+        />
+      ) : (
         <PlanComparisonTable
           plans={plans}
           currentTier={membership.tier}
           onSelectPlan={handleSelectPlan}
         />
-      )}
-
-      {/* PDP Sponsor Suite */}
-      {activeTab === 'pdp' && (
-        <PDPMembershipView
-          orgId="ORG-FELDA-MY"
-        />
-      )}
-
-      {/* Premium Reports Catalog */}
-      {activeTab === 'reports' && (
-        <PremiumReportsCatalog
-          reports={reports}
-          userTier={membership.tier}
-          availableCredits={creditBalance.availableCredits}
-          onUnlockReport={handleUnlockReport}
-          onOpenUpgradeModal={() => setSelectedPlanForUpgrade({ plan: plans[1], interval: 'monthly' })}
-        />
-      )}
+      ))}
 
       {/* Credits Ledger Tab */}
       {activeTab === 'credits' && (
@@ -290,7 +270,7 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
                 {t('Wealth Pooling AI Credits Usage & Ledger')}
               </h3>
               <p className="text-xs text-slate-500">
-                {t('Track token consumption across Shariah screening, AI deep scans, and report unlocks.')}
+                {t('Every credit used, bought, applied to a plan or expired, newest first.')}
               </p>
             </div>
             <button
@@ -303,6 +283,7 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
           </div>
 
           <div className="space-y-2">
+            {transactions.length === 0 && <p className="text-xs text-slate-500">{t('No credit activity yet.')}</p>}
             {transactions.map(tx => (
               <div key={tx.id} className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs">
                 <div>
@@ -326,11 +307,6 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
         <BillingTransactionsView />
       )}
 
-      {/* Future Regulatory Revenue Tab */}
-      {activeTab === 'future' && (
-        <FutureRevenueSection />
-      )}
-
       {/* Upgrade Checkout Modal */}
       {selectedPlanForUpgrade && (
         <UpgradeModal
@@ -352,6 +328,28 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
         />
       )}
 
+    </div>
+  );
+};
+
+/** What the sponsor's PDP plan allows and how much the organisation has used, from the server. */
+const PdpUsageStrip: React.FC<{ usage: NonNullable<BackendMembershipStatus['pdp']>; credits: number }> = ({ usage, credits }) => {
+  const { t } = useT();
+  const promo = usage.includedPromotions;
+  const items = [
+    { label: t('Active projects'), value: usage.activeProjectLimit === null ? t('{count} (unlimited)', { count: usage.activeProjects }) : `${usage.activeProjects} / ${usage.activeProjectLimit}` },
+    { label: t('AI credits a month'), value: credits.toLocaleString() },
+    { label: t('Free feasibility re-runs'), value: usage.freeFeasibilityReruns === null ? t('Unlimited') : usage.freeFeasibilityReruns === 0 ? t('None (paid with credits)') : t('{count} per version', { count: usage.freeFeasibilityReruns }) },
+    { label: t('Included promotions left'), value: promo.count ? t('{left} of {count} (every {days} days)', { left: promo.remaining, count: promo.count, days: promo.periodDays }) : t('None') },
+  ];
+  return (
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {items.map(item => (
+        <div key={item.label} className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+          <p className="text-[10px] uppercase font-black text-slate-400 tracking-wider">{item.label}</p>
+          <p className="text-sm font-black text-slate-900 dark:text-white mt-1">{item.value}</p>
+        </div>
+      ))}
     </div>
   );
 };

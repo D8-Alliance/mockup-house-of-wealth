@@ -35,14 +35,15 @@ import { guideForRole, isPlatformQuestion, namedGuides, PLATFORM_GUIDE_CATEGORY,
 import { AssetRent, EarningsFacts, earningsAnswer, focusEarnings, PoolEarning, ProjectEarning } from './ai-earnings';
 import { assetStatusFilter, filterLabel, namedRows } from './ai-fact-filters';
 import { assertCanViewPool, INVESTOR_ROLES } from '../pools/pool-access';
-import { POOL_REVIEW_FEATURE, POOL_REVIEW_SYSTEM_PROMPT, PoolReviewKind, poolReviewFacts, poolReviewFallback } from './investor-pool-review';
+import { POOL_REVIEW_FEATURE, POOL_REVIEW_SYSTEM_PROMPT, PoolReviewKind, poolReviewFacts, poolReviewFallback, replyLanguageRule, ReviewLanguage } from './investor-pool-review';
 import { CLOSED_PROJECT_STATUSES } from '../asset-partnerships/asset-partnership-rules';
 import { EARNED_DISTRIBUTION_STATUSES } from '../investments/positions';
 import { GroundedAnswer, groundAnswer, labelSources } from './ai-citations';
 import { chunkPages, chunkText, cleanPages, expandQuery, extractPdfPages, MIN_KEYWORD_SCORE, queryVariants, RagChunkInput, scoreChunk } from './rag-text';
 import { RAG_EMBEDDING_DIMENSIONS, RagEmbeddingService } from './rag-embedding.service';
 import { assertRagTransition, canManageRagScope, isRagManager, ragManagementWhere, RagScope, ragScopeKey, ragVisibilitySql, ragVisibilityWhere } from './rag-scope';
-import { MembershipService } from '../membership/membership.service';
+import { MembershipService, SPONSOR_PLAN_ROLES } from '../membership/membership.service';
+import { MemoSection, memoSections, OFFER_MEMO_FEATURE, OFFER_MEMO_SYSTEM_PROMPT, OFFER_MEMO_TIERS, offerMemoFacts, offerMemoFallback } from './offer-memo';
 import { ContractClauseRetriever } from './contract-clause-retriever.service';
 import { AGREEMENT_GAP_SYSTEM_PROMPT, OFFER_ADVISOR_SYSTEM_PROMPT, OFFER_COMPARISON_SYSTEM_PROMPT, PARTNERSHIP_REVIEW_SYSTEM_PROMPT } from './offer-advisor-prompt';
 import { AssetPartnershipsService } from '../asset-partnerships/asset-partnerships.service';
@@ -887,14 +888,14 @@ export class AiService {
    * An investor's own check of a pool they can see: a risk check (Plus) or a due diligence report (Professional).
    * Charged as RISK_ANALYSIS or DUE_DILIGENCE, so the membership plan decides who may run it.
    */
-  async investorPoolReview(actor: AuthenticatedUser, poolId: string, kind: PoolReviewKind) {
+  async investorPoolReview(actor: AuthenticatedUser, poolId: string, kind: PoolReviewKind, lang: ReviewLanguage = 'en') {
     if (!INVESTOR_ROLES.has(actor.role)) throw new ForbiddenException('Pool checks are for investors.');
     const pool = await this.prisma.wealthPool.findUnique({ where: { poolId } });
     if (!pool) throw new NotFoundException('Pool not found');
     assertCanViewPool(actor, pool);
-    const { facts, checks } = await poolReviewFacts(this.prisma, poolId, kind);
+    const { facts, checks } = await poolReviewFacts(this.prisma, poolId, kind, lang);
     const prompt = kind === 'RISK_CHECK' ? 'Give a short risk check of this pool for an investor deciding whether to invest.' : 'Give a due diligence report on this pool and its project for an investor deciding whether to invest.';
-    const run = await this.run(actor, POOL_REVIEW_FEATURE[kind], kind === 'RISK_CHECK' ? 'POOL_RISK_CHECK' : 'POOL_DUE_DILIGENCE', prompt, { subjectId: poolId, poolId, kind, facts, checks }, undefined, POOL_REVIEW_SYSTEM_PROMPT, { maxTokens: kind === 'RISK_CHECK' ? 500 : 800, fallback: () => poolReviewFallback(checks) });
+    const run = await this.run(actor, POOL_REVIEW_FEATURE[kind], kind === 'RISK_CHECK' ? 'POOL_RISK_CHECK' : 'POOL_DUE_DILIGENCE', prompt, { subjectId: poolId, poolId, kind, facts, checks, lang }, undefined, POOL_REVIEW_SYSTEM_PROMPT + replyLanguageRule(lang), { maxTokens: kind === 'RISK_CHECK' ? 500 : 800, fallback: () => poolReviewFallback(checks, lang) });
     return this.poolReviewResult(run, kind);
   }
 
@@ -908,6 +909,39 @@ export class AiService {
   private poolReviewResult(run: { id: string; createdAt: Date; input: unknown; output: unknown }, kind: PoolReviewKind) {
     const input = (run.input ?? {}) as { facts?: unknown; checks?: unknown };
     return { id: run.id, kind, createdAt: run.createdAt, facts: input.facts ?? {}, checks: input.checks ?? [], output: run.output };
+  }
+
+  /** AI offer memo draft for the sponsor's own project: PDP Professional and Apex. */
+  async offerMemoDraft(actor: AuthenticatedUser, projectId: string, lang: ReviewLanguage = 'en') {
+    const project = await this.assertOfferMemoAccess(actor, projectId);
+    const { facts, sections } = await offerMemoFacts(this.prisma, project.projectId, lang);
+    const run = await this.run(actor, OFFER_MEMO_FEATURE, 'DRAFT_OFFER_MEMO', 'Draft an offer memo for investors from these project facts.', { subjectId: project.projectId, projectId: project.projectId, facts, sections, lang }, undefined, OFFER_MEMO_SYSTEM_PROMPT + replyLanguageRule(lang), { maxTokens: 1500, fallback: () => offerMemoFallback(sections, lang) });
+    return this.offerMemoResult(run);
+  }
+
+  /** The sponsor's last memo draft of the project, to read again without paying. */
+  async latestOfferMemo(actor: AuthenticatedUser, projectId: string) {
+    const project = await this.assertOfferMemoAccess(actor, projectId);
+    const runs = await this.prisma.aiRun.findMany({ where: { featureKey: OFFER_MEMO_FEATURE, organisationId: project.organisationId, status: 'COMPLETED' }, orderBy: { createdAt: 'desc' }, take: 30 });
+    const run = runs.find((item) => (item.input as { projectId?: string } | null)?.projectId === project.projectId);
+    return run ? this.offerMemoResult(run) : null;
+  }
+
+  private async assertOfferMemoAccess(actor: AuthenticatedUser, projectId: string) {
+    const project = await this.prisma.project.findUnique({ where: { projectId } });
+    if (!project) throw new NotFoundException('Project not found in the current tenant');
+    assertTenantScope(actor, project, 'Project');
+    this.assertProjectSponsorScope(actor, project.projectSponsorId);
+    if (!SPONSOR_PLAN_ROLES.has(actor.role)) throw new ForbiddenException('The offer memo draft is for the project\'s sponsor.');
+    const plan = await this.membership.planFor(actor);
+    if (!OFFER_MEMO_TIERS.includes(plan.tier)) throw new ForbiddenException('The AI offer memo draft is part of PDP Professional Sponsor and PDP Apex & GLC Sponsor. Upgrade on the Membership page.');
+    return project;
+  }
+
+  private offerMemoResult(run: { id: string; createdAt: Date; input: unknown; output: unknown }) {
+    const input = (run.input ?? {}) as { sections?: MemoSection[]; lang?: ReviewLanguage };
+    const output = (run.output ?? {}) as { recommendation?: { summary?: string }; reasoningSummary?: { concerns?: string[] } };
+    return { id: run.id, createdAt: run.createdAt, summary: output.recommendation?.summary ?? '', missing: output.reasoningSummary?.concerns ?? [], sections: memoSections(run.output, input.sections ?? [], input.lang === 'ms' ? 'ms' : 'en') };
   }
 
   dueDiligence(actor: AuthenticatedUser, input: DueDiligenceDto) {
@@ -1090,7 +1124,7 @@ export class AiService {
     const projectFeasibility = this.buildProjectFeasibilityScore(financialAnalysis, evidenceIntelligence, projectRiskAssessment, project.milestones);
     const riskAnalysis = { ...this.buildFeasibilityRiskAnalysis(project, project.documents, project.evidenceRequirements), projectRiskAssessment };
     const shariahAssessment = this.buildShariahStructureAssessment(project.proposedShariahContract, project, project.documents);
-    const included = await this.feasibilityRunIncluded(projectId);
+    const included = await this.feasibilityRunIncluded(projectId, actor);
     const aiRun = await this.analyzeProjectFeasibility(actor, { projectId, project: { projectId, projectCode: project.projectCode, projectName: project.projectName, description: project.description, sector: project.sector, totalProjectCost: project.totalProjectCost.toString(), sponsorContribution: project.sponsorContribution.toString(), fundingRequired: project.fundingRequired.toString(), proposedShariahContract: project.proposedShariahContract, status: project.status, milestones: project.milestones }, documents: project.documents.map(({ extractedText, ...document }) => ({ ...document, textLength: extractedText.length })), financialAnalysis, riskAnalysis }, included);
     const investmentReadiness = this.buildInvestmentReadiness(evidenceIntelligence, financialAnalysis, projectRiskAssessment, shariahAssessment, projectFeasibility);
     const confidence = { level: evidenceIntelligence.scorePercent >= 70 ? 'MEDIUM' : 'LOW', scorePercent: evidenceIntelligence.scorePercent, disclaimer: 'Confidence reflects evidence quality and completeness, not project viability.', reasons: evidenceIntelligence.confidenceReasons };
@@ -1114,17 +1148,20 @@ export class AiService {
     return { ...updated, revisionId: revision.id, revisionNumber: revision.revisionNumber, project: { projectId, projectCode: project.projectCode, projectName: project.projectName, sector: project.sector, fundingRequired: project.fundingRequired, status: project.status }, financialAnalysis, riskAnalysis, evidenceIntelligence, projectFeasibility, confidence, investmentReadiness, shariahAssessment, humanReviewRequired: true, reviewStage: 'DRAFT', roleResponsibility: this.reviewResponsibility('DRAFT') };
   }
 
-  async latestProjectFeasibility(actor: AuthenticatedUser, projectId: string) { const project = await this.prisma.project.findUnique({ where: { projectId }, include: { documents: { select: { fileName: true, extractedText: true, extractionStatus: true } }, evidenceRequirements: true } }); if (!project) throw new NotFoundException('Project not found in the current tenant'); assertProjectAccess(actor, project); const run = await this.currentFeasibilityRun(project); if (!run) return null; const storedOutput = run.output as { recommendation?: { financialAnalysis?: Record<string, unknown>; riskAnalysis?: Record<string, unknown>; evidenceIntelligence?: Record<string, unknown>; confidence?: Record<string, unknown>; investmentReadiness?: Record<string, unknown>; shariahAssessment?: Record<string, unknown> }; evidenceIntelligence?: Record<string, unknown>; confidence?: Record<string, unknown>; investmentReadiness?: Record<string, unknown>; shariahAssessment?: Record<string, unknown>; humanReviewRequired?: boolean } | null; const recommendation = storedOutput?.recommendation; const financialAnalysis = recommendation?.financialAnalysis || {}; const evidenceIntelligence = recommendation?.evidenceIntelligence || storedOutput?.evidenceIntelligence || this.buildEvidenceIntelligence(project, project.documents, financialAnalysis, project.evidenceRequirements); const confidence = recommendation?.confidence || storedOutput?.confidence || { level: Number(evidenceIntelligence.scorePercent || 0) >= 70 ? 'MEDIUM' : 'LOW', scorePercent: evidenceIntelligence.scorePercent || 0, disclaimer: 'Confidence reflects evidence quality and completeness, not project viability.', reasons: evidenceIntelligence.confidenceReasons || [] }; const riskAnalysis = recommendation?.riskAnalysis || {}; const investmentReadiness = recommendation?.investmentReadiness || storedOutput?.investmentReadiness || this.buildInvestmentReadiness(evidenceIntelligence, financialAnalysis, (riskAnalysis as { projectRiskAssessment?: unknown }).projectRiskAssessment || []); const shariahAssessment = recommendation?.shariahAssessment || storedOutput?.shariahAssessment || this.buildShariahStructureAssessment(project.proposedShariahContract, project, project.documents); const { revision, ...runFields } = run; return { ...runFields, analysisRunning: await this.runningProjectAnalysis(project.projectId, project.countryNodeId), nextRunFree: await this.feasibilityRunIncluded(project.projectId), revisionId: revision?.id, revisionNumber: revision?.revisionNumber, project: { projectId: project.projectId, projectCode: project.projectCode, projectName: project.projectName, sector: project.sector, fundingRequired: project.fundingRequired, status: project.status }, financialAnalysis, riskAnalysis, evidenceIntelligence, confidence, investmentReadiness, shariahAssessment, humanReviewRequired: storedOutput?.humanReviewRequired !== false, reviewStage: run.reviewStage, roleResponsibility: this.reviewResponsibility(run.reviewStage) }; }
+  async latestProjectFeasibility(actor: AuthenticatedUser, projectId: string) { const project = await this.prisma.project.findUnique({ where: { projectId }, include: { documents: { select: { fileName: true, extractedText: true, extractionStatus: true } }, evidenceRequirements: true } }); if (!project) throw new NotFoundException('Project not found in the current tenant'); assertProjectAccess(actor, project); const run = await this.currentFeasibilityRun(project); if (!run) return null; const storedOutput = run.output as { recommendation?: { financialAnalysis?: Record<string, unknown>; riskAnalysis?: Record<string, unknown>; evidenceIntelligence?: Record<string, unknown>; confidence?: Record<string, unknown>; investmentReadiness?: Record<string, unknown>; shariahAssessment?: Record<string, unknown> }; evidenceIntelligence?: Record<string, unknown>; confidence?: Record<string, unknown>; investmentReadiness?: Record<string, unknown>; shariahAssessment?: Record<string, unknown>; humanReviewRequired?: boolean } | null; const recommendation = storedOutput?.recommendation; const financialAnalysis = recommendation?.financialAnalysis || {}; const evidenceIntelligence = recommendation?.evidenceIntelligence || storedOutput?.evidenceIntelligence || this.buildEvidenceIntelligence(project, project.documents, financialAnalysis, project.evidenceRequirements); const confidence = recommendation?.confidence || storedOutput?.confidence || { level: Number(evidenceIntelligence.scorePercent || 0) >= 70 ? 'MEDIUM' : 'LOW', scorePercent: evidenceIntelligence.scorePercent || 0, disclaimer: 'Confidence reflects evidence quality and completeness, not project viability.', reasons: evidenceIntelligence.confidenceReasons || [] }; const riskAnalysis = recommendation?.riskAnalysis || {}; const investmentReadiness = recommendation?.investmentReadiness || storedOutput?.investmentReadiness || this.buildInvestmentReadiness(evidenceIntelligence, financialAnalysis, (riskAnalysis as { projectRiskAssessment?: unknown }).projectRiskAssessment || []); const shariahAssessment = recommendation?.shariahAssessment || storedOutput?.shariahAssessment || this.buildShariahStructureAssessment(project.proposedShariahContract, project, project.documents); const { revision, ...runFields } = run; return { ...runFields, analysisRunning: await this.runningProjectAnalysis(project.projectId, project.countryNodeId), nextRunFree: await this.feasibilityRunIncluded(project.projectId, actor), revisionId: revision?.id, revisionNumber: revision?.revisionNumber, project: { projectId: project.projectId, projectCode: project.projectCode, projectName: project.projectName, sector: project.sector, fundingRequired: project.fundingRequired, status: project.status }, financialAnalysis, riskAnalysis, evidenceIntelligence, confidence, investmentReadiness, shariahAssessment, humanReviewRequired: storedOutput?.humanReviewRequired !== false, reviewStage: run.reviewStage, roleResponsibility: this.reviewResponsibility(run.reviewStage) }; }
 
   /**
    * The Investment Committee approves a feasibility analysis, so every project needs one: the first of each project
    * version (none yet, or none since the project was last reopened) is free. A run that fell back without the AI's
    * comments does not use it up. Later runs cost credits.
    */
-  private async feasibilityRunIncluded(projectId: string) {
+  private async feasibilityRunIncluded(projectId: string, actor: AuthenticatedUser) {
+    // PDP Professional adds free re-runs per project version; PDP Apex makes every run free (null).
+    const reruns = (await this.membership.planFor(actor)).freeFeasibilityReruns;
+    if (reruns === null) return true;
     const reopened = await this.prisma.projectLifecycleEvent.findFirst({ where: { projectId, note: { startsWith: 'Reopened:' } }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } });
     const revisions = await this.prisma.projectFeasibilityRevision.findMany({ where: { projectId, ...(reopened && { createdAt: { gt: reopened.createdAt } }) }, select: { aiRun: { select: { output: true } } } });
-    return !revisions.some((revision) => (revision.aiRun?.output as { aiNarrative?: string } | null)?.aiNarrative !== 'UNAVAILABLE');
+    return revisions.filter((revision) => (revision.aiRun?.output as { aiNarrative?: string } | null)?.aiNarrative !== 'UNAVAILABLE').length < 1 + reruns;
   }
 
   /**

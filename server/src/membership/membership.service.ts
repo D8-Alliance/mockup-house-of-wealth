@@ -22,12 +22,42 @@ const AI_CAPABILITIES = ['SIMPLE_QUERY', 'PROJECT_SUMMARY', 'FULL_FEASIBILITY_AN
 const FREE_TOOLS: readonly string[] = ['SIMPLE_QUERY', 'PROJECT_SUMMARY'];
 const PLUS_TOOLS: readonly string[] = [...FREE_TOOLS, 'CONTRACT_ANALYSIS', 'RISK_ANALYSIS', 'INVESTMENT_ANALYSIS', 'FULL_FEASIBILITY_ANALYSIS'];
 const ALL_TOOLS: readonly string[] = AI_CAPABILITIES;
-export const PLANS = [
-  { id: 'plan_free', tier: 'FREE', name: 'Wealth Pooling Free', monthlyPriceMYR: 0, annualPriceMYR: 0, monthlyPriceUSD: 0, annualPriceUSD: 0, aiCreditsMonthly: 20, aiCapabilities: FREE_TOOLS, userSeats: 1, reportAccess: false, apiAccess: false },
-  { id: 'plan_plus', tier: 'PLUS', name: 'Wealth Pooling Plus', monthlyPriceMYR: 39, annualPriceMYR: 390, monthlyPriceUSD: 9, annualPriceUSD: 90, aiCreditsMonthly: 100, aiCapabilities: PLUS_TOOLS, userSeats: 3, reportAccess: true, apiAccess: false },
-  { id: 'plan_pro', tier: 'PROFESSIONAL', name: 'Wealth Pooling Professional', monthlyPriceMYR: 149, annualPriceMYR: 1490, monthlyPriceUSD: 35, annualPriceUSD: 350, aiCreditsMonthly: 400, aiCapabilities: ALL_TOOLS, userSeats: 10, reportAccess: true, apiAccess: true },
-  { id: 'plan_enterprise', tier: 'ENTERPRISE', name: 'Wealth Pooling Enterprise', monthlyPriceMYR: 999, annualPriceMYR: 9990, monthlyPriceUSD: 240, annualPriceUSD: 2400, aiCreditsMonthly: 2500, aiCapabilities: ALL_TOOLS, userSeats: 50, reportAccess: true, apiAccess: true },
-] as const;
+/** Sponsors (project delivery partners) choose from the PDP plans; everyone else from the member plans. */
+export const SPONSOR_PLAN_ROLES: ReadonlySet<string> = new Set(['Project Sponsor', 'Project Manager']);
+export interface IncludedPromotions { count: number; periodDays: number }
+export interface MembershipPlanDefinition {
+  id: string; tier: string; name: string; audience: 'MEMBER' | 'PDP';
+  monthlyPriceMYR: number; annualPriceMYR: number; monthlyPriceUSD: number; annualPriceUSD: number;
+  aiCreditsMonthly: number; aiCapabilities: readonly string[]; userSeats: number; reportAccess: boolean; apiAccess: boolean;
+  /** Projects still being prepared or raising funds at one time, per organisation; null is unlimited. */
+  activeProjectLimit: number | null;
+  /** Free feasibility runs after the first free one, per project version; null is unlimited. */
+  freeFeasibilityReruns: number | null;
+  /** Featured (30 days) promotions included, per rolling period, per organisation. */
+  includedPromotions: IncludedPromotions;
+}
+const NO_PROMOTIONS: IncludedPromotions = { count: 0, periodDays: 0 };
+const MEMBER_EXTRAS = { audience: 'MEMBER' as const, activeProjectLimit: 1, freeFeasibilityReruns: 0, includedPromotions: NO_PROMOTIONS };
+export const PLANS: readonly MembershipPlanDefinition[] = [
+  { id: 'plan_free', tier: 'FREE', name: 'Wealth Pooling Free', monthlyPriceMYR: 0, annualPriceMYR: 0, monthlyPriceUSD: 0, annualPriceUSD: 0, aiCreditsMonthly: 20, aiCapabilities: FREE_TOOLS, userSeats: 1, reportAccess: false, apiAccess: false, ...MEMBER_EXTRAS },
+  { id: 'plan_plus', tier: 'PLUS', name: 'Wealth Pooling Plus', monthlyPriceMYR: 39, annualPriceMYR: 390, monthlyPriceUSD: 9, annualPriceUSD: 90, aiCreditsMonthly: 100, aiCapabilities: PLUS_TOOLS, userSeats: 3, reportAccess: true, apiAccess: false, ...MEMBER_EXTRAS },
+  { id: 'plan_pro', tier: 'PROFESSIONAL', name: 'Wealth Pooling Professional', monthlyPriceMYR: 149, annualPriceMYR: 1490, monthlyPriceUSD: 35, annualPriceUSD: 350, aiCreditsMonthly: 400, aiCapabilities: ALL_TOOLS, userSeats: 10, reportAccess: true, apiAccess: true, ...MEMBER_EXTRAS },
+  { id: 'plan_enterprise', tier: 'ENTERPRISE', name: 'Wealth Pooling Enterprise', monthlyPriceMYR: 999, annualPriceMYR: 9990, monthlyPriceUSD: 240, annualPriceUSD: 2400, aiCreditsMonthly: 2500, aiCapabilities: ALL_TOOLS, userSeats: 50, reportAccess: true, apiAccess: true, ...MEMBER_EXTRAS },
+  // PDP plans. Sponsors' required AI work is never locked by plan (see assertCanConsume), so every tool is listed.
+  { id: 'pdp_free', tier: 'FREE_PDP', name: 'PDP Standard', audience: 'PDP', monthlyPriceMYR: 0, annualPriceMYR: 0, monthlyPriceUSD: 0, annualPriceUSD: 0, aiCreditsMonthly: 50, aiCapabilities: ALL_TOOLS, userSeats: 1, reportAccess: false, apiAccess: false, activeProjectLimit: 1, freeFeasibilityReruns: 0, includedPromotions: NO_PROMOTIONS },
+  { id: 'pdp_pro', tier: 'PRO_PDP', name: 'PDP Professional Sponsor', audience: 'PDP', monthlyPriceMYR: 99, annualPriceMYR: 990, monthlyPriceUSD: 24, annualPriceUSD: 240, aiCreditsMonthly: 300, aiCapabilities: ALL_TOOLS, userSeats: 3, reportAccess: true, apiAccess: false, activeProjectLimit: 5, freeFeasibilityReruns: 3, includedPromotions: { count: 1, periodDays: 90 } },
+  { id: 'pdp_enterprise', tier: 'ENTERPRISE_PDP', name: 'PDP Apex & GLC Sponsor', audience: 'PDP', monthlyPriceMYR: 499, annualPriceMYR: 4990, monthlyPriceUSD: 120, annualPriceUSD: 1200, aiCreditsMonthly: 1500, aiCapabilities: ALL_TOOLS, userSeats: 50, reportAccess: true, apiAccess: false, activeProjectLimit: null, freeFeasibilityReruns: null, includedPromotions: { count: 2, periodDays: 30 } },
+];
+
+/** The free plan an account starts on, and returns to when a paid plan ends: PDP Standard for sponsors. */
+export function freePlanFor(role: string): MembershipPlanDefinition {
+  return PLANS.find((plan) => plan.id === (SPONSOR_PLAN_ROLES.has(role) ? 'pdp_free' : 'plan_free'))!;
+}
+
+/** Project statuses that no longer count towards the active project limit: funded, running, finished or turned down. */
+export const PROJECT_LIMIT_EXCLUDED_STATUSES = ['FUNDED', 'EXECUTION', 'PROFIT_DISTRIBUTION', 'COMPLETED', 'REJECTED', 'CLOSED', 'CANCELLED'];
+/** The package an included promotion slot covers. */
+export const INCLUDED_PROMOTION_PACKAGE_ID = 'pkg_featured_30d';
 
 /** requiredWork: a step the platform's process needs (never locked by plan). included: given free (no credits). */
 export interface AiUseOptions { requiredWork?: boolean; included?: boolean }
@@ -194,9 +224,9 @@ export class MembershipService {
 
   async getCurrent(actor: AuthenticatedUser) {
     const subscription = await this.prisma.membershipSubscription.findUnique({ where: { userId: actor.userId } });
-    if (subscription) return this.applyLifecycle(actor, subscription);
+    if (subscription) return this.applyLifecycle(actor, await this.moveSponsorToPdpFree(actor, subscription));
 
-    const free = PLANS[0];
+    const free = freePlanFor(actor.role);
     const now = new Date();
     const end = new Date(now);
     end.setUTCDate(end.getUTCDate() + 30);
@@ -216,6 +246,41 @@ export class MembershipService {
     });
   }
 
+  // A free plan from the other audience (a sponsor still on Wealth Pooling Free, from before PDP plans were real):
+  // move it to the role's free plan. The wallet follows on its next read (getWallet heals a tier mismatch).
+  private async moveSponsorToPdpFree(actor: AuthenticatedUser, subscription: Prisma.MembershipSubscriptionGetPayload<object>) {
+    const free = freePlanFor(actor.role);
+    const current = planOf(subscription.planId);
+    if (current.monthlyPriceMYR > 0 || current.id === free.id || current.audience === free.audience) return subscription;
+    await this.prisma.membershipSubscription.updateMany({ where: { id: subscription.id, planId: subscription.planId }, data: { planId: free.id, tier: free.tier, aiCreditsTotal: free.aiCreditsMonthly, aiCreditsRemaining: free.aiCreditsMonthly } });
+    return this.prisma.membershipSubscription.findUniqueOrThrow({ where: { id: subscription.id } });
+  }
+
+  /** The plan the account is on now (after any expiry). */
+  async planFor(actor: AuthenticatedUser): Promise<MembershipPlanDefinition> {
+    return planOf((await this.getCurrent(actor)).planId);
+  }
+
+  /** What a sponsor's plan allows and how much of it the organisation has used. */
+  async pdpUsage(actor: AuthenticatedUser) {
+    const plan = await this.planFor(actor);
+    const { count, periodDays } = plan.includedPromotions;
+    const [activeProjects, promotionsUsed] = await Promise.all([
+      this.prisma.project.count({ where: { organisationId: actor.organisationId, archivedAt: null, status: { notIn: PROJECT_LIMIT_EXCLUDED_STATUSES } } }),
+      count ? this.prisma.projectPromotionCampaign.count({ where: { organisationId: actor.organisationId, paymentMethod: 'PLAN', createdAt: { gte: addDays(new Date(), -periodDays) } } }) : Promise.resolve(0),
+    ]);
+    return { plan, activeProjectLimit: plan.activeProjectLimit, activeProjects, freeFeasibilityReruns: plan.freeFeasibilityReruns, includedPromotions: { count, periodDays, used: promotionsUsed, remaining: Math.max(0, count - promotionsUsed) } };
+  }
+
+  /** A new project needs room under the plan's active project limit (projects still being prepared or raising funds). */
+  async assertProjectCapacity(actor: AuthenticatedUser) {
+    if (!SPONSOR_PLAN_ROLES.has(actor.role)) return;
+    const usage = await this.pdpUsage(actor);
+    if (usage.activeProjectLimit !== null && usage.activeProjects >= usage.activeProjectLimit) {
+      throw new ForbiddenException(`${usage.plan.name} allows ${usage.activeProjectLimit} active project(s) at a time: a project being prepared, reviewed or raising funds. Upgrade on the Membership page, or wait until a project is funded.`);
+    }
+  }
+
   // Lifecycle is evaluated on read, so no scheduler is needed for it to be accurate:
   // a paid plan past its period end stays usable for the grace period, then drops to Free;
   // a Free plan simply starts a new allowance period.
@@ -224,7 +289,7 @@ export class MembershipService {
     if (subscription.currentPeriodEnd > now) return subscription;
     const paid = isPaidPlan(subscription.planId);
     if (paid && addDays(subscription.currentPeriodEnd, GRACE_PERIOD_DAYS) > now) return subscription;
-    const free = PLANS[0];
+    const free = freePlanFor(actor.role);
     const periodEnd = addDays(now, FREE_PERIOD_DAYS);
     const updated = await this.prisma.$transaction(async (tx) => {
       // Conditional on the period we evaluated, so concurrent reads apply the transition once.
@@ -264,6 +329,8 @@ export class MembershipService {
       fpxFeeMYR: TOYYIBPAY_FPX_FEE_MYR,
       toyyibPayMinimumMYR: TOYYIBPAY_MINIMUM_MYR,
       pendingMembershipPayments: pendingPayments,
+      audience: plan.audience,
+      ...(SPONSOR_PLAN_ROLES.has(actor.role) && { pdp: await this.pdpUsage(actor).then(({ plan: _plan, ...usage }) => usage) }),
     };
   }
 
@@ -344,6 +411,9 @@ export class MembershipService {
   async upgrade(actor: AuthenticatedUser, input: UpgradeMembershipDto) {
     const plan = PLANS.find((candidate) => candidate.id === input.planId);
     if (!plan) throw new BadRequestException('Unknown membership plan');
+    if (plan.audience !== freePlanFor(actor.role).audience) {
+      throw new BadRequestException(plan.audience === 'PDP' ? 'PDP plans are for project sponsors.' : 'Sponsors choose from the PDP plans.');
+    }
 
     const priceMYR = input.billingInterval === 'monthly' ? plan.monthlyPriceMYR : plan.annualPriceMYR;
     const amountUSD = input.billingInterval === 'monthly' ? plan.monthlyPriceUSD : plan.annualPriceUSD;
@@ -461,7 +531,7 @@ export class MembershipService {
     const paymentByInvoice = new Map(payments.flatMap((payment) => { const invoice = (payment.metadata as Record<string, unknown> | null)?.invoiceNumber; return typeof invoice === 'string' ? [[invoice, payment] as const] : []; }));
     return [
       ...billing.map((item) => { const payment = paymentByInvoice.get(item.invoiceNumber); return { id: item.id, type: 'MEMBERSHIP', description: `${planOf(item.planId).name} membership`, status: item.status, amountMYR: Number(item.amountMYR), amountUSD: Number(item.amountUSD), credits: 0, method: item.paymentMethod, invoiceNumber: item.invoiceNumber, createdAt: item.createdAt, receiptAvailable: true, simulated: !payment && isSimulatedBillingMethod(item.paymentMethod), ...(payment ? gateway(payment) : {}) }; }),
-      ...credits.map((item) => { const payment = item.reference?.startsWith('TOYYIBPAY-') ? paymentById.get(item.reference.slice('TOYYIBPAY-'.length)) : undefined; const description = item.type === 'TOP_UP' ? 'AI credit top-up' : item.type === 'REDEMPTION' ? `AI credits applied to ${planOf(item.targetEntity || '').name} (worth RM ${Number(item.amountMYR || 0).toFixed(2)})` : item.type === 'REFUND' ? 'AI credits returned (membership payment not completed)' : item.type === 'EXPIRY' ? 'Unused free monthly AI credits expired' : `AI usage: ${item.operationKey || 'AI operation'}`; return { id: item.id, type: item.type === 'TOP_UP' ? 'AI_CREDIT_TOP_UP' : 'AI_CREDIT_USAGE', description, status: item.type === 'REFUND' ? 'REFUNDED' : item.type === 'EXPIRY' ? 'EXPIRED' : 'PAID', amountMYR: item.type === 'TOP_UP' ? Number(item.amountMYR || 0) : 0, amountUSD: 0, credits: item.credits, method: item.paymentMethod || 'Platform credits', invoiceNumber: item.reference, createdAt: item.createdAt, receiptAvailable: item.type === 'TOP_UP', simulated: isSimulatedTopUp(item), ...(payment ? gateway(payment) : {}) }; }),
+      ...credits.map((item) => { const payment = item.reference?.startsWith('TOYYIBPAY-') ? paymentById.get(item.reference.slice('TOYYIBPAY-'.length)) : undefined; const description = item.type === 'TOP_UP' ? 'AI credit top-up' : item.type === 'REDEMPTION' ? `AI credits applied to ${planOf(item.targetEntity || '').name} (worth RM ${Number(item.amountMYR || 0).toFixed(2)})` : item.type === 'REFUND' ? 'AI credits returned (membership payment not completed)' : item.type === 'EXPIRY' ? 'Unused free monthly AI credits expired' : item.operationKey === 'PROJECT_PROMOTION' ? 'Project promotion paid with AI credits' : `AI usage: ${item.operationKey || 'AI operation'}`; return { id: item.id, type: item.type === 'TOP_UP' ? 'AI_CREDIT_TOP_UP' : 'AI_CREDIT_USAGE', description, status: item.type === 'REFUND' ? 'REFUNDED' : item.type === 'EXPIRY' ? 'EXPIRED' : 'PAID', amountMYR: item.type === 'TOP_UP' ? Number(item.amountMYR || 0) : 0, amountUSD: 0, credits: item.credits, method: item.paymentMethod || 'Platform credits', invoiceNumber: item.reference, createdAt: item.createdAt, receiptAvailable: item.type === 'TOP_UP', simulated: isSimulatedTopUp(item), ...(payment ? gateway(payment) : {}) }; }),
       // Settled payments (PAID, PARTIALLY_REFUNDED, REFUNDED) already appear as their billing or top-up row.
       ...payments.filter((payment) => !['PAID', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(payment.status)).map((payment) => { const metadata = (payment.metadata || {}) as Record<string, unknown>; const isMembership = payment.productType === 'MEMBERSHIP'; return { id: payment.id, type: isMembership ? 'MEMBERSHIP' : 'AI_CREDIT_TOP_UP', description: isMembership ? `${planOf(payment.productId).name} (${String(metadata.billingInterval || 'monthly')})${Number(metadata.creditsApplied || 0) ? ` • ${Number(metadata.creditsApplied)} AI credits applied` : ''}` : 'AI credit top-up', fpxFeeMYR: Number(metadata.fpxFeeMYR || 0) || undefined, status: payment.status, amountMYR: Number(payment.amountMYR), amountUSD: 0, credits: isMembership ? 0 : Number(metadata.credits || 0) + Number(metadata.bonusCredits || 0), method: 'ToyyibPay', invoiceNumber: payment.providerBillCode, createdAt: payment.createdAt, receiptAvailable: false, simulated: false, ...gateway(payment) }; }),
       ...promotions.map((item) => ({ id: item.id, type: 'PROJECT_PROMOTION', description: `${item.campaign.packageName} • ${item.campaign.project.projectName}`, status: item.status, amountMYR: Number(item.amountMYR), amountUSD: 0, credits: item.creditsCost ? -item.creditsCost : 0, method: item.method, invoiceNumber: `HOW-PROMO-${item.id.slice(-10).toUpperCase()}`, createdAt: item.createdAt, receiptAvailable: item.status === 'PAID', simulated: false, projectId: item.campaign.projectId, campaignId: item.campaignId })),
@@ -519,10 +589,10 @@ export class MembershipService {
     // A use the platform gives for free (the first feasibility analysis of a project version).
     if (options.included) return { pricing, wallet: null, included: true };
     const wallet = await this.getWallet(actor);
-    const plan = PLANS.find((candidate) => candidate.tier === wallet.subscriptionPlan) || PLANS[0];
+    const plan = PLANS.find((candidate) => candidate.tier === wallet.subscriptionPlan) || freePlanFor(actor.role);
     // The plan limits an investor's own research only; sponsors' and asset owners' work is never locked.
     if (INVESTOR_ROLES.has(actor.role) && !options.requiredWork && !plan.aiCapabilities.includes(operationKey)) {
-      const needed = PLANS.find((candidate) => candidate.aiCapabilities.includes(operationKey));
+      const needed = PLANS.find((candidate) => candidate.audience === 'MEMBER' && candidate.aiCapabilities.includes(operationKey));
       throw new ForbiddenException(`This AI tool is part of ${needed?.name ?? 'a paid plan'}. Upgrade on the Membership page to use it.`);
     }
     if (wallet.availableBalance < pricing.creditsRequired) throw new BadRequestException('Insufficient AI Credits. Please upgrade plan or purchase credits.');
@@ -576,6 +646,22 @@ export class MembershipService {
     const result = await this.prisma.$transaction(charge);
     await this.recordCreditAudit(actor, operationKey, result, targetEntity);
     return result;
+  }
+
+  /**
+   * Spends credits from the AI credit wallet for something other than an AI tool (e.g. a project promotion):
+   * the monthly allowance first, then bonus, then bought credits, as an AI use does. Runs inside the caller's transaction.
+   */
+  async spendCredits(actor: AuthenticatedUser, cost: number, operationKey: string, targetEntity: string, tx: Prisma.TransactionClient) {
+    const wallet = await this.getWallet(actor);
+    await tx.$queryRaw`SELECT id FROM "AiCreditWallet" WHERE id = ${wallet.id} FOR UPDATE`;
+    const before = await tx.aiCreditWallet.findUniqueOrThrow({ where: { id: wallet.id } });
+    if (before.availableBalance < cost) throw new BadRequestException('Not enough AI credits for this promotion. Buy credits on the Membership page, or pay by FPX.');
+    const spend = allocateConsumption(before, cost);
+    const current = await tx.aiCreditWallet.update({ where: { id: wallet.id }, data: { availableBalance: { decrement: cost }, usedCredits: { increment: cost }, bonusCredits: spend.bonusCredits, purchasedCredits: spend.purchasedCredits } });
+    const subscription = await tx.membershipSubscription.findUniqueOrThrow({ where: { userId: actor.userId } });
+    await tx.membershipSubscription.update({ where: { id: subscription.id }, data: { aiCreditsRemaining: current.availableBalance } });
+    return tx.aiCreditTransaction.create({ data: { userId: actor.userId, subscriptionId: subscription.id, type: 'CONSUMPTION', operationKey, targetEntity, credits: -cost, balanceBefore: before.availableBalance, balanceAfter: current.availableBalance } });
   }
 
   recordCreditAudit(actor: AuthenticatedUser, operationKey: string, result: { usageTransactionId: string; operationName: string; cost: number; exempt?: boolean; included?: boolean; listPrice?: number }, targetEntity?: string) {

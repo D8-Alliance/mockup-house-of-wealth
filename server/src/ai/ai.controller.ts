@@ -111,15 +111,23 @@ export class AiController {
 
   @Post('pools/:poolId/risk-check')
   @Roles('Retail Investor', 'HNWI Investor', 'Institutional Investor', 'Corporate Investor', 'Family Office')
-  poolRiskCheck(@CurrentUser() actor: AuthenticatedUser, @Param('poolId') poolId: string) { return this.ai.investorPoolReview(actor, poolId, 'RISK_CHECK'); }
+  poolRiskCheck(@CurrentUser() actor: AuthenticatedUser, @Param('poolId') poolId: string, @Query('lang') lang?: string) { return this.ai.investorPoolReview(actor, poolId, 'RISK_CHECK', lang === 'ms' ? 'ms' : 'en'); }
 
   @Post('pools/:poolId/due-diligence')
   @Roles('Retail Investor', 'HNWI Investor', 'Institutional Investor', 'Corporate Investor', 'Family Office')
-  poolDueDiligence(@CurrentUser() actor: AuthenticatedUser, @Param('poolId') poolId: string) { return this.ai.investorPoolReview(actor, poolId, 'DUE_DILIGENCE'); }
+  poolDueDiligence(@CurrentUser() actor: AuthenticatedUser, @Param('poolId') poolId: string, @Query('lang') lang?: string) { return this.ai.investorPoolReview(actor, poolId, 'DUE_DILIGENCE', lang === 'ms' ? 'ms' : 'en'); }
 
   @Get('pools/:poolId/reviews/latest')
   @Roles('Retail Investor', 'HNWI Investor', 'Institutional Investor', 'Corporate Investor', 'Family Office')
   latestPoolReview(@CurrentUser() actor: AuthenticatedUser, @Param('poolId') poolId: string, @Query('kind') kind: string) { return this.ai.latestInvestorPoolReview(actor, poolId, kind === 'DUE_DILIGENCE' ? 'DUE_DILIGENCE' : 'RISK_CHECK'); }
+
+  @Post('projects/:projectId/offer-memo')
+  @Roles('Project Sponsor', 'Project Manager')
+  offerMemoDraft(@CurrentUser() actor: AuthenticatedUser, @Param('projectId') projectId: string, @Query('lang') lang?: string) { return this.ai.offerMemoDraft(actor, projectId, lang === 'ms' ? 'ms' : 'en'); }
+
+  @Get('projects/:projectId/offer-memo/latest')
+  @Roles('Project Sponsor', 'Project Manager')
+  latestOfferMemo(@CurrentUser() actor: AuthenticatedUser, @Param('projectId') projectId: string) { return this.ai.latestOfferMemo(actor, projectId); }
 
   @Post('due-diligence/analyze')
   @Roles('Super Admin', 'AI Administrator', 'Compliance Officer', 'KYC Officer', 'KYB Officer', 'AML Officer', 'Risk Officer', 'Legal Officer', 'Project Sponsor', 'Project Manager', 'Organization Admin')

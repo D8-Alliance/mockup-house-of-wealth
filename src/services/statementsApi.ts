@@ -55,6 +55,8 @@ export const statementsApi = {
   /** Income paid out in a calendar year, grouped by type, for the investor's tax return. */
   downloadInvestorTaxStatement: (query: { year: string; format: StatementFormat }) => download('/statements/investor/tax', query),
   downloadProjectStatement: (projectId: string, query: { from?: string; to?: string; format: StatementFormat }) => download(`/statements/projects/${encodeURIComponent(projectId)}`, query),
+  /** The project's investors and their capital (PDP Professional and Apex, staff). */
+  downloadInvestorRegister: (projectId: string, query: { from?: string; to?: string; format: StatementFormat }) => download(`/statements/projects/${encodeURIComponent(projectId)}/investor-register`, query),
 };
 
 export interface TaxProfile { residenceCountry: string; malaysianTaxResident: boolean; entityType: 'INDIVIDUAL' | 'COMPANY'; taxIdNumber: string | null; updatedAt?: string }

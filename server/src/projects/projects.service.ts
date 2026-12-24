@@ -1,6 +1,7 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { ToyyibPayService } from '../membership/toyyibpay.service';
-import { MembershipService, simulatedPaymentsAllowed } from '../membership/membership.service';
+import { INCLUDED_PROMOTION_PACKAGE_ID, MembershipService, simulatedPaymentsAllowed, SPONSOR_PLAN_ROLES } from '../membership/membership.service';
+import { buildFundingAnalytics } from './funding-analytics';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -26,6 +27,8 @@ import { Receipt } from '../billing/receipt-pdf';
 import { RECEIPT_AKAD } from '../billing/receipt-akad';
 
 const SPONSOR_ROLES = ['Project Sponsor', 'Project Manager'];
+/** PDP plans that include funding analytics. */
+const FUNDING_ANALYTICS_TIERS = ['PRO_PDP', 'ENTERPRISE_PDP'];
 /** The only status changes a sponsor makes: submit the draft for review, or take it back to correct it. */
 const SPONSOR_STATUS_MOVES: Record<string, string[]> = { DRAFT: ['DUE_DILIGENCE'], DUE_DILIGENCE: ['DRAFT'] };
 
@@ -596,6 +599,17 @@ export class ProjectsService {
     };
   }
 
+  /** Sponsors on PDP Professional or Apex (staff always): the project's raise, without investor names. */
+  async fundingAnalytics(projectId: string, user: AuthenticatedUser) {
+    const project = await this.get(projectId, user);
+    if (SPONSOR_PLAN_ROLES.has(user.role)) {
+      const plan = this.membership ? await this.membership.planFor(user) : null;
+      if (!plan || !FUNDING_ANALYTICS_TIERS.includes(plan.tier)) throw new ForbiddenException('Funding analytics is part of PDP Professional Sponsor and PDP Apex & GLC Sponsor. Upgrade on the Membership page.');
+    }
+    const orders = await this.prisma.investmentOrder.findMany({ where: { projectId: project.projectId }, select: { investorUserId: true, amount: true, currency: true, status: true, relatedParty: true, createdAt: true, settledAt: true } });
+    return { projectId: project.projectId, currency: orders[0]?.currency ?? null, ...buildFundingAnalytics(orders.map((order) => ({ ...order, amount: Number(order.amount) })), Number(project.fundingRequired)) };
+  }
+
   listPromotionPackages() {
     return PROJECT_PROMOTION_PACKAGES;
   }
@@ -657,7 +671,12 @@ export class ProjectsService {
     const promotionPackage = PROJECT_PROMOTION_PACKAGES.find((item) => item.id === dto.packageId);
     if (!promotionPackage) throw new BadRequestException('Promotion package is not available.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dto.startDate)) throw new BadRequestException('Start date must use YYYY-MM-DD format.');
-    if (!['RM', 'CREDITS'].includes(dto.paymentMethod)) throw new BadRequestException('Unsupported payment method.');
+    if (!['RM', 'CREDITS', 'PLAN'].includes(dto.paymentMethod)) throw new BadRequestException('Unsupported payment method.');
+    if (dto.paymentMethod === 'PLAN') {
+      if (promotionPackage.id !== INCLUDED_PROMOTION_PACKAGE_ID) throw new BadRequestException('Your plan includes the Featured Project (30 Days) promotion only.');
+      const usage = this.membership ? await this.membership.pdpUsage(user) : null;
+      if (!usage?.includedPromotions.remaining) throw new BadRequestException(usage?.includedPromotions.count ? `Your plan's included promotions are used for now (${usage.includedPromotions.count} every ${usage.includedPromotions.periodDays} days).` : 'Your plan does not include free promotions. Upgrade on the Membership page, or pay for this one.');
+    }
 
     const startDate = new Date(`${dto.startDate}T00:00:00.000Z`);
     if (Number.isNaN(startDate.getTime())) throw new BadRequestException('Start date is invalid.');
@@ -666,13 +685,13 @@ export class ProjectsService {
     const campaign = await this.prisma.$transaction(async (tx) => {
       let paymentStatus = 'PAID';
       let campaignStatus = 'ACTIVE';
-      if (dto.paymentMethod === 'CREDITS' && promotionPackage.creditsCost > 0) {
-        const subscription = await tx.membershipSubscription.findUnique({ where: { userId: user.userId } });
-        if (!subscription || subscription.aiCreditsRemaining < promotionPackage.creditsCost) {
-          throw new BadRequestException('Insufficient Wealth Pooling Credits for this promotion.');
-        }
-        await tx.membershipSubscription.update({ where: { userId: user.userId }, data: { aiCreditsRemaining: { decrement: promotionPackage.creditsCost } } });
-        await tx.aiCreditTransaction.create({ data: { userId: user.userId, subscriptionId: subscription.id, type: 'CONSUMPTION', operationKey: 'PROJECT_PROMOTION', targetEntity: project.projectId, credits: -promotionPackage.creditsCost, balanceBefore: subscription.aiCreditsRemaining, balanceAfter: subscription.aiCreditsRemaining - promotionPackage.creditsCost } });
+      const includedInPlan = dto.paymentMethod === 'PLAN';
+      if (includedInPlan) {
+        // Paid by the plan: nothing to charge.
+      } else if (dto.paymentMethod === 'CREDITS' && promotionPackage.creditsCost > 0) {
+        // Paid from the AI credit wallet, the balance the member sees (not the old subscription counter).
+        if (!this.membership) throw new BadRequestException('Paying with AI credits is not available right now.');
+        await this.membership.spendCredits(user, promotionPackage.creditsCost, 'PROJECT_PROMOTION', project.projectId, tx);
       } else if (dto.paymentMethod === 'RM' && promotionPackage.priceMYR > 0) {
         paymentStatus = 'PENDING';
         campaignStatus = 'PENDING_PAYMENT';
@@ -691,13 +710,13 @@ export class ProjectsService {
           status: campaignStatus,
           startDate,
           endDate,
-          priceMYR: promotionPackage.priceMYR,
-          creditsCost: promotionPackage.creditsCost,
+          priceMYR: includedInPlan ? 0 : promotionPackage.priceMYR,
+          creditsCost: includedInPlan ? 0 : promotionPackage.creditsCost,
           paymentMethod: dto.paymentMethod,
           paymentStatus,
         },
       });
-      await tx.promotionPayment.create({ data: { campaignId: campaign.id, userId: user.userId, amountMYR: promotionPackage.priceMYR, creditsCost: promotionPackage.creditsCost, method: dto.paymentMethod, status: paymentStatus } });
+      await tx.promotionPayment.create({ data: { campaignId: campaign.id, userId: user.userId, amountMYR: includedInPlan ? 0 : promotionPackage.priceMYR, creditsCost: includedInPlan ? 0 : promotionPackage.creditsCost, method: dto.paymentMethod, status: paymentStatus } });
       await this.audit.recordActor(user, { action: 'project.promotion.create', resourceType: 'ProjectPromotionCampaign', resourceId: campaign.id, organisationId: project.organisationId, countryNodeId: project.countryNodeId, metadata: { packageId: promotionPackage.id, paymentStatus } });
       return campaign;
     });
@@ -777,6 +796,7 @@ export class ProjectsService {
     if (!organisation) {
       throw new ForbiddenException('Organisation is outside the requested country node scope');
     }
+    await this.membership?.assertProjectCapacity(user);
 
     const project = await this.prisma.project.create({
       data: {
