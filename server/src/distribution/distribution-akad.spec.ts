@@ -18,7 +18,10 @@ function setup(termsPct: number | null, prior: Array<{ kind: string; netProfit: 
     distributionAllocation: { create: jest.fn(async () => ({})) },
   };
   const prisma = {
-    project: { findUnique: jest.fn(async () => ({ projectId: 'P1', organisationId: 'ORG-A', countryNodeId: 'CN-MYS' })) },
+    project: { findUnique: jest.fn(async () => ({ projectId: 'P1', organisationId: 'ORG-A', countryNodeId: 'CN-MYS' })), findUniqueOrThrow: jest.fn(async () => ({ projectSponsorId: 'USR-PDP' })) },
+    platformSetting: { findUnique: jest.fn(async () => ({ value: '0' })) },
+    assetEngagement: { findMany: jest.fn(async (): Promise<unknown[]> => []) },
+    estateBeneficiary: { findMany: jest.fn(async (): Promise<unknown[]> => []) },
     wealthPool: { findUnique: jest.fn(async () => ({ poolId: 'POOL-1', projectId: 'P1', status: 'FULL', currency: 'MYR', organisationId: 'ORG-A', countryNodeId: 'CN-MYS' })), findMany: jest.fn(async () => [{ poolId: 'POOL-1' }]) },
     projectPerformanceReport: { findUnique: jest.fn(async () => (report ? { id: 'RPT-1', currency: 'MYR', verifiedAt: new Date(), verifiedBy: 'USR-AUD', ...report } : null)) },
     distribution: { findFirst: jest.fn(async () => null), findMany: jest.fn(async () => prior) },

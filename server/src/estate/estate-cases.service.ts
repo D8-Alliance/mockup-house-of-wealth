@@ -188,7 +188,7 @@ export class EstateCasesService {
     const [pools, unpaid] = await Promise.all([
       this.prisma.wealthPool.findMany({ where: { poolId: { in: poolIds } }, select: { poolId: true, poolName: true, status: true } }),
       // Earned (distribution approved) but its bank payout has not settled: it waits for the estate account.
-      this.prisma.distributionAllocation.findMany({ where: { beneficiaryUserId: userId, distribution: { status: { in: EARNED_DISTRIBUTION_STATUSES } }, OR: [{ payoutInstruction: null }, { payoutInstruction: { status: { not: 'SETTLED' } } }] }, select: { amount: true, currency: true, distribution: { select: { poolId: true } } } }),
+      this.prisma.distributionAllocation.findMany({ where: { beneficiaryUserId: userId, recipientType: { not: 'BENEFICIARY' }, distribution: { status: { in: EARNED_DISTRIBUTION_STATUSES } }, OR: [{ payoutInstruction: null }, { payoutInstruction: { status: { not: 'SETTLED' } } }] }, select: { amount: true, currency: true, distribution: { select: { poolId: true } } } }),
     ]);
     const names = new Map(pools.map((pool) => [pool.poolId, pool]));
     return contributions.map((row) => ({

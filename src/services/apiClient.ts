@@ -469,6 +469,13 @@ export const apiClient = {
   addMyPayoutAccount: (input: NewPayoutAccount) => request<PayoutAccount>('/users/me/payout-accounts', { method: 'POST', body: JSON.stringify(input) }),
   setDefaultPayoutAccount: (id: string) => request<PayoutAccount[]>(`/users/me/payout-accounts/${encodeURIComponent(id)}/default`, { method: 'PATCH' }),
   removeMyPayoutAccount: (id: string) => request<PayoutAccount[]>(`/users/me/payout-accounts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  /** Bank accounts of a beneficiary the investor named for a profit share: part of their profit is paid there. */
+  getBeneficiaryPayoutAccounts: (beneficiaryId: string) => request<PayoutAccount[]>(`/users/me/payout-accounts/beneficiaries/${encodeURIComponent(beneficiaryId)}`),
+  addBeneficiaryPayoutAccount: (beneficiaryId: string, input: NewPayoutAccount) => request<PayoutAccount>(`/users/me/payout-accounts/beneficiaries/${encodeURIComponent(beneficiaryId)}`, { method: 'POST', body: JSON.stringify(input) }),
+  removeBeneficiaryPayoutAccount: (beneficiaryId: string, id: string) => request<PayoutAccount[]>(`/users/me/payout-accounts/beneficiaries/${encodeURIComponent(beneficiaryId)}/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  /** The platform fee: a % of the net profit to share. Anyone can read it; a Super Admin changes it. */
+  getPlatformFee: () => request<{ platformFeePct: number }>('/settlement/platform-fee'),
+  setPlatformFee: (platformFeePct: number) => request<{ platformFeePct: number }>('/settlement/platform-fee', { method: 'PUT', body: JSON.stringify({ platformFeePct }) }),
   /** Settlement review: every payout account in the operator's scope, masked. */
   getPayoutAccountsForReview: () => request<PayoutAccountForReview[]>('/distributions/payout-destinations'),
   verifyPayoutAccount: (id: string) => request<PayoutAccountForReview>(`/distributions/payout-destinations/${encodeURIComponent(id)}/verify`, { method: 'POST' }),
@@ -1605,6 +1612,8 @@ export interface InvestorDistribution {
   earnedAt: string;
   paid: boolean;
   paidAt: string | null;
+  /** Part of the investor's profit paid to a beneficiary they named, not to them. */
+  toBeneficiary?: boolean;
 }
 
 export interface CollectionAccountView {
@@ -1632,6 +1641,10 @@ export interface PayoutAccount {
 export interface PayoutAccountForReview extends Omit<PayoutAccount, 'status'> {
   ownerUserId: string;
   ownerName: string | null;
+  /** Set for an account an investor added for their beneficiary: the name on it must be the beneficiary's. */
+  estateBeneficiaryId?: string | null;
+  beneficiaryName?: string | null;
+  beneficiaryRelation?: string | null;
   status: 'PENDING_VERIFICATION' | 'VERIFIED' | 'REMOVED';
   verifiedBy: string | null;
   verifiedByName: string | null;
@@ -2867,6 +2880,11 @@ export interface PoolIncomeReceipt {
   canConfirm: boolean;
 }
 
+export type PayeeAccount = { id: string; provider: string; maskedReference: string | null } | null;
+export type PayeeIssue = 'COOLING_OFF' | 'NOT_VERIFIED' | 'NO_ACCOUNT' | null;
+/** Who a share is paid to: an investor, part of an investor's profit to a beneficiary they named, the PDP or an asset owner. */
+export type RecipientType = 'INVESTOR' | 'BENEFICIARY' | 'PDP_COSTS' | 'PDP_PROFIT' | 'OWNER_RENT' | 'OWNER_PROFIT';
+
 export interface DistributionPreview {
   pool: { poolId: string; poolName: string; projectId: string; organisationId: string; countryNodeId: string; currency: string; status: string };
   periodName: string;
@@ -2884,8 +2902,15 @@ export interface DistributionPreview {
   investorProfit: number;
   totalAmount: number;
   kind: 'PROFIT' | 'LOSS' | 'ABSORBED';
-  investors: Array<{ userId: string; name: string; capital: number; sharePct: number; amount: number; destination: { id: string; provider: string; maskedReference: string } | null; issue: 'COOLING_OFF' | 'NOT_VERIFIED' | 'NO_ACCOUNT' | null }>;
+  investors: Array<{ userId: string; name: string; capital: number; sharePct: number; amount: number; keeps?: number; destination: PayeeAccount; issue: PayeeIssue; beneficiaries?: Array<{ beneficiaryId: string; name: string; sharePct: number; amount: number; destination: PayeeAccount; issue: PayeeIssue }> }>;
   funds: { incomeRecorded: number; profitPaidOut: number; available: number };
+  /** The settlement split: the fee kept from the net profit, and what the PDP and asset owners are paid. */
+  platformFeePct?: number;
+  platformFee?: number;
+  pdp?: { userId: string; name: string; costs: number; profit: number; destination: PayeeAccount; issue: PayeeIssue };
+  owners?: Array<{ kind: 'RENT' | 'PROFIT'; engagementId: string; userId: string; name: string; sharePct: number | null; amount: number; destination: PayeeAccount; issue: PayeeIssue }>;
+  /** Everything paid out of the period's income. */
+  payoutTotal?: number;
   problems: string[];
   /** Investors without a usable account: their share is held and sent once their account is verified. */
   heldCount?: number;
@@ -2931,7 +2956,12 @@ export interface SettlementDistribution {
   approvedByName: string | null;
   canApprove: boolean;
   createdAt: string;
-  allocations: Array<{ id: string; beneficiaryUserId: string; beneficiaryName: string | null; amount: number | string; status: string; destination: { provider: string; maskedReference: string; accountHolder: string | null } | null; payoutInstruction: SettlementPayout | null }>;
+  platformFeePct?: number | string | null;
+  platformFee?: number | string | null;
+  pdpCostRepayment?: number | string | null;
+  ownerPayout?: number | string | null;
+  pdpProfit?: number | string | null;
+  allocations: Array<{ id: string; beneficiaryUserId: string; beneficiaryName: string | null; recipientType?: RecipientType; estateBeneficiaryName?: string | null; amount: number | string; status: string; destination: { provider: string; maskedReference: string; accountHolder: string | null } | null; payoutInstruction: SettlementPayout | null }>;
 }
 
 /** A project as an administrator manages it: archived or suspended, and what is at stake. */

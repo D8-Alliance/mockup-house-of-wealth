@@ -48,9 +48,20 @@ describe('PayoutDestinationService own accounts', () => {
     expect(() => service.listMine({ ...investor, role: 'Super Admin', assignedRoles: ['Super Admin'] })).toThrow(ForbiddenException);
   });
 
-  it('lists only the owner\'s accounts that were not removed', async () => {
+  it('lists only the owner\'s own accounts that were not removed, not the ones added for beneficiaries', async () => {
     await service.listMine(investor);
-    expect(prisma.payoutDestination.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { ownerUserId: 'USR-INV', status: { not: 'REMOVED' } } }));
+    expect(prisma.payoutDestination.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { ownerUserId: 'USR-INV', estateBeneficiaryId: null, status: { not: 'REMOVED' } } }));
+  });
+
+  it("adds a beneficiary's account only for the investor's own profit-share beneficiary, in the beneficiary's name", async () => {
+    const estateBeneficiary = { findUnique: jest.fn() };
+    Object.assign(prisma, { estateBeneficiary });
+    estateBeneficiary.findUnique.mockResolvedValueOnce({ ownerUserId: 'USR-OTHER', distributionType: 'Profit Share', organisationId: 'ORG', countryNodeId: 'CN-MYS' });
+    await expect(service.createForBeneficiary(investor, 'BEN-1', { provider: 'Maybank', destinationType: 'BANK_ACCOUNT', reference: '1234567890', accountHolder: 'Nur Aina' })).rejects.toThrow('Beneficiary not found.');
+    estateBeneficiary.findUnique.mockResolvedValueOnce({ ownerUserId: 'USR-INV', distributionType: 'Hibah Amanah', organisationId: 'ORG', countryNodeId: 'CN-MYS' });
+    await expect(service.createForBeneficiary(investor, 'BEN-1', { provider: 'Maybank', destinationType: 'BANK_ACCOUNT', reference: '1234567890', accountHolder: 'Nur Aina' })).rejects.toThrow(/profit share/);
+    estateBeneficiary.findUnique.mockResolvedValueOnce({ ownerUserId: 'USR-INV', distributionType: 'Profit Share', organisationId: 'ORG', countryNodeId: 'CN-MYS' });
+    await expect(service.createForBeneficiary(investor, 'BEN-1', { provider: 'Maybank', destinationType: 'BANK_ACCOUNT', reference: '1234567890' })).rejects.toThrow(/account holder/);
   });
 
   it('removes by marking, and passes the default to the next account', async () => {

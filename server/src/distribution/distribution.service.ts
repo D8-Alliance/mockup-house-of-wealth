@@ -11,6 +11,8 @@ import { detectDocumentType } from '../kyc/kyc.service';
 import { createHash } from 'node:crypto';
 import { periodOutcome, PriorResult } from './period-result';
 import { matchStatement, parseStatementCsv, StatementLine } from './bank-statement-match';
+import { EngagementTerms, offerMetrics } from '../asset-partnerships/asset-partnership-rules';
+import { InvestorBeneficiary, OwnerTerms, platformFeePct, PLATFORM_FEE_SETTING, quarterOverlap, settlementSplit, SplitResult } from './settlement-split';
 
 /** Earlier period results of a pool that count towards loss offsetting. */
 const COUNTED_RESULT = { status: { notIn: ['REJECTED', 'CANCELLED'] } };
@@ -39,12 +41,29 @@ const DISTRIBUTABLE_POOL_STATUSES = ['FULL', 'CLOSED'];
 /** Profit distributions whose money has left the pool (or is on its way). */
 const PAID_OUT_STATUSES = ['PROCESSING', 'SETTLED', 'PARTIALLY_SETTLED', 'FAILED'];
 const round2 = (value: number) => Math.round(value * 100) / 100;
+/** Everything a distribution pays out of the pool's income: the shares, and under the split the fee, costs, rent and PDP share. */
+export function payoutTotal(distribution: { totalAmount: Prisma.Decimal | number; platformFee?: Prisma.Decimal | number | null; pdpCostRepayment?: Prisma.Decimal | number | null; ownerPayout?: Prisma.Decimal | number | null; pdpProfit?: Prisma.Decimal | number | null }) {
+  return round2(Number(distribution.totalAmount) + Number(distribution.platformFee ?? 0) + Number(distribution.pdpCostRepayment ?? 0) + Number(distribution.ownerPayout ?? 0) + Number(distribution.pdpProfit ?? 0));
+}
 const MAX_PROOF_BYTES = 15 * 1024 * 1024;
 
 /** A pool's part of its project's verified quarterly report, or why it cannot be used. */
 type ReportFigures =
   | { periodName: string; problem: string }
   | { periodName: string; problem: null; reportId: string; reportRevenue: number; reportCosts: number; verifiedAt: Date | null; verifiedBy: string | null; poolSharePct: number; grossRevenue: number; eligibleCosts: number };
+/** Who a share of a split goes to, and what for. */
+export const RECIPIENT_TYPES = ['INVESTOR', 'BENEFICIARY', 'PDP_COSTS', 'PDP_PROFIT', 'OWNER_RENT', 'OWNER_PROFIT'] as const;
+export type RecipientType = (typeof RECIPIENT_TYPES)[number];
+/** Shares that are an investor's profit: what they keep, and the part they asked to go to their beneficiaries. */
+export const INVESTOR_PROFIT_TYPES: RecipientType[] = ['INVESTOR', 'BENEFICIARY'];
+/** What each kind of share is, in the books and on the settlement screen. */
+const SHARE_LABEL: Record<RecipientType, string> = {
+  INVESTOR: 'Beneficiary distribution', BENEFICIARY: "Profit share to an investor's beneficiary", PDP_COSTS: 'Project costs paid back to the PDP',
+  PDP_PROFIT: "PDP's share of profit", OWNER_RENT: 'Ijarah rent to the asset owner', OWNER_PROFIT: "Asset owner's Musharakah share of profit",
+};
+type SplitRow = { recipientType: RecipientType; beneficiaryUserId: string; estateBeneficiaryId?: string; assetEngagementId?: string; destinationId: string | null; amount: number };
+type ReadyAccount = { id: string; provider: string; maskedReference: string | null };
+type AccountState = { destination: ReadyAccount | null; issue: 'COOLING_OFF' | 'NOT_VERIFIED' | 'NO_ACCOUNT' | null };
 const poolIncomeAccount = (pool: { poolId: string; organisationId: string; countryNodeId: string; currency: string }) => ({ accountCode: `POOL-${pool.poolId}-INCOME-${pool.currency}`, accountType: 'INCOME', ownerType: 'POOL', ownerId: pool.poolId, organisationId: pool.organisationId, countryNodeId: pool.countryNodeId, currency: pool.currency });
 const poolCashAccount = (pool: { poolId: string; organisationId: string; countryNodeId: string; currency: string }) => ({ accountCode: `POOL-${pool.poolId}-CASH-${pool.currency}`, accountType: 'ASSET', ownerType: 'POOL', ownerId: pool.poolId, organisationId: pool.organisationId, countryNodeId: pool.countryNodeId, currency: pool.currency });
 
@@ -69,6 +88,7 @@ export class DistributionService {
     // The profit-sharing ratio comes from the pool's akad, agreed before anyone invested,
     // not from the request. Older pools without akad terms keep the request's ratio.
     const terms = input.poolId ? await this.prisma.poolAkadTerms.findFirst({ where: { poolId: input.poolId }, orderBy: { version: 'desc' } }) : null;
+    if (terms && pool) return this.createSplit(actor, input, pool, terms);
     // Under akad terms the revenue and costs come from the project's verified quarterly report, not from the request.
     let report: Extract<ReportFigures, { problem: null }> | null = null;
     if (terms && pool) {
@@ -148,14 +168,174 @@ export class DistributionService {
     if (report.problem !== null) throw new BadRequestException(report.problem);
     const periodName = report.periodName;
     if (await this.prisma.distribution.findFirst({ where: { poolId: input.poolId, periodName, ...OPEN_RESULT } })) throw new BadRequestException('A result already exists for this period.');
-    const net = round2(report.grossRevenue - report.eligibleCosts);
-    const outcome = periodOutcome(await this.priorResults(this.prisma, input.poolId), net);
-    if (outcome.distributableNet > 0) throw new BadRequestException(`This period has ${outcome.distributableNet.toFixed(2)} of profit to share. Create a distribution instead.`);
-    const kind = net < 0 ? 'LOSS' : 'ABSORBED';
+    // Even with no profit to share, the PDP sent the period's income: the rent and costs are paid from it (there is
+    // no fee without profit), so the result still goes through approval and is processed.
+    const context = await this.splitFor(this.prisma, pool, report, input.year, input.quarter, Number(terms.investorProfitSharePct));
+    const { split } = context;
+    if (split.outcome.distributableNet > 0) throw new BadRequestException(`This period has ${split.outcome.distributableNet.toFixed(2)} of profit to share. Create a distribution instead.`);
+    if (split.problems.length) throw new BadRequestException(split.problems[0]);
+    const kind = split.kind;
+    const rows = await this.splitRows(context, pool.countryNodeId, new Map());
     return this.prisma.$transaction(async (tx) => {
-      await this.assertOutcomeUnchanged(tx, input.poolId, net, 0);
-      const created = await tx.distribution.create({ data: { kind, projectId: input.projectId, poolId: input.poolId, organisationId: input.organisationId, countryNodeId: input.countryNodeId, totalAmount: new Prisma.Decimal(0), currency: input.currency, periodName, grossRevenue: new Prisma.Decimal(report.grossRevenue), eligibleCosts: new Prisma.Decimal(report.eligibleCosts), performanceReportId: report.reportId, poolSharePct: new Prisma.Decimal(report.poolSharePct), netProfit: new Prisma.Decimal(net), investorProfit: new Prisma.Decimal(0), distributableNet: new Prisma.Decimal(0), lossOffset: new Prisma.Decimal(outcome.lossOffset), akadTermsId: terms.id, investorProfitSharePct: terms.investorProfitSharePct, status: 'CALCULATED', createdBy: actor.userId } });
-      await this.audit.recordActor(actor, { action: 'distribution.period_result', resourceType: 'Distribution', resourceId: created.id, organisationId: created.organisationId, countryNodeId: created.countryNodeId, metadata: { kind, poolId: input.poolId, periodName, grossRevenue: report.grossRevenue, eligibleCosts: report.eligibleCosts, performanceReportId: report.reportId, poolSharePct: report.poolSharePct, netResult: net, unrecoveredLossBefore: outcome.unrecoveredLoss, lossOffset: outcome.lossOffset, akadTermsId: terms.id } }, tx);
+      await this.assertOutcomeUnchanged(tx, input.poolId, split.net, 0);
+      const created = await tx.distribution.create({ data: { kind, projectId: input.projectId, poolId: input.poolId, organisationId: input.organisationId, countryNodeId: input.countryNodeId, totalAmount: new Prisma.Decimal(0), currency: input.currency, periodName, grossRevenue: new Prisma.Decimal(report.grossRevenue), eligibleCosts: new Prisma.Decimal(report.eligibleCosts), performanceReportId: report.reportId, poolSharePct: new Prisma.Decimal(report.poolSharePct), netProfit: new Prisma.Decimal(split.net), investorProfit: new Prisma.Decimal(0), distributableNet: new Prisma.Decimal(0), lossOffset: new Prisma.Decimal(split.outcome.lossOffset), akadTermsId: terms.id, investorProfitSharePct: terms.investorProfitSharePct, ...this.splitFields(split), status: 'CALCULATED', createdBy: actor.userId } });
+      await this.createRows(tx, created, rows);
+      await this.audit.recordActor(actor, { action: 'distribution.period_result', resourceType: 'Distribution', resourceId: created.id, organisationId: created.organisationId, countryNodeId: created.countryNodeId, metadata: { kind, poolId: input.poolId, periodName, grossRevenue: report.grossRevenue, eligibleCosts: report.eligibleCosts, performanceReportId: report.reportId, poolSharePct: report.poolSharePct, netResult: split.net, unrecoveredLossBefore: split.outcome.unrecoveredLoss, lossOffset: split.outcome.lossOffset, akadTermsId: terms.id, platformFeePct: split.feePct, platformFee: split.platformFee, pdpCostRepayment: split.pdpCostRepayment, ownerRent: split.ownerRent } }, tx);
+      return tx.distribution.findUniqueOrThrow({ where: { id: created.id }, include: { allocations: true } });
+    });
+  }
+
+  /** The platform fee the admin set, as a % of the net profit to share. */
+  async currentPlatformFeePct() {
+    const setting = await this.prisma.platformSetting.findUnique({ where: { key: PLATFORM_FEE_SETTING } });
+    return platformFeePct(setting?.value);
+  }
+
+  /** The admin changes the platform fee. Distributions already calculated keep the fee they were made with. */
+  async setPlatformFeePct(actor: AuthenticatedUser, pct: number) {
+    if (actor.role !== 'Super Admin') throw new ForbiddenException('Only a Super Admin changes the platform fee.');
+    const value = round2(pct);
+    if (!Number.isFinite(value) || value < 0 || value > 20) throw new BadRequestException('The platform fee must be between 0% and 20%.');
+    const before = await this.currentPlatformFeePct();
+    await this.prisma.platformSetting.upsert({ where: { key: PLATFORM_FEE_SETTING }, create: { key: PLATFORM_FEE_SETTING, value: String(value), updatedBy: actor.userId }, update: { value: String(value), updatedBy: actor.userId } });
+    await this.audit.recordActor(actor, { action: 'settlement.platform_fee.update', resourceType: 'PlatformSetting', resourceId: PLATFORM_FEE_SETTING, organisationId: actor.organisationId, countryNodeId: actor.countryNodeId, metadata: { before, after: value } });
+    return { platformFeePct: value };
+  }
+
+  /**
+   * Everything the settlement split needs for a pool's quarter: settled capital, the investors' profit-share
+   * beneficiaries, the project's approved smart contracts with asset owners, the PDP and the platform fee.
+   */
+  private async splitFor(client: Prisma.TransactionClient | PrismaService, pool: { poolId: string; projectId: string; currency: string }, report: { grossRevenue: number; eligibleCosts: number; poolSharePct: number }, year: number, quarter: number, investorSharePct: number) {
+    const [contributions, engagements, project, prior, feePct] = await Promise.all([
+      client.investmentContribution.findMany({ where: { poolId: pool.poolId, status: 'POSTED', currency: pool.currency }, select: { investorUserId: true, amount: true } }),
+      client.assetEngagement.findMany({ where: { projectId: pool.projectId, status: 'APPROVED' }, select: { id: true, akad: true, terms: true, startDate: true, endDate: true, asset: { select: { ownerUserId: true } } } }),
+      client.project.findUniqueOrThrow({ where: { projectId: pool.projectId }, select: { projectSponsorId: true } }),
+      this.priorResults(client, pool.poolId),
+      this.currentPlatformFeePct(),
+    ]);
+    const capital = new Map<string, number>();
+    contributions.forEach((item) => capital.set(item.investorUserId, (capital.get(item.investorUserId) || 0) + Number(item.amount)));
+    const named = capital.size ? await client.estateBeneficiary.findMany({ where: { ownerUserId: { in: [...capital.keys()] }, distributionType: 'Profit Share', allocationPercent: { not: null } }, orderBy: { createdAt: 'asc' }, select: { id: true, ownerUserId: true, name: true, allocationPercent: true } }) : [];
+    const beneficiaries = new Map<string, InvestorBeneficiary[]>();
+    named.forEach((row) => beneficiaries.set(row.ownerUserId, [...(beneficiaries.get(row.ownerUserId) ?? []), { beneficiaryId: row.id, sharePct: Number(row.allocationPercent) }]));
+    const problems: string[] = [];
+    const owners: OwnerTerms[] = [];
+    for (const engagement of engagements) {
+      const overlap = quarterOverlap(year, quarter, engagement.startDate, engagement.endDate);
+      if (overlap <= 0) continue;
+      const terms = (engagement.terms ?? {}) as EngagementTerms;
+      if (terms.currency && terms.currency !== pool.currency) { problems.push(`Smart contract ${engagement.id} is in ${terms.currency} but the pool is in ${pool.currency}.`); continue; }
+      if (engagement.akad === 'IJARAH') {
+        const monthly = offerMetrics('IJARAH', terms, engagement.startDate, engagement.endDate, null, null).monthlyRent ?? 0;
+        // The pool's part of the quarter's rent: the months the contract runs in it, times the pool's share of the project.
+        owners.push({ engagementId: engagement.id, ownerUserId: engagement.asset.ownerUserId, akad: 'IJARAH', rent: round2(monthly * 3 * overlap * (report.poolSharePct / 100)) });
+      } else if (engagement.akad === 'MUSHARAKAH') {
+        owners.push({ engagementId: engagement.id, ownerUserId: engagement.asset.ownerUserId, akad: 'MUSHARAKAH', profitSharePct: terms.profitSharePct ?? 0 });
+      }
+    }
+    const split = settlementSplit({ grossRevenue: report.grossRevenue, eligibleCosts: report.eligibleCosts, feePct, investorSharePct, prior, owners, capital, beneficiaries });
+    split.problems.unshift(...problems);
+    return { split, sponsorUserId: project.projectSponsorId, beneficiaryNames: new Map(named.map((row) => [row.id, row.name])) };
+  }
+
+  /** The split's totals, as stored on the distribution. */
+  private splitFields(split: SplitResult) {
+    const owner = round2(split.ownerRent.reduce((sum, item) => sum + item.amount, 0) + split.ownerProfit.reduce((sum, item) => sum + item.amount, 0));
+    return {
+      managerProfit: new Prisma.Decimal(split.managerProfit), platformFeePct: new Prisma.Decimal(split.feePct), platformFee: new Prisma.Decimal(split.platformFee),
+      pdpCostRepayment: new Prisma.Decimal(split.pdpCostRepayment), ownerPayout: new Prisma.Decimal(owner), pdpProfit: new Prisma.Decimal(split.pdpProfit),
+    };
+  }
+
+  /**
+   * The verified payout account each payee can be paid into now, or why not. Accounts are the payee's own
+   * (for a beneficiary, the one their investor added for them) in the pool's country.
+   */
+  private async accountStates(client: Prisma.TransactionClient | PrismaService, countryNodeId: string, userIds: string[], beneficiaryIds: string[]) {
+    const rows = await client.payoutDestination.findMany({
+      where: { countryNodeId, status: { in: ['VERIFIED', 'PENDING_VERIFICATION'] }, OR: [...(userIds.length ? [{ ownerUserId: { in: userIds }, estateBeneficiaryId: null }] : []), ...(beneficiaryIds.length ? [{ estateBeneficiaryId: { in: beneficiaryIds } }] : [])] },
+      orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }], select: { id: true, ownerUserId: true, estateBeneficiaryId: true, provider: true, maskedReference: true, status: true, cooldownUntil: true },
+    });
+    const now = new Date();
+    const state = (mine: typeof rows): AccountState => {
+      const ready = mine.find((row) => row.status === 'VERIFIED' && (!row.cooldownUntil || row.cooldownUntil <= now));
+      return { destination: ready ? { id: ready.id, provider: ready.provider, maskedReference: ready.maskedReference } : null, issue: ready ? null : mine.some((row) => row.status === 'VERIFIED') ? 'COOLING_OFF' : mine.length ? 'NOT_VERIFIED' : 'NO_ACCOUNT' };
+    };
+    return {
+      user: (userId: string) => state(rows.filter((row) => row.ownerUserId === userId && !row.estateBeneficiaryId)),
+      beneficiary: (beneficiaryId: string) => state(rows.filter((row) => row.estateBeneficiaryId === beneficiaryId)),
+    };
+  }
+
+  /**
+   * The shares a split pays, each with the account it goes to (or none: it is then held until one is verified).
+   * Investors' accounts come from the screen (checked by the caller); everyone else's are looked up here.
+   */
+  private async splitRows(context: { split: SplitResult; sponsorUserId: string }, countryNodeId: string, investorDestinations: Map<string, string | null>): Promise<SplitRow[]> {
+    const { split, sponsorUserId } = context;
+    const ownerIds = [...split.ownerRent, ...split.ownerProfit].map((item) => item.ownerUserId);
+    const beneficiaryIds = split.investors.flatMap((investor) => investor.beneficiaries.map((item) => item.beneficiaryId));
+    const accounts = await this.accountStates(this.prisma, countryNodeId, [sponsorUserId, ...ownerIds], beneficiaryIds);
+    const rows: SplitRow[] = [];
+    for (const investor of split.investors) {
+      rows.push({ recipientType: 'INVESTOR', beneficiaryUserId: investor.userId, destinationId: investorDestinations.get(investor.userId) ?? null, amount: investor.keeps });
+      for (const item of investor.beneficiaries) rows.push({ recipientType: 'BENEFICIARY', beneficiaryUserId: investor.userId, estateBeneficiaryId: item.beneficiaryId, destinationId: accounts.beneficiary(item.beneficiaryId).destination?.id ?? null, amount: item.amount });
+    }
+    const pdpAccount = accounts.user(sponsorUserId).destination?.id ?? null;
+    rows.push({ recipientType: 'PDP_COSTS', beneficiaryUserId: sponsorUserId, destinationId: pdpAccount, amount: split.pdpCostRepayment });
+    rows.push({ recipientType: 'PDP_PROFIT', beneficiaryUserId: sponsorUserId, destinationId: pdpAccount, amount: split.pdpProfit });
+    for (const item of split.ownerRent) rows.push({ recipientType: 'OWNER_RENT', beneficiaryUserId: item.ownerUserId, assetEngagementId: item.engagementId, destinationId: accounts.user(item.ownerUserId).destination?.id ?? null, amount: item.amount });
+    for (const item of split.ownerProfit) rows.push({ recipientType: 'OWNER_PROFIT', beneficiaryUserId: item.ownerUserId, assetEngagementId: item.engagementId, destinationId: accounts.user(item.ownerUserId).destination?.id ?? null, amount: item.amount });
+    return rows.filter((row) => row.amount > 0);
+  }
+
+  private async createRows(tx: Prisma.TransactionClient, distribution: { id: string; organisationId: string; countryNodeId: string; currency: string }, rows: SplitRow[]) {
+    for (const row of rows) {
+      await tx.distributionAllocation.create({ data: { distributionId: distribution.id, recipientType: row.recipientType, beneficiaryUserId: row.beneficiaryUserId, estateBeneficiaryId: row.estateBeneficiaryId ?? null, assetEngagementId: row.assetEngagementId ?? null, destinationId: row.destinationId, organisationId: distribution.organisationId, countryNodeId: distribution.countryNodeId, amount: new Prisma.Decimal(row.amount), currency: distribution.currency, status: 'PENDING' } });
+    }
+  }
+
+  /**
+   * A profit distribution under the settlement split. The investors' shares the screen sends must match the
+   * server's; the fee, the PDP's costs and share, the asset owners' rent and share and the beneficiaries' parts
+   * are worked out here.
+   */
+  private async createSplit(actor: AuthenticatedUser, input: CreateDistributionDto, pool: { poolId: string; projectId: string; currency: string; organisationId: string; countryNodeId: string }, terms: { id: string; investorProfitSharePct: Prisma.Decimal }) {
+    if (input.year === undefined || input.quarter === undefined) throw new BadRequestException('Choose the quarter: profit is shared from the project\'s verified quarterly performance report.');
+    const report = await this.reportFigures(pool, input.year, input.quarter);
+    if (report.problem !== null) throw new BadRequestException(report.problem);
+    const investorSharePct = Number(terms.investorProfitSharePct);
+    if (input.investorProfitSharePercent !== undefined && input.investorProfitSharePercent !== investorSharePct) throw new BadRequestException(`This pool's akad fixes the investor profit share at ${investorSharePct}%.`);
+    const periodName = report.periodName;
+    if (await this.prisma.distribution.findFirst({ where: { projectId: input.projectId, poolId: pool.poolId, periodName, ...OPEN_RESULT } })) throw new BadRequestException('A distribution already exists for this period.');
+    const context = await this.splitFor(this.prisma, pool, report, input.year, input.quarter, investorSharePct);
+    const { split } = context;
+    if (!split.investors.length) throw new BadRequestException('No settled investments are eligible for this distribution.');
+    if (split.problems.length) throw new BadRequestException(split.problems[0]);
+    if (split.outcome.distributableNet <= 0) throw new BadRequestException(`Nothing to distribute: this period's result is offset by ${split.outcome.unrecoveredLoss.toFixed(2)} of unrecovered losses. Record it as a period result instead.`);
+    const byInvestor = new Map(split.investors.map((investor) => [investor.userId, investor]));
+    if (new Set(input.allocations.map((allocation) => allocation.beneficiaryUserId)).size !== input.allocations.length) throw new BadRequestException('A beneficiary may only appear once in a distribution.');
+    for (const allocation of input.allocations) {
+      const investor = byInvestor.get(allocation.beneficiaryUserId);
+      if (!investor) throw new BadRequestException(`Beneficiary ${allocation.beneficiaryUserId} has no settled investment in this pool.`);
+      if (allocation.amount !== undefined && Math.abs(allocation.amount - investor.amount) > 0.01) throw new BadRequestException(`Allocation for ${allocation.beneficiaryUserId} does not match the server-calculated entitlement.`);
+    }
+    if (input.allocations.length !== split.investors.length) throw new BadRequestException('Every investor with settled capital in the pool must receive their share.');
+    if (Math.abs(input.totalAmount - split.investorProfit) > 0.01) throw new BadRequestException('Distribution allocations must equal the calculated investor profit.');
+    const chosen = input.allocations.flatMap((allocation) => (allocation.destinationId ? [allocation.destinationId] : []));
+    const destinations = chosen.length ? await this.prisma.payoutDestination.findMany({ where: { id: { in: chosen }, countryNodeId: input.countryNodeId, status: 'VERIFIED', estateBeneficiaryId: null } }) : [];
+    for (const allocation of input.allocations) {
+      if (!allocation.destinationId) continue;
+      const destination = destinations.find((item) => item.id === allocation.destinationId);
+      if (!destination || destination.ownerUserId !== allocation.beneficiaryUserId || (destination.cooldownUntil && destination.cooldownUntil > new Date())) throw new BadRequestException(`Payout destination for ${allocation.beneficiaryUserId} is not verified or is still in its cooling-off period.`);
+    }
+    const rows = await this.splitRows(context, pool.countryNodeId, new Map(input.allocations.map((allocation) => [allocation.beneficiaryUserId, allocation.destinationId ?? null])));
+    return this.prisma.$transaction(async (tx) => {
+      await this.assertOutcomeUnchanged(tx, pool.poolId, split.net, split.outcome.distributableNet);
+      const created = await tx.distribution.create({ data: { kind: 'PROFIT', distributableNet: new Prisma.Decimal(split.outcome.distributableNet), lossOffset: new Prisma.Decimal(split.outcome.lossOffset), projectId: input.projectId, poolId: pool.poolId, organisationId: input.organisationId, countryNodeId: input.countryNodeId, totalAmount: new Prisma.Decimal(split.investorProfit), currency: input.currency, periodName, grossRevenue: new Prisma.Decimal(report.grossRevenue), eligibleCosts: new Prisma.Decimal(report.eligibleCosts), netProfit: new Prisma.Decimal(split.net), investorProfit: new Prisma.Decimal(split.investorProfit), akadTermsId: terms.id, investorProfitSharePct: new Prisma.Decimal(investorSharePct), performanceReportId: report.reportId, poolSharePct: new Prisma.Decimal(report.poolSharePct), ...this.splitFields(split), status: 'CALCULATED', createdBy: actor.userId } });
+      await this.createRows(tx, created, rows);
+      await this.audit.recordActor(actor, { action: 'distribution.calculated', resourceType: 'Distribution', resourceId: created.id, organisationId: created.organisationId, countryNodeId: created.countryNodeId, metadata: { projectId: input.projectId, poolId: pool.poolId, periodName, grossRevenue: report.grossRevenue, eligibleCosts: report.eligibleCosts, netProfit: split.net, investorProfit: split.investorProfit, investorProfitSharePct: investorSharePct, managerProfit: split.managerProfit, performanceReportId: report.reportId, poolSharePct: report.poolSharePct, akadTermsId: terms.id, lossOffset: split.outcome.lossOffset, distributableNet: split.outcome.distributableNet, platformFeePct: split.feePct, platformFee: split.platformFee, pdpCostRepayment: split.pdpCostRepayment, pdpProfit: split.pdpProfit, ownerRent: split.ownerRent, ownerProfit: split.ownerProfit, shares: rows.length } }, tx);
       return tx.distribution.findUniqueOrThrow({ where: { id: created.id }, include: { allocations: true } });
     });
   }
@@ -206,34 +386,52 @@ export class DistributionService {
   async process(actor: AuthenticatedUser, id: string) {
     const distribution = await this.get(actor, id);
     if (distribution.status !== 'APPROVED') throw new BadRequestException('Only approved distributions can be processed.');
-    if (distribution.kind !== 'PROFIT') throw new BadRequestException(`A recorded ${distribution.kind} result has nothing to pay out.`);
+    const split = distribution.platformFeePct !== null && distribution.platformFeePct !== undefined;
+    if (distribution.kind !== 'PROFIT' && !split) throw new BadRequestException(`A recorded ${distribution.kind} result has nothing to pay out.`);
     const books = postingOnBehalfOf(actor, distribution);
+    // Under the split everything is paid from the period's income: the fee, costs, rent and every share.
+    const required = payoutTotal(distribution);
     if (distribution.poolId) {
       const pool = await this.prisma.wealthPool.findUnique({ where: { poolId: distribution.poolId }, select: { poolId: true, organisationId: true, countryNodeId: true, currency: true } });
       const available = pool ? (await this.profitFunds(pool)).available : 0;
-      if (available + 0.005 < Number(distribution.totalAmount)) throw new BadRequestException(`Record the project income received for this pool first: ${available.toFixed(2)} of income is available to pay ${Number(distribution.totalAmount).toFixed(2)} in profit.`);
+      if (available + 0.005 < required) throw new BadRequestException(split
+        ? `Record the income the PDP sent for this pool first: ${available.toFixed(2)} of income is available to pay ${required.toFixed(2)} (fee, costs and shares).`
+        : `Record the project income received for this pool first: ${available.toFixed(2)} of income is available to pay ${required.toFixed(2)} in profit.`);
     }
     const source = await this.ledger.ensureAccount(books, { accountCode: `POOL-${distribution.poolId || distribution.projectId}-CASH-${distribution.currency}`, accountType: 'ASSET', ownerType: distribution.poolId ? 'POOL' : 'PROJECT', ownerId: distribution.poolId || distribution.projectId, organisationId: distribution.organisationId, countryNodeId: distribution.countryNodeId, currency: distribution.currency });
     const sourceBalance = await this.ledger.getBalance(books, source.id);
-    if (sourceBalance.balance + 0.005 < Number(distribution.totalAmount)) throw new BadRequestException('Distribution exceeds the available pool balance.');
+    if (sourceBalance.balance + 0.005 < required) throw new BadRequestException('Distribution exceeds the available pool balance.');
     const allocations = distribution.allocations;
     // A share whose account is missing, or was suspended (estate case) or removed since it was calculated, is held:
-    // it is credited to the investor in the books now, and sent once they have a verified account.
+    // it is credited to the payee in the books now, and sent once they have a verified account.
     const payable = (allocation: (typeof allocations)[number]) => Boolean(allocation.destination && allocation.destination.status === 'VERIFIED');
     const held = allocations.filter((allocation) => !payable(allocation));
-    const beneficiaries = await Promise.all(allocations.map(async (allocation) => this.ledger.ensureAccount(books, await investorCashAccount(this.prisma, allocation.beneficiaryUserId, distribution.organisationId, distribution.countryNodeId, distribution.currency))));
+    const beneficiaries = await Promise.all(allocations.map(async (allocation) => this.ledger.ensureAccount(books, allocation.estateBeneficiaryId
+      ? { accountCode: `BENEFICIARY-${allocation.estateBeneficiaryId}-PAYABLE-${distribution.currency}`, accountType: 'ASSET', ownerType: 'BENEFICIARY', ownerId: allocation.estateBeneficiaryId, organisationId: distribution.organisationId, countryNodeId: distribution.countryNodeId, currency: distribution.currency }
+      : await investorCashAccount(this.prisma, allocation.beneficiaryUserId, distribution.organisationId, distribution.countryNodeId, distribution.currency))));
+    const platformFee = Number(distribution.platformFee ?? 0);
+    // Same kind of account as an investor's: what the trust account owes the platform, raised by each fee (a debit).
+    const feeAccount = platformFee > 0 ? await this.ledger.ensureAccount(books, { accountCode: `ORG-${distribution.organisationId}-PLATFORM-FEE-${distribution.currency}`, accountType: 'ASSET', ownerType: 'PLATFORM', ownerId: 'PLATFORM', organisationId: distribution.organisationId, countryNodeId: distribution.countryNodeId, currency: distribution.currency }) : null;
     const processed = await this.prisma.$transaction(async (tx) => {
       const claimed = await tx.distribution.updateMany({ where: { id, status: 'APPROVED', version: distribution.version }, data: { status: 'PROCESSING', processedAt: new Date(), version: { increment: 1 } } });
       if (!claimed.count) throw new BadRequestException('Distribution changed concurrently.');
+      // Only the fee to keep (or nothing at all): no payout to wait for.
+      if (!allocations.length) await tx.distribution.update({ where: { id }, data: { status: 'SETTLED', settledAt: new Date() } });
       for (let index = 0; index < allocations.length; index += 1) {
         const allocation = allocations[index];
-        const ledger = await this.ledger.postInTransaction(tx, books, { transactionType: 'DISTRIBUTION', referenceType: 'DistributionAllocation', referenceId: allocation.id, currency: distribution.currency, description: `${distribution.periodName} distribution`, idempotencyKey: `distribution:${distribution.id}:${allocation.id}`, entries: [{ accountId: beneficiaries[index].id, direction: 'DEBIT', amount: Number(allocation.amount), description: 'Beneficiary distribution' }, { accountId: source.id, direction: 'CREDIT', amount: Number(allocation.amount), description: 'Pool distribution' }] });
+        const what = SHARE_LABEL[allocation.recipientType as RecipientType] ?? SHARE_LABEL.INVESTOR;
+        const ledger = await this.ledger.postInTransaction(tx, books, { transactionType: 'DISTRIBUTION', referenceType: 'DistributionAllocation', referenceId: allocation.id, currency: distribution.currency, description: `${distribution.periodName} ${what}`, idempotencyKey: `distribution:${distribution.id}:${allocation.id}`, entries: [{ accountId: beneficiaries[index].id, direction: 'DEBIT', amount: Number(allocation.amount), description: what }, { accountId: source.id, direction: 'CREDIT', amount: Number(allocation.amount), description: 'Pool distribution' }] });
         await tx.distributionAllocation.update({ where: { id: allocation.id }, data: { ledgerTransactionId: ledger.id, status: 'QUEUED' } });
         if (!payable(allocation)) { await tx.distributionAllocation.update({ where: { id: allocation.id }, data: { status: 'HELD' } }); continue; }
         await tx.payoutInstruction.create({ data: { allocationId: allocation.id, destinationId: allocation.destinationId, beneficiaryUserId: allocation.beneficiaryUserId, destinationHash: allocation.destination?.destinationHash, amount: allocation.amount, currency: distribution.currency, idempotencyKey: `payout:${allocation.id}`, status: 'QUEUED' } });
       }
+      if (feeAccount) {
+        // The platform's fee, kept by the Settlement Officer from the profit before it is shared.
+        await this.ledger.postInTransaction(tx, books, { transactionType: 'PLATFORM_FEE', referenceType: 'Distribution', referenceId: id, currency: distribution.currency, description: `${distribution.periodName} platform fee (${Number(distribution.platformFeePct)}% of the profit)`, idempotencyKey: `platform-fee:${id}`, entries: [{ accountId: feeAccount.id, direction: 'DEBIT', amount: platformFee, description: 'Platform fee' }, { accountId: source.id, direction: 'CREDIT', amount: platformFee, description: 'Platform fee from the pool income' }] });
+      }
       const managerProfit = Number(distribution.managerProfit ?? 0);
-      if (managerProfit > 0 && distribution.poolId) {
+      // Before the split the PDP kept the manager's share; under the split it is paid out as shares above.
+      if (managerProfit > 0 && distribution.poolId && !split) {
         // A memorandum entry: the manager's share under the akad, kept by the PDP outside the trust account. No cash moves.
         const [shareAccount, retainedAccount] = await Promise.all([
           this.ledger.ensureAccount(books, { accountCode: `POOL-${distribution.poolId}-MANAGER-SHARE-${distribution.currency}`, accountType: 'EQUITY', ownerType: 'POOL', ownerId: distribution.poolId, organisationId: distribution.organisationId, countryNodeId: distribution.countryNodeId, currency: distribution.currency }),
@@ -241,14 +439,23 @@ export class DistributionService {
         ]);
         await this.ledger.postInTransaction(tx, books, { transactionType: 'MANAGER_PROFIT_SHARE', referenceType: 'Distribution', referenceId: id, currency: distribution.currency, description: `${distribution.periodName} manager's share under the akad (kept by the PDP)`, idempotencyKey: `manager-share:${id}`, entries: [{ accountId: shareAccount.id, direction: 'DEBIT', amount: managerProfit, description: 'Manager (mudarib) share of profit' }, { accountId: retainedAccount.id, direction: 'CREDIT', amount: managerProfit, description: 'Kept by the PDP outside the trust account' }] });
       }
-      await this.audit.recordActor(actor, { action: 'distribution.process', resourceType: 'Distribution', resourceId: id, organisationId: distribution.organisationId, countryNodeId: distribution.countryNodeId, metadata: { allocationCount: allocations.length, heldCount: held.length, managerProfit: managerProfit || null, payoutProvider: 'MANUAL_BANK_FILE' } }, tx);
+      await this.audit.recordActor(actor, { action: 'distribution.process', resourceType: 'Distribution', resourceId: id, organisationId: distribution.organisationId, countryNodeId: distribution.countryNodeId, metadata: { allocationCount: allocations.length, heldCount: held.length, managerProfit: managerProfit || null, platformFee: platformFee || null, payoutProvider: 'MANUAL_BANK_FILE' } }, tx);
       return tx.distribution.findUniqueOrThrow({ where: { id }, include: { allocations: { include: { payoutInstruction: true } } } });
     });
-    if (held.length) {
-      await this.notifications?.notifyUsers([...new Set(held.map((allocation) => allocation.beneficiaryUserId))], {
-        type: 'DISTRIBUTION', title: 'Your profit is waiting for a bank account',
-        message: `Your profit from ${distribution.periodName} is credited to you and is waiting for a verified bank account. Add or check your payout account in Profile; it is sent once the account is verified.`,
+    const heldOwn = held.filter((allocation) => !allocation.estateBeneficiaryId);
+    if (heldOwn.length) {
+      await this.notifications?.notifyUsers([...new Set(heldOwn.map((allocation) => allocation.beneficiaryUserId))], {
+        type: 'DISTRIBUTION', title: 'Your payment is waiting for a bank account',
+        message: `Your payment from ${distribution.periodName} is credited to you and is waiting for a verified bank account. Add or check your payout account in Profile; it is sent once the account is verified.`,
         resourceType: 'Distribution', resourceId: id, dedupeKey: `distribution-held:${id}`,
+      });
+    }
+    const heldForBeneficiaries = held.filter((allocation) => allocation.estateBeneficiaryId);
+    if (heldForBeneficiaries.length) {
+      await this.notifications?.notifyUsers([...new Set(heldForBeneficiaries.map((allocation) => allocation.beneficiaryUserId))], {
+        type: 'DISTRIBUTION', title: "A beneficiary's share is waiting for a bank account",
+        message: `Part of your profit from ${distribution.periodName} goes to a beneficiary you named, who has no verified bank account yet. Add their account in Beneficiaries; it is sent once the account is verified.`,
+        resourceType: 'Distribution', resourceId: id, dedupeKey: `distribution-held-beneficiary:${id}`,
       });
     }
     return processed;
@@ -344,8 +551,8 @@ export class DistributionService {
     assertSettlementScope(actor, allocation.distribution, 'Distribution');
     if (allocation.status !== 'HELD') throw new BadRequestException('Only a held share can be sent.');
     return this.prisma.$transaction(async (tx) => {
-      const destination = await this.readyDestination(tx, allocation.beneficiaryUserId, allocation.distribution.countryNodeId);
-      if (!destination) throw new BadRequestException('The investor has no verified payout account past its 48-hour wait yet. Send it once one is verified.');
+      const destination = await this.readyDestination(tx, { ownerUserId: allocation.beneficiaryUserId, estateBeneficiaryId: allocation.estateBeneficiaryId }, allocation.distribution.countryNodeId);
+      if (!destination) throw new BadRequestException(allocation.estateBeneficiaryId ? 'The beneficiary has no verified payout account past its 48-hour wait yet. Send it once one is verified.' : 'The investor has no verified payout account past its 48-hour wait yet. Send it once one is verified.');
       const claimed = await tx.distributionAllocation.updateMany({ where: { id: allocationId, status: 'HELD' }, data: { status: 'QUEUED', destinationId: destination.id } });
       if (!claimed.count) throw new BadRequestException('This share changed meanwhile. Reload to see it.');
       await tx.payoutInstruction.create({ data: { allocationId, destinationId: destination.id, beneficiaryUserId: allocation.beneficiaryUserId, destinationHash: destination.destinationHash, amount: allocation.amount, currency: allocation.currency, idempotencyKey: `payout:${allocationId}`, status: 'QUEUED' } });
@@ -361,9 +568,9 @@ export class DistributionService {
     if (destination?.status !== 'VERIFIED') throw new BadRequestException('This payout account is no longer verified (suspended for an estate case, or removed by its owner). Mark the payout failed, then send it again once the investor or estate has a verified account.');
   }
 
-  /** The beneficiary's account to send a payout to now: verified, past its cooling-off, default first. */
-  private async readyDestination(tx: Prisma.TransactionClient, ownerUserId: string, countryNodeId: string) {
-    const accounts = await tx.payoutDestination.findMany({ where: { ownerUserId, countryNodeId, status: 'VERIFIED' }, orderBy: [{ isDefault: 'desc' }, { verifiedAt: 'desc' }] });
+  /** The payee's account to send a payout to now: verified, past its cooling-off, default first. A beneficiary's is their own. */
+  private async readyDestination(tx: Prisma.TransactionClient, payee: { ownerUserId: string; estateBeneficiaryId: string | null }, countryNodeId: string) {
+    const accounts = await tx.payoutDestination.findMany({ where: { ...(payee.estateBeneficiaryId ? { estateBeneficiaryId: payee.estateBeneficiaryId } : { ownerUserId: payee.ownerUserId, estateBeneficiaryId: null }), countryNodeId, status: 'VERIFIED' }, orderBy: [{ isDefault: 'desc' }, { verifiedAt: 'desc' }] });
     const now = new Date();
     return accounts.find((account) => !account.cooldownUntil || account.cooldownUntil <= now) ?? null;
   }
@@ -415,7 +622,7 @@ export class DistributionService {
     return this.prisma.$transaction(async (tx) => {
       // The old account may have been suspended (estate case) or removed: send to the beneficiary's current verified account.
       const current = payout.destinationId ? await tx.payoutDestination.findUnique({ where: { id: payout.destinationId } }) : null;
-      const destination = !current ? null : current.status === 'VERIFIED' ? current : await this.readyDestination(tx, payout.beneficiaryUserId, payout.allocation.distribution.countryNodeId);
+      const destination = !current ? null : current.status === 'VERIFIED' ? current : await this.readyDestination(tx, { ownerUserId: payout.beneficiaryUserId, estateBeneficiaryId: payout.allocation.estateBeneficiaryId }, payout.allocation.distribution.countryNodeId);
       if (current && !destination) throw new BadRequestException('The beneficiary has no verified payout account past its cooling-off period yet. Send it again once one is verified.');
       const claimed = await tx.payoutInstruction.updateMany({ where: { id: payoutId, status: payout.status }, data: { status: 'QUEUED', providerReference: null, failureReason: null, submittedAt: null, settledAt: null, ...(destination ? { destinationId: destination.id, destinationHash: destination.destinationHash } : {}) } });
       if (!claimed.count) throw new BadRequestException('Payout changed concurrently.');
@@ -545,12 +752,15 @@ export class DistributionService {
     const rows = await this.prisma.distribution.findMany({ where: settlementScopeFilter(actor), orderBy: { createdAt: 'desc' }, include: { allocations: { include: { payoutInstruction: true, destination: { select: { provider: true, maskedReference: true, accountHolder: true } } } }, approvals: true }, take: 100 });
     const poolIds = [...new Set(rows.map((row) => row.poolId).filter((id): id is string => Boolean(id)))];
     const userIds = [...new Set(rows.flatMap((row) => [row.createdBy, ...(row.approvedBy ? [row.approvedBy] : []), ...row.allocations.map((allocation) => allocation.beneficiaryUserId)]))];
-    const [pools, users] = await Promise.all([
+    const beneficiaryIds = [...new Set(rows.flatMap((row) => row.allocations.flatMap((allocation) => (allocation.estateBeneficiaryId ? [allocation.estateBeneficiaryId] : []))))];
+    const [pools, users, named] = await Promise.all([
       poolIds.length ? this.prisma.wealthPool.findMany({ where: { poolId: { in: poolIds } }, select: { poolId: true, poolName: true } }) : [],
       userIds.length ? this.prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } }) : [],
+      beneficiaryIds.length ? this.prisma.estateBeneficiary.findMany({ where: { id: { in: beneficiaryIds } }, select: { id: true, name: true } }) : [],
     ]);
     const poolName = new Map(pools.map((pool) => [pool.poolId, pool.poolName]));
     const userName = new Map(users.map((user) => [user.id, user.name]));
+    const beneficiaryName = new Map(named.map((row) => [row.id, row.name]));
     return rows.map((row) => ({
       ...row,
       poolName: row.poolId ? poolName.get(row.poolId) ?? null : null,
@@ -560,6 +770,8 @@ export class DistributionService {
       canApprove: row.status === 'PENDING_APPROVAL' && row.createdBy !== actor.userId && OPERATORS.has(actor.role),
       allocations: row.allocations.map((allocation) => ({
         ...allocation, beneficiaryName: userName.get(allocation.beneficiaryUserId) ?? null,
+        // A beneficiary's share is paid to the person the investor named, not to the investor.
+        estateBeneficiaryName: allocation.estateBeneficiaryId ? beneficiaryName.get(allocation.estateBeneficiaryId) ?? null : null,
         // The officer who marked a payout sent cannot also confirm the money arrived.
         payoutInstruction: allocation.payoutInstruction ? { ...allocation.payoutInstruction, canSettle: allocation.payoutInstruction.status === 'SUBMITTED' && allocation.payoutInstruction.submittedBy !== actor.userId, hasProof: Boolean(allocation.payoutInstruction.settlementProofId) } : null,
       })),
@@ -607,47 +819,58 @@ export class DistributionService {
     const report = await this.reportFigures(pool, input.year, input.quarter);
     const grossRevenue = report.problem === null ? report.grossRevenue : 0;
     const eligibleCosts = report.problem === null ? report.eligibleCosts : 0;
-    const net = round2(grossRevenue - eligibleCosts);
-    const outcome = periodOutcome(await this.priorResults(this.prisma, pool.poolId), net);
     const sharePct = Number(terms.investorProfitSharePct);
-    const investorProfit = round2(outcome.distributableNet * (sharePct / 100));
-    const contributions = await this.prisma.investmentContribution.findMany({ where: { poolId: pool.poolId, status: 'POSTED', currency: pool.currency }, select: { investorUserId: true, amount: true } });
-    const capital = new Map<string, number>();
-    contributions.forEach((item) => capital.set(item.investorUserId, (capital.get(item.investorUserId) || 0) + Number(item.amount)));
-    const capitalTotal = [...capital.values()].reduce((sum, amount) => sum + amount, 0);
-    const ids = [...capital.keys()];
-    const [users, destinations] = await Promise.all([
-      ids.length ? this.prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : [],
-      ids.length ? this.prisma.payoutDestination.findMany({ where: { ownerUserId: { in: ids }, countryNodeId: pool.countryNodeId, status: { in: ['VERIFIED', 'PENDING_VERIFICATION'] } }, orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }], select: { id: true, ownerUserId: true, provider: true, maskedReference: true, status: true, cooldownUntil: true, isDefault: true } }) : [],
+    const context = await this.splitFor(this.prisma, pool, { grossRevenue, eligibleCosts, poolSharePct: report.problem === null ? report.poolSharePct : 0 }, input.year, input.quarter, sharePct);
+    const { split, sponsorUserId, beneficiaryNames } = context;
+    const ids = split.investors.map((investor) => investor.userId);
+    const ownerIds = [...new Set([...split.ownerRent, ...split.ownerProfit].map((item) => item.ownerUserId))];
+    const beneficiaryIds = split.investors.flatMap((investor) => investor.beneficiaries.map((item) => item.beneficiaryId));
+    const [users, accounts] = await Promise.all([
+      this.prisma.user.findMany({ where: { id: { in: [...ids, sponsorUserId, ...ownerIds] } }, select: { id: true, name: true } }),
+      this.accountStates(this.prisma, pool.countryNodeId, [...ids, sponsorUserId, ...ownerIds], beneficiaryIds),
     ]);
-    const now = new Date();
-    const investors = ids.map((userId) => {
-      const mine = destinations.filter((destination) => destination.ownerUserId === userId);
-      const ready = mine.find((destination) => destination.status === 'VERIFIED' && (!destination.cooldownUntil || destination.cooldownUntil <= now));
-      const issue = ready ? null : mine.some((destination) => destination.status === 'VERIFIED') ? 'COOLING_OFF' : mine.length ? 'NOT_VERIFIED' : 'NO_ACCOUNT';
-      const amount = capitalTotal ? round2(investorProfit * ((capital.get(userId) || 0) / capitalTotal)) : 0;
-      return { userId, name: users.find((user) => user.id === userId)?.name ?? userId, capital: round2(capital.get(userId) || 0), sharePct: capitalTotal ? Math.round(((capital.get(userId) || 0) / capitalTotal) * 10000) / 100 : 0, amount, destination: ready ? { id: ready.id, provider: ready.provider, maskedReference: ready.maskedReference } : null, issue };
-    }).sort((a, b) => b.capital - a.capital);
+    const nameOf = (userId: string) => users.find((user) => user.id === userId)?.name ?? userId;
+    const capitalTotal = split.investors.reduce((sum, investor) => sum + investor.capital, 0);
+    const investors = split.investors.map((investor) => ({
+      userId: investor.userId, name: nameOf(investor.userId), capital: investor.capital,
+      sharePct: capitalTotal ? Math.round((investor.capital / capitalTotal) * 10000) / 100 : 0,
+      amount: investor.amount, keeps: investor.keeps, ...accounts.user(investor.userId),
+      beneficiaries: investor.beneficiaries.map((item) => ({ ...item, name: beneficiaryNames.get(item.beneficiaryId) ?? item.beneficiaryId, ...accounts.beneficiary(item.beneficiaryId) })),
+    }));
+    const pdp = { userId: sponsorUserId, name: nameOf(sponsorUserId), costs: split.pdpCostRepayment, profit: split.pdpProfit, ...accounts.user(sponsorUserId) };
+    const owners = [
+      ...split.ownerRent.map((item) => ({ kind: 'RENT' as const, engagementId: item.engagementId, userId: item.ownerUserId, name: nameOf(item.ownerUserId), sharePct: null, amount: item.amount, ...accounts.user(item.ownerUserId) })),
+      ...split.ownerProfit.map((item) => ({ kind: 'PROFIT' as const, engagementId: item.engagementId, userId: item.ownerUserId, name: nameOf(item.ownerUserId), sharePct: item.sharePct, amount: item.amount, ...accounts.user(item.ownerUserId) })),
+    ];
     const duplicate = await this.prisma.distribution.findFirst({ where: { poolId: pool.poolId, periodName: report.periodName, ...OPEN_RESULT }, select: { id: true } });
     const verifier = report.problem === null && report.verifiedBy ? await this.prisma.user.findUnique({ where: { id: report.verifiedBy }, select: { name: true } }) : null;
+    const paying = split.kind === 'PROFIT';
+    const heldCount = [
+      ...(paying ? investors.flatMap((investor) => [...(investor.keeps > 0 ? [investor.issue] : []), ...investor.beneficiaries.filter((item) => item.amount > 0).map((item) => item.issue)]) : []),
+      ...((split.pdpCostRepayment > 0 || split.pdpProfit > 0) ? [pdp.issue] : []),
+      ...owners.filter((owner) => owner.amount > 0).map((owner) => owner.issue),
+    ].filter(Boolean).length;
     return {
       pool: { poolId: pool.poolId, poolName: pool.poolName, projectId: pool.projectId, organisationId: pool.organisationId, countryNodeId: pool.countryNodeId, currency: pool.currency, status: pool.status },
-      periodName: report.periodName, year: input.year, quarter: input.quarter, grossRevenue, eligibleCosts, netResult: net,
+      periodName: report.periodName, year: input.year, quarter: input.quarter, grossRevenue, eligibleCosts, netResult: split.net,
       report: report.problem === null ? { id: report.reportId, revenue: report.reportRevenue, costs: report.reportCosts, verifiedAt: report.verifiedAt, verifiedByName: verifier?.name ?? null, poolSharePct: report.poolSharePct } : null,
-      unrecoveredLossBefore: outcome.unrecoveredLoss, lossOffset: outcome.lossOffset, distributableNet: outcome.distributableNet,
-      investorProfitSharePct: sharePct, investorProfit,
+      unrecoveredLossBefore: split.outcome.unrecoveredLoss, lossOffset: split.outcome.lossOffset, distributableNet: split.outcome.distributableNet,
+      investorProfitSharePct: sharePct, investorProfit: split.investorProfit,
       // The amount the distribution is created for: the investors' parts as rounded, so they add up exactly.
-      totalAmount: round2(investors.reduce((sum, investor) => sum + investor.amount, 0)),
-      kind: net < 0 ? 'LOSS' : outcome.distributableNet <= 0 ? 'ABSORBED' : 'PROFIT',
+      totalAmount: split.investorProfit,
+      kind: split.kind,
       investors, funds: await this.profitFunds(pool),
-      // Investors without a usable account are still included: their share is held and sent once their account is verified.
-      heldCount: outcome.distributableNet > 0 ? investors.filter((investor) => investor.issue).length : 0,
-      managerSharePct: round2(100 - sharePct), managerProfit: round2(outcome.distributableNet * ((100 - sharePct) / 100)),
+      // Payees without a usable account are still included: their share is held and sent once their account is verified.
+      heldCount,
+      managerSharePct: round2(100 - sharePct), managerProfit: split.managerProfit,
+      // The settlement split: the fee kept from the profit, the PDP's costs and share, the asset owners' rent and share.
+      platformFeePct: split.feePct, platformFee: split.platformFee, pdp, owners, payoutTotal: split.payoutTotal,
       problems: [
         ...(report.problem !== null ? [report.problem] : []),
         ...(!DISTRIBUTABLE_POOL_STATUSES.includes(pool.status) ? ['The pool must be full or closed before profit is shared.'] : []),
-        ...(!capital.size ? ['No investor has settled capital in this pool.'] : []),
+        ...(!ids.length ? ['No investor has settled capital in this pool.'] : []),
         ...(duplicate ? ['A result already exists for this period.'] : []),
+        ...split.problems,
       ],
     };
   }
@@ -796,10 +1019,11 @@ export class DistributionService {
     const [credits, debits, paid] = await Promise.all([
       this.prisma.ledgerEntry.aggregate({ where: { account: { accountCode: `POOL-${pool.poolId}-INCOME-${pool.currency}` }, direction: 'CREDIT' }, _sum: { amount: true } }),
       this.prisma.ledgerEntry.aggregate({ where: { account: { accountCode: `POOL-${pool.poolId}-INCOME-${pool.currency}` }, direction: 'DEBIT' }, _sum: { amount: true } }),
-      this.prisma.distribution.aggregate({ where: { poolId: pool.poolId, kind: 'PROFIT', status: { in: PAID_OUT_STATUSES } }, _sum: { totalAmount: true } }),
+      // Under the split a loss or absorbed period pays too (rent and costs), so every kind counts.
+      this.prisma.distribution.aggregate({ where: { poolId: pool.poolId, OR: [{ kind: 'PROFIT' }, { platformFeePct: { not: null } }], status: { in: PAID_OUT_STATUSES } }, _sum: { totalAmount: true, platformFee: true, pdpCostRepayment: true, ownerPayout: true, pdpProfit: true } }),
     ]);
     const income = round2(Number(credits._sum.amount ?? 0) - Number(debits._sum.amount ?? 0));
-    const paidOut = round2(Number(paid._sum.totalAmount ?? 0));
+    const paidOut = payoutTotal({ ...paid._sum, totalAmount: paid._sum.totalAmount ?? 0 });
     return { incomeRecorded: income, profitPaidOut: paidOut, available: round2(income - paidOut) };
   }
 

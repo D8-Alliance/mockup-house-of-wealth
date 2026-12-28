@@ -61,6 +61,9 @@ export function estateRuleError(item: EstateItem, others: EstateItem[], heirCons
   if (item.distributionType === 'Faraid Heir' && INSTITUTIONS.includes(item.relation as Relation)) {
     return 'An institution cannot be a faraid heir. Use Wasiyyah (up to one-third) or Zakat & Sadaqah instead.';
   }
+  if (item.distributionType === 'Profit Share' && total(others, 'Profit Share') + (item.allocationPercent ?? 0) > 100) {
+    return 'The profit shares you give your beneficiaries cannot add up to more than 100% of your profit.';
+  }
   if (item.distributionType === 'Will Beneficiary' && total(others, 'Will Beneficiary') + (item.allocationPercent ?? 0) > 100) {
     return 'The shares under your will cannot add up to more than 100%.';
   }

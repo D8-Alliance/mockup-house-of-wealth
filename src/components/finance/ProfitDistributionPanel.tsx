@@ -27,6 +27,7 @@ const STATUS_LABEL: Record<string, string> = {
 const KIND_LABEL: Record<string, string> = { PROFIT: 'Profit', LOSS: 'Loss', ABSORBED: 'Absorbed by earlier losses' };
 const PAYOUT_LABEL: Record<string, string> = { QUEUED: 'To send', SUBMITTED: 'Sent to bank', SETTLED: 'Paid', FAILED: 'Failed', REVERSED: 'Reversed' };
 const ISSUE_LABEL: Record<string, string> = { NO_ACCOUNT: 'No payout account', NOT_VERIFIED: 'Account not verified', COOLING_OFF: 'Account in cooling-off period' };
+const RECIPIENT_LABEL: Record<string, string> = { INVESTOR: 'Investor', BENEFICIARY: 'Beneficiary', PDP_COSTS: 'PDP: project costs paid back', PDP_PROFIT: 'PDP: its share of the profit', OWNER_RENT: 'Asset owner: Ijarah rent', OWNER_PROFIT: 'Asset owner: Musharakah share of profit' };
 const INCOME_LABEL: Record<string, string> = { PENDING: 'Waiting for a second officer', CONFIRMED: 'Confirmed', REJECTED: 'Not confirmed' };
 
 /**
@@ -177,6 +178,43 @@ const IncomeForm: React.FC<{ pool: SettlementPool; onDone: () => void }> = ({ po
   );
 };
 
+/** A payee's bank account, or why their share will be held. */
+const AccountLine: React.FC<{ destination: { provider: string; maskedReference: string | null } | null; issue: string | null }> = ({ destination, issue }) => {
+  const { t } = useT();
+  return destination
+    ? <>{`${destination.provider} ${destination.maskedReference ?? ''}`}</>
+    : <span className="text-amber-700 dark:text-amber-300 font-bold">{t(ISSUE_LABEL[issue ?? 'NO_ACCOUNT'])} · {t('held until verified')}</span>;
+};
+
+/** The settlement split's payees besides the investors: the PDP (costs and share) and the asset owners (rent or share). */
+const SplitPayees: React.FC<{ preview: DistributionPreview; currency: string }> = ({ preview, currency }) => {
+  const { t } = useT();
+  const rows: Array<{ key: string; who: string; what: string; amount: number; destination: { provider: string; maskedReference: string | null } | null; issue: string | null }> = [];
+  if (preview.pdp && preview.pdp.costs > 0) rows.push({ key: 'pdp-costs', who: preview.pdp.name, what: t('PDP: project costs paid back'), amount: preview.pdp.costs, destination: preview.pdp.destination, issue: preview.pdp.issue });
+  if (preview.pdp && preview.pdp.profit > 0) rows.push({ key: 'pdp-profit', who: preview.pdp.name, what: t('PDP: its share of the profit'), amount: preview.pdp.profit, destination: preview.pdp.destination, issue: preview.pdp.issue });
+  for (const owner of preview.owners ?? []) {
+    if (owner.amount <= 0) continue;
+    rows.push({ key: `${owner.kind}-${owner.engagementId}`, who: owner.name, what: owner.kind === 'RENT' ? t('Asset owner: Ijarah rent ({id})', { id: owner.engagementId }) : t('Asset owner: {pct}% of the manager\'s share ({id})', { pct: owner.sharePct ?? 0, id: owner.engagementId }), amount: owner.amount, destination: owner.destination, issue: owner.issue });
+  }
+  if (!rows.length) return null;
+  return (
+    <div className="space-y-1">
+      <p className="text-xs font-black">{t('PDP and asset owners')}</p>
+      <ul className="divide-y divide-slate-100 dark:divide-slate-700">
+        {rows.map((row) => (
+          <li key={row.key} className="py-2 text-xs flex justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-bold truncate">{row.who}</p>
+              <p className="text-[11px] text-slate-500">{row.what} · <AccountLine destination={row.destination} issue={row.issue} /></p>
+            </div>
+            <p className="font-black shrink-0">{money(currency, row.amount)}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
 const PeriodForm: React.FC<{ pool: SettlementPool; onDone: () => void }> = ({ pool, onDone }) => {
   const { t } = useT();
   const [form, setForm] = useState(lastEndedQuarter);
@@ -207,6 +245,8 @@ const PeriodForm: React.FC<{ pool: SettlementPool; onDone: () => void }> = ({ po
     } catch (cause) { setError(apiErrorMessage(cause, t('The distribution could not be created.'))); } finally { setBusy(false); }
   };
   const blocked = !preview || preview.problems.length > 0;
+  // Under the settlement split the PDP sends all the income: its costs, the fee (from the profit) and every share are paid from it.
+  const split = preview?.platformFeePct !== undefined;
   return (
     <div className="space-y-3">
       <form onSubmit={work} className="space-y-3">
@@ -228,34 +268,52 @@ const PeriodForm: React.FC<{ pool: SettlementPool; onDone: () => void }> = ({ po
           )}
           <dl className="divide-y divide-slate-100 dark:divide-slate-700 text-xs">
             {([
-              ['Pool revenue', money(pool.currency, preview.grossRevenue)],
-              ['Pool costs', money(pool.currency, preview.eligibleCosts)],
+              [split ? 'Income the PDP sends (pool revenue)' : 'Pool revenue', money(pool.currency, preview.grossRevenue)],
+              [split ? 'Pool costs, paid back to the PDP' : 'Pool costs', money(pool.currency, preview.eligibleCosts)],
               ['Net result', money(pool.currency, preview.netResult)],
               ['Earlier losses not yet recovered', money(pool.currency, preview.unrecoveredLossBefore)],
               ['Recovered from this period', money(pool.currency, preview.lossOffset)],
               ['Profit to share', money(pool.currency, preview.distributableNet)],
+              ...(split ? [[t('Platform fee ({pct}% of the profit to share)', { pct: preview.platformFeePct ?? 0 }), money(pool.currency, preview.platformFee ?? 0)] as [string, string]] : []),
               [t('Investors\' share ({pct}%)', { pct: preview.investorProfitSharePct }), money(pool.currency, preview.totalAmount)],
-              ...(preview.managerProfit !== undefined ? [[t('Manager\'s share ({pct}%), kept by the PDP', { pct: preview.managerSharePct ?? 0 }), money(pool.currency, preview.managerProfit)] as [string, string]] : []),
+              ...(preview.managerProfit !== undefined ? [[split ? t('Manager\'s share ({pct}%), for the asset owner and the PDP', { pct: preview.managerSharePct ?? 0 }) : t('Manager\'s share ({pct}%), kept by the PDP', { pct: preview.managerSharePct ?? 0 }), money(pool.currency, preview.managerProfit)] as [string, string]] : []),
+              ...(split ? [['Paid out of the income in all', money(pool.currency, preview.payoutTotal ?? 0)] as [string, string]] : []),
               ['Income available to pay', money(pool.currency, preview.funds.available)],
             ] as Array<[string, string]>).map(([term, value]) => <div key={term} className="flex justify-between gap-3 py-1.5"><dt className="text-slate-500">{t(term)}</dt><dd className="font-bold text-right">{value}</dd></div>)}
           </dl>
           <p className="text-xs font-black">{t(KIND_LABEL[preview.kind])}</p>
+          {split && <SplitPayees preview={preview} currency={pool.currency} />}
           {preview.kind === 'PROFIT' && (
-            <ul className="divide-y divide-slate-100 dark:divide-slate-700 max-h-72 overflow-y-auto">
-              {preview.investors.map((investor) => (
-                <li key={investor.userId} className="py-2 text-xs flex justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-bold truncate">{investor.name}</p>
-                    <p className="text-[11px] text-slate-500">{t('{pct}% of capital', { pct: investor.sharePct })} · {investor.destination ? `${investor.destination.provider} ${investor.destination.maskedReference}` : <span className="text-amber-700 dark:text-amber-300 font-bold">{t(ISSUE_LABEL[investor.issue ?? 'NO_ACCOUNT'])} · {t('held until verified')}</span>}</p>
-                  </div>
-                  <p className="font-black shrink-0">{money(pool.currency, investor.amount)}</p>
-                </li>
-              ))}
-            </ul>
+            <>
+              {split && <p className="text-xs font-black">{t('Investors')}</p>}
+              <ul className="divide-y divide-slate-100 dark:divide-slate-700 max-h-72 overflow-y-auto">
+                {preview.investors.map((investor) => (
+                  <li key={investor.userId} className="py-2 text-xs">
+                    <div className="flex justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-bold truncate">{investor.name}</p>
+                        <p className="text-[11px] text-slate-500">{t('{pct}% of capital', { pct: investor.sharePct })} · <AccountLine destination={investor.destination} issue={investor.issue} /></p>
+                      </div>
+                      <p className="font-black shrink-0">{money(pool.currency, investor.amount)}</p>
+                    </div>
+                    {(investor.beneficiaries ?? []).filter((item) => item.amount > 0).map((item) => (
+                      <div key={item.beneficiaryId} className="mt-1 ml-3 pl-2 border-l-2 border-emerald-200 dark:border-emerald-800 flex justify-between gap-3 text-[11px]">
+                        <div className="min-w-0">
+                          <p className="font-bold truncate">{t('To beneficiary {name} ({pct}%)', { name: item.name, pct: item.sharePct })}</p>
+                          <p className="text-slate-500"><AccountLine destination={item.destination} issue={item.issue} /></p>
+                        </div>
+                        <p className="font-bold shrink-0">{money(pool.currency, item.amount)}</p>
+                      </div>
+                    ))}
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
-          {(preview.heldCount ?? 0) > 0 && preview.kind === 'PROFIT' && <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">{t('{count} investor(s) have no usable bank account yet. Their share is credited to them and held; the others are paid. Send it from Pay out once their account is verified.', { count: preview.heldCount ?? 0 })}</p>}
+          {(preview.heldCount ?? 0) > 0 && (split || preview.kind === 'PROFIT') && <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">{t('{count} payee(s) have no usable bank account yet. Their share is credited to them and held; the others are paid. Send it from Pay out once their account is verified.', { count: preview.heldCount ?? 0 })}</p>}
           {preview.problems.map((problem) => <p key={problem} className={ALERT}>{t(problem)}</p>)}
-          {preview.kind === 'PROFIT' && preview.totalAmount > preview.funds.available && <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">{t('Record the project income before paying out: approval can go ahead, but payment waits for the income.')}</p>}
+          {split && (preview.payoutTotal ?? 0) > preview.funds.available && <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">{t('Record all the income the PDP sent before paying out: approval can go ahead, but payment waits for the income.')}</p>}
+          {!split && preview.kind === 'PROFIT' && preview.totalAmount > preview.funds.available && <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">{t('Record the project income before paying out: approval can go ahead, but payment waits for the income.')}</p>}
           <button type="button" disabled={busy || blocked} onClick={() => void send()} className={`${PRIMARY} w-full`}>{preview.kind === 'PROFIT' ? t('Send for approval') : t('Record the result and send for approval')}</button>
         </div>
       )}
@@ -295,21 +353,24 @@ const DistributionCard: React.FC<{ item: SettlementDistribution; onChanged: () =
         ? <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5"><FileText className="w-3.5 h-3.5" />{t('Figures from the verified {period} performance report · this pool\'s share {pct}%', { period: item.periodName, pct: num(item.poolSharePct) })}</p>
         : item.kind === 'PROFIT' && <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">{t('Figures entered by hand (made before verified reports were required).')}</p>}
       <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-        {([['Gross revenue', num(item.grossRevenue)], ['Eligible costs', num(item.eligibleCosts)], ['Recovered losses', num(item.lossOffset)], ['To investors', num(item.totalAmount)], ...(item.managerProfit !== null && item.managerProfit !== undefined ? [['Manager\'s share (kept by the PDP)', num(item.managerProfit)]] : [])] as Array<[string, number]>).map(([term, value]) => (
+        {(item.platformFeePct !== null && item.platformFeePct !== undefined
+          ? [['Income from the PDP', num(item.grossRevenue)], [t('Platform fee ({pct}%)', { pct: num(item.platformFeePct) }), num(item.platformFee)], ['Costs paid back to the PDP', num(item.pdpCostRepayment)], ['Recovered losses', num(item.lossOffset)], ['To investors', num(item.totalAmount)], ['To asset owners', num(item.ownerPayout)], ['PDP\'s share', num(item.pdpProfit)]] as Array<[string, number]>
+          : [['Gross revenue', num(item.grossRevenue)], ['Eligible costs', num(item.eligibleCosts)], ['Recovered losses', num(item.lossOffset)], ['To investors', num(item.totalAmount)], ...(item.managerProfit !== null && item.managerProfit !== undefined ? [['Manager\'s share (kept by the PDP)', num(item.managerProfit)]] : [])] as Array<[string, number]>).map(([term, value]) => (
           <div key={term} className="rounded-xl bg-slate-50 dark:bg-slate-900/40 p-2"><dt className="text-[10px] text-slate-500">{t(term)}</dt><dd className="font-black">{money(item.currency, value)}</dd></div>
         ))}
       </dl>
       {item.allocations.length > 0 && (
         <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
           <table className="w-full text-left text-xs">
-            <thead className={THEAD}><tr><th className="p-2">{t('Investor')}</th><th className="p-2 text-right">{t('Amount')}</th><th className="p-2">{t('Payout')}</th></tr></thead>
+            <thead className={THEAD}><tr><th className="p-2">{t('Paid to')}</th><th className="p-2 text-right">{t('Amount')}</th><th className="p-2">{t('Payout')}</th></tr></thead>
             <tbody>
               {item.allocations.map((allocation) => {
                 const instruction = allocation.payoutInstruction;
                 return (
                   <tr key={allocation.id} className="border-t border-slate-100 dark:border-slate-700 align-top">
                     <td className="p-2">
-                      <p className="font-bold">{allocation.beneficiaryName ?? allocation.beneficiaryUserId}</p>
+                      <p className="font-bold">{allocation.estateBeneficiaryName ?? allocation.beneficiaryName ?? allocation.beneficiaryUserId}</p>
+                      {allocation.recipientType && allocation.recipientType !== 'INVESTOR' && <p className="text-[11px] font-bold text-slate-600 dark:text-slate-300">{allocation.recipientType === 'BENEFICIARY' ? t('Beneficiary of {name}', { name: allocation.beneficiaryName ?? allocation.beneficiaryUserId }) : t(RECIPIENT_LABEL[allocation.recipientType])}</p>}
                       <p className="text-[11px] text-slate-500">{allocation.destination ? `${allocation.destination.provider} ${allocation.destination.maskedReference}${allocation.destination.accountHolder ? ` · ${allocation.destination.accountHolder}` : ''}` : t('No verified bank account yet: held until there is one')}</p>
                     </td>
                     <td className="p-2 text-right font-black">{money(item.currency, num(allocation.amount))}</td>

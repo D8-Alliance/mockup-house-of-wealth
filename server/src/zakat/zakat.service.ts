@@ -120,7 +120,7 @@ export class ZakatService {
     if (method === 'NONE') return [];
     const end = localMidnight(nextDate(asOfDate), timezoneFor(actor.countryNodeId));
     const haulStart = new Date(end.getTime() - HAUL_DAYS[yearBasis] * DAY_MS);
-    const profit = await this.prisma.distributionAllocation.aggregate({ _sum: { amount: true }, where: { beneficiaryUserId: actor.userId, currency, status: 'SETTLED', createdAt: { gte: haulStart, lt: end } } });
+    const profit = await this.prisma.distributionAllocation.aggregate({ _sum: { amount: true }, where: { beneficiaryUserId: actor.userId, recipientType: { not: 'BENEFICIARY' }, currency, status: 'SETTLED', createdAt: { gte: haulStart, lt: end } } });
     const lines: ZakatLineInput[] = [{ category: 'INVESTMENT_INCOME', label: 'Platform profit distributions received in the last year', amount: Number(profit._sum.amount || 0), source: 'PLATFORM' }];
     if (method === 'CAPITAL') {
       const [held, recent] = await Promise.all([

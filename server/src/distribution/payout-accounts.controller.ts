@@ -24,4 +24,14 @@ export class PayoutAccountsController {
 
   @Delete(':id')
   remove(@CurrentUser() actor: AuthenticatedUser, @Param('id') id: string) { return this.destinations.remove(actor, id); }
+
+  /** Accounts for a beneficiary the investor named for a profit share: part of their profit is paid there. */
+  @Get('beneficiaries/:beneficiaryId')
+  listForBeneficiary(@CurrentUser() actor: AuthenticatedUser, @Param('beneficiaryId') beneficiaryId: string) { return this.destinations.listForBeneficiary(actor, beneficiaryId); }
+
+  @Post('beneficiaries/:beneficiaryId')
+  createForBeneficiary(@CurrentUser() actor: AuthenticatedUser, @Param('beneficiaryId') beneficiaryId: string, @Body() input: CreatePayoutDestinationDto) { return this.destinations.createForBeneficiary(actor, beneficiaryId, input); }
+
+  @Delete('beneficiaries/:beneficiaryId/:id')
+  removeForBeneficiary(@CurrentUser() actor: AuthenticatedUser, @Param('beneficiaryId') beneficiaryId: string, @Param('id') id: string) { return this.destinations.removeForBeneficiary(actor, beneficiaryId, id); }
 }

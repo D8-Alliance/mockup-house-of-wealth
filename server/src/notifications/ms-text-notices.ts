@@ -20,6 +20,8 @@ export const MS_NOTICE_TITLES: Record<string, string> = {
   'Pool income to confirm': 'Pendapatan pool untuk disahkan',
   'Pool income not confirmed': 'Pendapatan pool tidak disahkan',
   'Your profit is waiting for a bank account': 'Keuntungan anda menunggu akaun bank',
+  'Your payment is waiting for a bank account': 'Bayaran anda menunggu akaun bank',
+  "A beneficiary's share is waiting for a bank account": 'Bahagian benefisiari menunggu akaun bank',
   'Order received: transfer to complete it': 'Pesanan diterima: buat pindahan untuk melengkapkannya',
   'Money returned': 'Wang dipulangkan',
   'Investment confirmed': 'Pelaburan disahkan',

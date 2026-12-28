@@ -46,7 +46,7 @@ export const PayoutVerificationPanel: React.FC = () => {
   const q = searchQuery.toLowerCase();
   const shown = accounts.filter(a =>
     (filter === 'ALL' || a.status === filter) &&
-    [a.ownerName, a.provider, a.accountHolder, a.maskedReference].some(v => (v || '').toLowerCase().includes(q))
+    [a.ownerName, a.beneficiaryName, a.provider, a.accountHolder, a.maskedReference].some(v => (v || '').toLowerCase().includes(q))
   );
   const pendingCount = accounts.filter(a => a.status === 'PENDING_VERIFICATION').length;
 
@@ -114,7 +114,11 @@ export const PayoutVerificationPanel: React.FC = () => {
               <tr><td colSpan={7} className="p-6 text-center text-slate-500">{t('No payout accounts here.')}</td></tr>
             ) : shown.map(a => (
               <tr key={a.id} className="border-t border-slate-100 dark:border-slate-700/60 align-top">
-                <td className="p-3.5 font-bold text-slate-900 dark:text-white">{a.ownerName || a.ownerUserId}</td>
+                <td className="p-3.5 font-bold text-slate-900 dark:text-white">
+                  {a.beneficiaryName ? a.beneficiaryName : (a.ownerName || a.ownerUserId)}
+                  {/* An investor added this for their beneficiary: the name on the account must be the beneficiary's. */}
+                  {a.beneficiaryName && <span className="block text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">{t('Beneficiary ({relation}) of {name}: check the account is in the beneficiary\'s name', { relation: a.beneficiaryRelation ? t(a.beneficiaryRelation) : '', name: a.ownerName || a.ownerUserId })}</span>}
+                </td>
                 <td className="p-3.5"><span className="flex items-center gap-1.5"><Building2 className="w-3.5 h-3.5 text-emerald-500" />{a.provider}</span></td>
                 <td className="p-3.5 font-mono">
                   {a.maskedReference || '—'}

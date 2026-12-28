@@ -1,4 +1,5 @@
 import React from 'react';
+import { SettlementFeeCard } from './SettlementFeeCard';
 import { BarChart3, Download, FileSpreadsheet, FileText, GitPullRequest, Globe, Lock, ReceiptText, ShieldAlert, DollarSign } from 'lucide-react';
 import { apiClient, CountryRules, FeeSchedule } from '../../services/apiClient';
 import { formatProjectMoney } from '../sponsor/sponsorMoney';
@@ -242,6 +243,8 @@ export const LiveFeeSchedule: React.FC = () => {
   const { data, error } = useServerData<FeeSchedule>(apiClient.getFeeSchedule);
   const rm = (value: number) => formatProjectMoney(value, 'MYR');
   return (
+    <div className="space-y-5">
+    <SettlementFeeCard />
     <Card icon={<ReceiptText className="w-5 h-5 text-purple-600" />} title="Platform Fee Schedule" lead="The prices the server charges today. They are set in the server code; any change, and the service tax treatment, needs management and tax adviser approval.">
       <Status error={error} loading={!data} />
       {data && (
@@ -284,6 +287,7 @@ export const LiveFeeSchedule: React.FC = () => {
         </div>
       )}
     </Card>
+    </div>
   );
 };
 

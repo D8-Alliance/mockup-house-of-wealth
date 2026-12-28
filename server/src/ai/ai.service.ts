@@ -595,7 +595,8 @@ export class AiService {
 
     // Profit distributed to this user from approved distributions, by pool. Owners and sponsors may hold a pool share too.
     const allocations = await this.prisma.distributionAllocation.findMany({
-      where: { beneficiaryUserId: actor.userId, distribution: { status: { in: EARNED_DISTRIBUTION_STATUSES } } },
+      // Costs paid back to a PDP are not profit.
+      where: { beneficiaryUserId: actor.userId, recipientType: { not: 'PDP_COSTS' }, distribution: { status: { in: EARNED_DISTRIBUTION_STATUSES } } },
       select: { amount: true, currency: true, createdAt: true, distribution: { select: { poolId: true, projectId: true } }, payoutInstruction: { select: { status: true } } },
     });
     const contributions = role === 'INVESTOR'

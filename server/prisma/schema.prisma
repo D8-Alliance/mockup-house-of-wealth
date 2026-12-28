@@ -1318,8 +1318,19 @@ model Distribution {
   performanceReportId    String?
   /// This pool's settled capital as a % of all the project's pools' settled capital: its part of the report's figures.
   poolSharePct           Decimal?  @db.Decimal(7, 4)
-  /// The manager's (mudarib's) share of the profit under the akad. The PDP keeps it; it is recorded, not paid by the platform.
+  /// The manager's (mudarib's) share of the profit under the akad. Before the settlement split the PDP kept it; with the split
+  /// (platformFeePct set) it is paid out: the asset owner's Musharakah share and the PDP's share.
   managerProfit          Decimal?  @db.Decimal(18, 2)
+  /// Settlement split: the PDP sends all the period's income, the Settlement Officer pays the costs back, keeps the
+  /// platform fee (a % of the net profit to share, set by the admin) and pays everyone else. Null on distributions from before the split.
+  platformFeePct         Decimal?  @db.Decimal(5, 2)
+  platformFee            Decimal?  @db.Decimal(18, 2)
+  /// The period's verified costs paid back to the PDP (less any Ijarah rent paid to the asset owner instead).
+  pdpCostRepayment       Decimal?  @db.Decimal(18, 2)
+  /// Paid to asset owners: Ijarah rent and their Musharakah profit share.
+  ownerPayout            Decimal?  @db.Decimal(18, 2)
+  /// The PDP's own share of the profit (the manager's share less the owners' Musharakah share).
+  pdpProfit              Decimal?  @db.Decimal(18, 2)
 
   akadTerms   PoolAkadTerms?           @relation(fields: [akadTermsId], references: [id], onDelete: Restrict)
   allocations DistributionAllocation[]
@@ -1365,7 +1376,14 @@ model PoolIncomeReceipt {
 model DistributionAllocation {
   id                  String   @id @default(cuid())
   distributionId      String
+  /// Who is paid: the investor, PDP or asset owner. For a BENEFICIARY share, the investor who named the beneficiary.
   beneficiaryUserId   String
+  /// INVESTOR, BENEFICIARY (part of an investor's profit to a beneficiary they named), PDP_COSTS, PDP_PROFIT, OWNER_RENT or OWNER_PROFIT.
+  recipientType       String   @default("INVESTOR")
+  /// For a BENEFICIARY share: the investor's beneficiary (EstateBeneficiary) it is paid to.
+  estateBeneficiaryId String?
+  /// For an OWNER_RENT or OWNER_PROFIT share: the smart contract (asset engagement) it follows.
+  assetEngagementId   String?
   destinationId       String?
   organisationId      String
   countryNodeId       String
@@ -1382,11 +1400,15 @@ model DistributionAllocation {
 
   @@index([beneficiaryUserId, createdAt])
   @@index([organisationId, countryNodeId])
+  @@index([estateBeneficiaryId])
 }
 
 model PayoutDestination {
   id                 String    @id @default(cuid())
+  /// The account holder's user; for a beneficiary's account, the investor who named the beneficiary and added it.
   ownerUserId        String
+  /// Set for the bank account of an investor's beneficiary (EstateBeneficiary), who is not a platform user.
+  estateBeneficiaryId String?
   organisationId     String
   countryNodeId      String
   provider           String
@@ -1411,6 +1433,7 @@ model PayoutDestination {
 
   @@index([ownerUserId, status])
   @@index([organisationId, countryNodeId])
+  @@index([estateBeneficiaryId])
 }
 
 model DistributionApproval {

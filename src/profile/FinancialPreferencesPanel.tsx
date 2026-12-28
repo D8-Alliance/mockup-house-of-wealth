@@ -221,7 +221,7 @@ const PayoutAccountsSection: React.FC<{ notify: (message: string) => void }> = (
   );
 };
 
-const AddPayoutAccountForm: React.FC<{ onAdd: (input: NewPayoutAccount) => Promise<void>; onCancel: () => void }> = ({ onAdd, onCancel }) => {
+export const AddPayoutAccountForm: React.FC<{ onAdd: (input: NewPayoutAccount) => Promise<void>; onCancel: () => void }> = ({ onAdd, onCancel }) => {
   const { t } = useT();
   const [provider, setProvider] = useState('');
   const [destinationType, setDestinationType] = useState<NewPayoutAccount['destinationType']>('BANK_ACCOUNT');

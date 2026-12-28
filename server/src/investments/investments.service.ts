@@ -39,6 +39,8 @@ export interface InvestorDistribution {
   earnedAt: string;
   paid: boolean;
   paidAt: string | null;
+  /** Part of the investor's profit paid to a beneficiary they named, not to them. */
+  toBeneficiary: boolean;
 }
 
 export const SETTLEMENT_ROLES = new Set(['Super Admin', 'Settlement Officer', 'Portfolio Manager', 'Finance Officer']);
@@ -158,10 +160,11 @@ export class InvestmentsService {
   async myDistributions(actor: AuthenticatedUser): Promise<InvestorDistribution[]> {
     if (!INVESTOR_ROLES.has(actor.role)) throw new ForbiddenException('Profit history is for investor accounts.');
     const allocations = await this.prisma.distributionAllocation.findMany({
-      where: { beneficiaryUserId: actor.userId, distribution: { status: { in: EARNED_DISTRIBUTION_STATUSES } } },
+      // The investor's profit: what they keep, and the parts they asked to go to their beneficiaries.
+      where: { beneficiaryUserId: actor.userId, recipientType: { in: ['INVESTOR', 'BENEFICIARY'] }, distribution: { status: { in: EARNED_DISTRIBUTION_STATUSES } } },
       orderBy: { createdAt: 'desc' },
       take: 100,
-      select: { id: true, amount: true, currency: true, createdAt: true, distribution: { select: { periodName: true, poolId: true, projectId: true } }, payoutInstruction: { select: { status: true, settledAt: true } } },
+      select: { id: true, amount: true, currency: true, createdAt: true, recipientType: true, distribution: { select: { periodName: true, poolId: true, projectId: true } }, payoutInstruction: { select: { status: true, settledAt: true } } },
     });
     const poolIds = [...new Set(allocations.map((item) => item.distribution.poolId).filter((poolId): poolId is string => Boolean(poolId)))];
     const names = new Map((await this.prisma.wealthPool.findMany({ where: { poolId: { in: poolIds } }, select: { poolId: true, poolName: true } })).map((pool) => [pool.poolId, pool.poolName]));
@@ -177,6 +180,7 @@ export class InvestmentsService {
         earnedAt: item.createdAt.toISOString(),
         paid,
         paidAt: paid ? item.payoutInstruction?.settledAt?.toISOString() ?? null : null,
+        toBeneficiary: item.recipientType === 'BENEFICIARY',
       };
     });
   }
@@ -210,7 +214,7 @@ export class InvestmentsService {
     const [totals, allocations] = await Promise.all([
       this.prisma.investmentContribution.groupBy({ by: ['poolId'], where: { poolId: { in: poolIds }, status: 'POSTED' }, _sum: { amount: true } }),
       this.prisma.distributionAllocation.findMany({
-        where: { beneficiaryUserId: actor.userId, distribution: { poolId: { in: poolIds }, status: { in: EARNED_DISTRIBUTION_STATUSES } } },
+        where: { beneficiaryUserId: actor.userId, recipientType: { in: ['INVESTOR', 'BENEFICIARY'] }, distribution: { poolId: { in: poolIds }, status: { in: EARNED_DISTRIBUTION_STATUSES } } },
         select: { amount: true, distribution: { select: { poolId: true } }, payoutInstruction: { select: { status: true } } },
       }),
     ]);

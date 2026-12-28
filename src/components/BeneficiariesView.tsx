@@ -27,6 +27,7 @@ import { fromServer, toServer } from '../beneficiaries/beneficiaryApi';
 import { TRANSLATIONS } from '../data/translations';
 import { hasOwnerSetShare, useEstateFramework, wasiyyahTotal, willTotal, WASIYYAH_LIMIT_PCT } from '../beneficiaries/estateRules';
 import { EstateExecutorsPanel } from '../beneficiaries/EstateExecutorsPanel';
+import { BeneficiaryBankAccounts } from '../beneficiaries/BeneficiaryBankAccounts';
 import { useT } from '../mobile/i18n';
 
 interface BeneficiariesViewProps {
@@ -511,6 +512,9 @@ export const BeneficiariesView: React.FC<BeneficiariesViewProps> = ({
                     </span>
                   </div>
                 </div>
+
+                {/* A profit-share beneficiary is paid part of the investor's profit each period, into their own account. */}
+                {saved && ben.distributionType === 'Profit Share' && <BeneficiaryBankAccounts beneficiaryId={ben.id} name={ben.name} />}
               </div>
 
               {/* Action Buttons */}

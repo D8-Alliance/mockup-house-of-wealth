@@ -62,7 +62,7 @@ export class StatementsService {
     const period = resolvePeriod({ from: `${year}-01-01`, to: `${year}-12-31` }, actor.countryNodeId);
     const [profile, allocations, contributions] = await Promise.all([
       this.taxProfiles.get(actor.userId),
-      this.prisma.distributionAllocation.findMany({ where: { beneficiaryUserId: actor.userId, status: 'SETTLED', payoutInstruction: { settledAt: { gte: period.start, lt: period.end } } }, include: { payoutInstruction: { select: { settledAt: true } }, distribution: { select: { periodName: true, poolId: true, projectId: true, akadTerms: { select: { akadType: true } } } } }, orderBy: { createdAt: 'asc' } }),
+      this.prisma.distributionAllocation.findMany({ where: { beneficiaryUserId: actor.userId, recipientType: { in: ['INVESTOR', 'BENEFICIARY'] }, status: 'SETTLED', payoutInstruction: { settledAt: { gte: period.start, lt: period.end } } }, include: { payoutInstruction: { select: { settledAt: true } }, distribution: { select: { periodName: true, poolId: true, projectId: true, akadTerms: { select: { akadType: true } } } } }, orderBy: { createdAt: 'asc' } }),
       this.prisma.investmentContribution.findMany({ where: { investorUserId: actor.userId, status: 'POSTED', createdAt: { gte: period.start, lt: period.end } }, include: { order: { include: { pool: { select: { poolName: true } }, akadTerms: { select: { akadType: true } } } } }, orderBy: { createdAt: 'asc' } }),
     ]);
     const poolNames = new Map((await this.prisma.wealthPool.findMany({ where: { poolId: { in: [...new Set(allocations.map((item) => item.distribution.poolId).filter((id): id is string => Boolean(id)))] } }, select: { poolId: true, poolName: true } })).map((pool) => [pool.poolId, pool.poolName]));
@@ -117,7 +117,7 @@ export class StatementsService {
       this.prisma.investmentOrder.findMany({ where: { investorUserId: actor.userId, createdAt: { gte: period.start, lt: period.end } }, include: { pool: { select: { poolName: true } }, akadTerms: true }, orderBy: { createdAt: 'asc' } }),
       // Holdings are everything settled up to the end of the period, not only within it.
       this.prisma.investmentContribution.findMany({ where: { investorUserId: actor.userId, status: 'POSTED', createdAt: { lt: period.end } }, include: { order: { include: { pool: { select: { poolName: true } }, akadTerms: true } } }, orderBy: { createdAt: 'asc' } }),
-      this.prisma.distributionAllocation.findMany({ where: { beneficiaryUserId: actor.userId, createdAt: { gte: period.start, lt: period.end } }, include: { distribution: { select: { periodName: true, poolId: true, projectId: true, investorProfitSharePct: true, akadTerms: { select: { akadType: true } } } } }, orderBy: { createdAt: 'asc' } }),
+      this.prisma.distributionAllocation.findMany({ where: { beneficiaryUserId: actor.userId, recipientType: { in: ['INVESTOR', 'BENEFICIARY'] }, createdAt: { gte: period.start, lt: period.end } }, include: { distribution: { select: { periodName: true, poolId: true, projectId: true, investorProfitSharePct: true, akadTerms: { select: { akadType: true } } } } }, orderBy: { createdAt: 'asc' } }),
     ]);
     const poolNames = new Map((await this.prisma.wealthPool.findMany({ where: { poolId: { in: [...new Set(allocations.map((item) => item.distribution.poolId).filter((id): id is string => Boolean(id)))] } }, select: { poolId: true, poolName: true } })).map((pool) => [pool.poolId, pool.poolName]));
     const when = (date: Date) => formatLocalDateTime(date, actor.countryNodeId);

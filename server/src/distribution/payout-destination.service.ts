@@ -14,7 +14,7 @@ export const PAYOUT_ACCOUNT_ROLES: ReadonlySet<string> = new Set([...INVESTOR_RO
 /** A newly verified account receives no payout for 48 hours, so its owner has time to report an account they did not add. */
 export const PAYOUT_COOLING_OFF_MS = 48 * 60 * 60 * 1000;
 
-const PUBLIC_FIELDS = { id: true, ownerUserId: true, provider: true, destinationType: true, destinationHash: true, maskedReference: true, accountHolder: true, currency: true, isDefault: true, status: true, verifiedBy: true, verifiedAt: true, cooldownUntil: true, createdAt: true } as const;
+const PUBLIC_FIELDS = { id: true, ownerUserId: true, estateBeneficiaryId: true, provider: true, destinationType: true, destinationHash: true, maskedReference: true, accountHolder: true, currency: true, isDefault: true, status: true, verifiedBy: true, verifiedAt: true, cooldownUntil: true, createdAt: true } as const;
 
 /** Only the last four characters are ever shown again; the full reference stays encrypted. */
 export function maskReference(reference: string): string {
@@ -34,7 +34,7 @@ export class PayoutDestinationService {
    * Adds a payout account for `owner`: normally the actor, or a deceased member's estate account added by the
    * estate officer. It always starts unverified, so a settlement operator checks it like any other account.
    */
-  async createFor(actor: AuthenticatedUser, owner: { userId: string; organisationId: string; countryNodeId: string }, input: CreatePayoutDestinationDto) {
+  async createFor(actor: AuthenticatedUser, owner: { userId: string; organisationId: string; countryNodeId: string; estateBeneficiaryId?: string }, input: CreatePayoutDestinationDto) {
     const reference = input.reference.trim();
     if (reference.replace(/[\s-]/g, '').length < 6) throw new BadRequestException('Enter the full account number (at least 6 digits).');
     const key = process.env.PAYOUT_DESTINATION_ENCRYPTION_KEY;
@@ -45,17 +45,21 @@ export class PayoutDestinationService {
     const encryptedReference = `${iv.toString('base64url')}.${cipher.getAuthTag().toString('base64url')}.${encrypted.toString('base64url')}`;
     const destinationHash = createHash('sha256').update(reference).digest('hex');
     const destination = await this.prisma.$transaction(async (tx) => {
-      const active = await tx.payoutDestination.count({ where: { ownerUserId: owner.userId, status: { not: 'REMOVED' } } });
+ // A beneficiary's accounts are kept apart from the investor's own, each with their own default.
+      const whose = { ownerUserId: owner.userId, estateBeneficiaryId: owner.estateBeneficiaryId ?? null };
+      const active = await tx.payoutDestination.count({ where: { ...whose, status: { not: 'REMOVED' } } });
       // The first account is the default; a later one becomes it only when asked.
       const isDefault = active === 0 || input.isDefault === true;
-      if (isDefault) await tx.payoutDestination.updateMany({ where: { ownerUserId: owner.userId, isDefault: true }, data: { isDefault: false } });
-      return tx.payoutDestination.create({ data: { ownerUserId: owner.userId, organisationId: owner.organisationId, countryNodeId: owner.countryNodeId, provider: input.provider.trim(), destinationType: input.destinationType, encryptedReference, destinationHash, maskedReference: maskReference(reference), accountHolder: input.accountHolder?.trim() || null, currency: input.currency ?? null, isDefault, status: 'PENDING_VERIFICATION', cooldownUntil: new Date(Date.now() + 24 * 60 * 60 * 1000) } });
+      if (isDefault) await tx.payoutDestination.updateMany({ where: { ...whose, isDefault: true }, data: { isDefault: false } });
+      return tx.payoutDestination.create({ data: { ownerUserId: owner.userId, estateBeneficiaryId: owner.estateBeneficiaryId ?? null, organisationId: owner.organisationId, countryNodeId: owner.countryNodeId, provider: input.provider.trim(), destinationType: input.destinationType, encryptedReference, destinationHash, maskedReference: maskReference(reference), accountHolder: input.accountHolder?.trim() || null, currency: input.currency ?? null, isDefault, status: 'PENDING_VERIFICATION', cooldownUntil: new Date(Date.now() + 24 * 60 * 60 * 1000) } });
     });
     await this.audit.recordActor(actor, { action: 'payout.destination.create', resourceType: 'PayoutDestination', resourceId: destination.id, organisationId: destination.organisationId, countryNodeId: destination.countryNodeId, metadata: { provider: destination.provider, destinationType: destination.destinationType, destinationHash: destination.destinationHash } });
     // Told at once, not only when verified, so an account added by someone else is noticed before any money goes to it.
     await this.notifications?.notifyUsers([owner.userId], {
       type: 'PAYOUT_ACCOUNT', title: 'New bank account added',
-      message: `A ${destination.provider} account ${destination.maskedReference ?? ''} was added to receive your payouts. If you did not add it, contact support now.`,
+      message: owner.estateBeneficiaryId
+        ? `A ${destination.provider} account ${destination.maskedReference ?? ''} was added for one of your beneficiaries, to receive the profit share you give them. If you did not add it, contact support now.`
+        : `A ${destination.provider} account ${destination.maskedReference ?? ''} was added to receive your payouts. If you did not add it, contact support now.`,
       resourceType: 'PayoutDestination', resourceId: destination.id, dedupeKey: `payout-account-added:${destination.id}`,
     });
     return this.publicDestination(destination);
@@ -67,13 +71,56 @@ export class PayoutDestinationService {
     const userIds = [...new Set(rows.flatMap((row) => (row.verifiedBy ? [row.ownerUserId, row.verifiedBy] : [row.ownerUserId])))];
     const users = userIds.length ? await this.prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } }) : [];
     const names = new Map(users.map((user) => [user.id, user.name]));
-    return rows.map((row) => ({ ...row, ownerName: names.get(row.ownerUserId) ?? null, verifiedByName: row.verifiedBy ? names.get(row.verifiedBy) ?? null : null }));
+    const beneficiaryIds = [...new Set(rows.flatMap((row) => (row.estateBeneficiaryId ? [row.estateBeneficiaryId] : [])))];
+    const named = beneficiaryIds.length ? await this.prisma.estateBeneficiary.findMany({ where: { id: { in: beneficiaryIds } }, select: { id: true, name: true, relation: true } }) : [];
+    return rows.map((row) => {
+      const beneficiary = row.estateBeneficiaryId ? named.find((item) => item.id === row.estateBeneficiaryId) : undefined;
+      // A beneficiary's account: the officer checks the name on it is the beneficiary's, not the investor's.
+      return { ...row, ownerName: names.get(row.ownerUserId) ?? null, verifiedByName: row.verifiedBy ? names.get(row.verifiedBy) ?? null : null, beneficiaryName: beneficiary?.name ?? null, beneficiaryRelation: beneficiary?.relation ?? null };
+    });
   }
 
   /** The signed-in user's own accounts, default first. Removed ones are kept for past payouts but not shown. */
   listMine(actor: AuthenticatedUser) {
     this.assertMayHoldAccounts(actor);
-    return this.prisma.payoutDestination.findMany({ where: { ownerUserId: actor.userId, status: { not: 'REMOVED' } }, orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }], select: PUBLIC_FIELDS });
+    return this.prisma.payoutDestination.findMany({ where: { ownerUserId: actor.userId, estateBeneficiaryId: null, status: { not: 'REMOVED' } }, orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }], select: PUBLIC_FIELDS });
+  }
+
+  /** The bank accounts an investor added for a beneficiary they named for a profit share. */
+  async listForBeneficiary(actor: AuthenticatedUser, beneficiaryId: string) {
+    this.assertMayHoldAccounts(actor);
+    await this.ownBeneficiary(actor, beneficiaryId);
+    return this.prisma.payoutDestination.findMany({ where: { ownerUserId: actor.userId, estateBeneficiaryId: beneficiaryId, status: { not: 'REMOVED' } }, orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }], select: PUBLIC_FIELDS });
+  }
+
+  /** Adds a beneficiary's account. A settlement operator verifies it like any other before money is sent to it. */
+  async createForBeneficiary(actor: AuthenticatedUser, beneficiaryId: string, input: CreatePayoutDestinationDto) {
+    this.assertMayHoldAccounts(actor);
+    const beneficiary = await this.ownBeneficiary(actor, beneficiaryId);
+    if (!input.accountHolder?.trim()) throw new BadRequestException("Enter the account holder's name: it must be the beneficiary's own account.");
+    return this.createFor(actor, { userId: actor.userId, organisationId: beneficiary.organisationId, countryNodeId: beneficiary.countryNodeId, estateBeneficiaryId: beneficiaryId }, input);
+  }
+
+  async removeForBeneficiary(actor: AuthenticatedUser, beneficiaryId: string, id: string) {
+    this.assertMayHoldAccounts(actor);
+    await this.ownBeneficiary(actor, beneficiaryId);
+    const destination = await this.prisma.payoutDestination.findUnique({ where: { id } });
+    if (!destination || destination.ownerUserId !== actor.userId || destination.estateBeneficiaryId !== beneficiaryId || destination.status === 'REMOVED') throw new NotFoundException('Payout account not found.');
+    await this.prisma.payoutDestination.update({ where: { id }, data: { status: 'REMOVED', isDefault: false } });
+    if (destination.isDefault) {
+      const next = await this.prisma.payoutDestination.findFirst({ where: { ownerUserId: actor.userId, estateBeneficiaryId: beneficiaryId, status: { not: 'REMOVED' } }, orderBy: { createdAt: 'desc' } });
+      if (next) await this.prisma.payoutDestination.update({ where: { id: next.id }, data: { isDefault: true } });
+    }
+    await this.audit.recordActor(actor, { action: 'payout.destination.remove', resourceType: 'PayoutDestination', resourceId: id, organisationId: destination.organisationId, countryNodeId: destination.countryNodeId, metadata: { estateBeneficiaryId: beneficiaryId } });
+    return this.listForBeneficiary(actor, beneficiaryId);
+  }
+
+  /** Only the investor's own beneficiaries named for a profit share receive payouts while the investor is alive. */
+  private async ownBeneficiary(actor: AuthenticatedUser, beneficiaryId: string) {
+    const beneficiary = await this.prisma.estateBeneficiary.findUnique({ where: { id: beneficiaryId }, select: { ownerUserId: true, distributionType: true, organisationId: true, countryNodeId: true } });
+    if (!beneficiary || beneficiary.ownerUserId !== actor.userId) throw new NotFoundException('Beneficiary not found.');
+    if (beneficiary.distributionType !== 'Profit Share') throw new BadRequestException('Only a beneficiary named for a profit share is paid while you are alive. The others receive through your estate.');
+    return beneficiary;
   }
 
   async createMine(actor: AuthenticatedUser, input: CreatePayoutDestinationDto) {
@@ -85,7 +132,7 @@ export class PayoutDestinationService {
     this.assertMayHoldAccounts(actor);
     await this.findOwn(actor, id);
     await this.prisma.$transaction([
-      this.prisma.payoutDestination.updateMany({ where: { ownerUserId: actor.userId, isDefault: true }, data: { isDefault: false } }),
+      this.prisma.payoutDestination.updateMany({ where: { ownerUserId: actor.userId, estateBeneficiaryId: null, isDefault: true }, data: { isDefault: false } }),
       this.prisma.payoutDestination.update({ where: { id }, data: { isDefault: true } }),
     ]);
     await this.audit.recordActor(actor, { action: 'payout.destination.default', resourceType: 'PayoutDestination', resourceId: id, organisationId: actor.organisationId, countryNodeId: actor.countryNodeId });
@@ -98,7 +145,7 @@ export class PayoutDestinationService {
     const destination = await this.findOwn(actor, id);
     await this.prisma.payoutDestination.update({ where: { id }, data: { status: 'REMOVED', isDefault: false } });
     if (destination.isDefault) {
-      const next = await this.prisma.payoutDestination.findFirst({ where: { ownerUserId: actor.userId, status: { not: 'REMOVED' } }, orderBy: { createdAt: 'desc' } });
+      const next = await this.prisma.payoutDestination.findFirst({ where: { ownerUserId: actor.userId, estateBeneficiaryId: null, status: { not: 'REMOVED' } }, orderBy: { createdAt: 'desc' } });
       if (next) await this.prisma.payoutDestination.update({ where: { id: next.id }, data: { isDefault: true } });
     }
     await this.audit.recordActor(actor, { action: 'payout.destination.remove', resourceType: 'PayoutDestination', resourceId: id, organisationId: destination.organisationId, countryNodeId: destination.countryNodeId, metadata: { destinationHash: destination.destinationHash } });
@@ -129,12 +176,12 @@ export class PayoutDestinationService {
 
   private async findOwn(actor: AuthenticatedUser, id: string) {
     const destination = await this.prisma.payoutDestination.findUnique({ where: { id } });
-    if (!destination || destination.ownerUserId !== actor.userId || destination.status === 'REMOVED') throw new NotFoundException('Payout account not found.');
+    if (!destination || destination.ownerUserId !== actor.userId || destination.estateBeneficiaryId || destination.status === 'REMOVED') throw new NotFoundException('Payout account not found.');
     return destination;
   }
 
-  private publicDestination(destination: { id: string; ownerUserId: string; provider: string; destinationType: string; destinationHash: string; maskedReference: string | null; accountHolder: string | null; currency: string | null; isDefault: boolean; status: string; verifiedBy: string | null; verifiedAt: Date | null; cooldownUntil: Date | null; createdAt: Date }) {
+  private publicDestination(destination: { id: string; ownerUserId: string; estateBeneficiaryId?: string | null; provider: string; destinationType: string; destinationHash: string; maskedReference: string | null; accountHolder: string | null; currency: string | null; isDefault: boolean; status: string; verifiedBy: string | null; verifiedAt: Date | null; cooldownUntil: Date | null; createdAt: Date }) {
     const { id, ownerUserId, provider, destinationType, destinationHash, maskedReference, accountHolder, currency, isDefault, status, verifiedBy, verifiedAt, cooldownUntil, createdAt } = destination;
-    return { id, ownerUserId, provider, destinationType, destinationHash, maskedReference, accountHolder, currency, isDefault, status, verifiedBy, verifiedAt, cooldownUntil, createdAt };
+    return { id, ownerUserId, estateBeneficiaryId: destination.estateBeneficiaryId ?? null, provider, destinationType, destinationHash, maskedReference, accountHolder, currency, isDefault, status, verifiedBy, verifiedAt, cooldownUntil, createdAt };
   }
 }

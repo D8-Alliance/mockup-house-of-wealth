@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { NavTab } from '../types';
 import { useRBAC } from '../rbac/RBACContext';
 import { WealthPoolingLogo } from './WealthPoolingLogo';
 import { useT } from '../mobile/i18n';
+import { TermsModal } from './TermsModal';
 
 interface FooterProps {
   setTab: (tab: NavTab) => void;
@@ -11,6 +12,7 @@ interface FooterProps {
 export const Footer: React.FC<FooterProps> = ({ setTab }) => {
   const { canAccessTab } = useRBAC();
   const { t } = useT();
+  const [termsOpen, setTermsOpen] = useState(false);
   return (
     <footer className="mt-auto border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-10 transition-colors">
       <div className="max-w-600 mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 flex flex-col md:flex-row justify-between items-center gap-6">
@@ -40,13 +42,14 @@ export const Footer: React.FC<FooterProps> = ({ setTab }) => {
             </button>
           )}
           <button 
-            onClick={() => alert(t('Terms & Conditions - Wealth Pooling Platform'))}
+            onClick={() => setTermsOpen(true)}
             className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer"
           >
             {t('Terms of Service')}
           </button>
         </div>
       </div>
+      {termsOpen && <TermsModal onClose={() => setTermsOpen(false)} />}
     </footer>
   );
 };

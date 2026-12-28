@@ -17,7 +17,7 @@ const pool = { poolId: 'POOL-DURIAN', poolName: 'SIT5 Ladang Durian Jengka', pro
 const terms = { id: 'AT-1', akadType: 'MUSHARAKAH', investorProfitSharePct: new Prisma.Decimal(70) };
 // Investors sit in their own personal organisations.
 const contributions = [{ investorUserId: 'USR-U11', amount: new Prisma.Decimal(25000) }, { investorUserId: 'USR-B1', amount: new Prisma.Decimal(75000) }];
-const verified = (ownerUserId: string) => ({ id: `DEST-${ownerUserId}`, ownerUserId, provider: 'Bank Islam', maskedReference: '••••5521', status: 'VERIFIED', cooldownUntil: new Date('2026-01-01'), isDefault: true, organisationId: `ORG-IND-${ownerUserId}`, countryNodeId: 'CN-MYS' });
+const verified = (ownerUserId: string) => ({ id: `DEST-${ownerUserId}`, ownerUserId, estateBeneficiaryId: null as string | null, provider: 'Bank Islam', maskedReference: '••••5521', status: 'VERIFIED', cooldownUntil: new Date('2026-01-01'), isDefault: true, organisationId: `ORG-IND-${ownerUserId}`, countryNodeId: 'CN-MYS' });
 
 // The project's verified quarterly reports (PDP's figures, checked by an auditor), by year-quarter.
 const REPORTS: Record<string, { status: string; revenueActual: number; costActual: number }> = {
@@ -43,7 +43,11 @@ function setup(prior: Array<{ kind: string; netProfit: number; distributableNet:
       aggregate: jest.fn(async () => ({ _sum: { amount: null }, _count: 0 })),
     },
     wealthPool: { findUnique: jest.fn(async () => pool), findUniqueOrThrow: jest.fn(async () => pool), findMany: jest.fn(async () => [{ ...pool, investmentStructure: 'Musharakah', project: { projectName: 'Ladang Durian Jengka' } }]) },
-    project: { findUnique: jest.fn(async () => ({ projectId: 'PRJ-1', organisationId: 'ORG-FELCRA', countryNodeId: 'CN-MYS' })) },
+    project: { findUnique: jest.fn(async () => ({ projectId: 'PRJ-1', organisationId: 'ORG-FELCRA', countryNodeId: 'CN-MYS' })), findUniqueOrThrow: jest.fn(async () => ({ projectSponsorId: 'USR-PDP' })) },
+    // These tests check the akad share; the platform fee is covered in its own tests below.
+    platformSetting: { findUnique: jest.fn(async () => ({ value: '0' })) },
+    assetEngagement: { findMany: jest.fn(async (): Promise<unknown[]> => []) },
+    estateBeneficiary: { findMany: jest.fn(async (): Promise<unknown[]> => []) },
     poolAkadTerms: { findFirst: jest.fn(async () => terms) },
     investmentContribution: { findMany: jest.fn(async () => contributions), groupBy: jest.fn(async () => poolCapital.map((row) => ({ poolId: row.poolId, _sum: { amount: new Prisma.Decimal(row.amount) } }))) },
     distribution: {
@@ -56,7 +60,7 @@ function setup(prior: Array<{ kind: string; netProfit: number; distributableNet:
     },
     distributionAllocation: { create: jest.fn() },
     user: { findMany: jest.fn(async () => [{ id: 'USR-U11', name: 'Siti Aminah' }, { id: 'USR-B1', name: 'Ahmad Faris' }]), findUnique: jest.fn(async () => ({ name: 'Aisyah (Auditor)' })) },
-    payoutDestination: { findMany: jest.fn(async () => [verified('USR-U11'), verified('USR-B1')]) },
+    payoutDestination: { findMany: jest.fn(async () => [verified('USR-U11'), verified('USR-B1'), verified('USR-PDP')]) },
     userRoleAssignment: { findMany: jest.fn(async () => []) },
     ledgerEntry: { aggregate: jest.fn(async ({ where }: { where: { direction: string } }) => ({ _sum: { amount: new Prisma.Decimal(where.direction === 'CREDIT' ? incomeCredits : 0) } })) },
     ledgerTransaction: { findUnique: jest.fn(async () => null) },
@@ -91,7 +95,7 @@ describe('Settlement across a country', () => {
 
   it('flags an investor whose payout account is not verified', async () => {
     const { service, prisma } = setup();
-    prisma.payoutDestination.findMany.mockResolvedValueOnce([verified('USR-B1'), { ...verified('USR-U11'), status: 'PENDING_VERIFICATION' }]);
+    prisma.payoutDestination.findMany.mockResolvedValueOnce([verified('USR-B1'), verified('USR-PDP'), { ...verified('USR-U11'), status: 'PENDING_VERIFICATION' }]);
     const preview = await service.preview(officer, { poolId: pool.poolId, year: 2026, quarter: 4 });
     expect(preview.investors.find((investor) => investor.userId === 'USR-U11')).toMatchObject({ destination: null, issue: 'NOT_VERIFIED' });
     // They are not a blocker: their share is held and sent once their account is verified.
@@ -104,7 +108,9 @@ describe('Settlement across a country', () => {
     await service.create(officer, { projectId: 'PRJ-1', poolId: pool.poolId, organisationId: 'ORG-FELCRA', countryNodeId: 'CN-MYS', currency: 'MYR', periodName: '2026-Q4', year: 2026, quarter: 4, totalAmount: 10500, allocations: [{ beneficiaryUserId: 'USR-U11', destinationId: 'DEST-USR-U11' }, { beneficiaryUserId: 'USR-B1', destinationId: 'DEST-USR-B1' }] });
     expect(prisma.userRoleAssignment.findMany).not.toHaveBeenCalled();
     expect(prisma.payoutDestination.findMany).toHaveBeenCalledWith({ where: expect.not.objectContaining({ organisationId: expect.anything() }) });
-    expect(prisma.distributionAllocation.create).toHaveBeenCalledTimes(2);
+    // The two investors, and the PDP: its costs paid back (25,000) and its share of the profit (4,500).
+    expect(prisma.distributionAllocation.create).toHaveBeenCalledTimes(4);
+    expect(prisma.distributionAllocation.create.mock.calls.map(([arg]: [{ data: { recipientType: string; amount: Prisma.Decimal } }]) => [arg.data.recipientType, Number(arg.data.amount)])).toEqual([['INVESTOR', 7875], ['INVESTOR', 2625], ['PDP_COSTS', 25000], ['PDP_PROFIT', 4500]]);
   });
 
   it('refuses a distribution that leaves out an investor', async () => {
@@ -189,6 +195,61 @@ describe('Settlement across a country', () => {
   it('refuses income dated in the future', async () => {
     const { service } = setup();
     await expect(service.recordPoolIncome(officer, { poolId: pool.poolId, amount: 1, reference: 'IBG-1', receivedAt: '2099-01-01' }, pdf())).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('Settlement split: fee, asset owner, PDP and beneficiaries', () => {
+  function splitSetup() {
+    const ctx = setup([], 50000, 0);
+    ctx.prisma.platformSetting.findUnique.mockResolvedValue({ value: '2' });
+    ctx.prisma.assetEngagement.findMany.mockResolvedValue([{ id: 'ENG-1', akad: 'MUSHARAKAH', terms: { profitSharePct: 40, currency: 'MYR' }, startDate: new Date('2026-01-01'), endDate: new Date('2030-12-31'), asset: { ownerUserId: 'USR-OWNER' } }]);
+    ctx.prisma.estateBeneficiary.findMany.mockResolvedValue([{ id: 'BEN-1', ownerUserId: 'USR-B1', name: 'Nur Aina', allocationPercent: new Prisma.Decimal(20) }]);
+    ctx.prisma.payoutDestination.findMany.mockResolvedValue([verified('USR-U11'), verified('USR-B1'), verified('USR-PDP'), verified('USR-OWNER'), { ...verified('USR-B1'), id: 'DEST-BEN-1', estateBeneficiaryId: 'BEN-1' }]);
+    return ctx;
+  }
+
+  it('pays the PDP its costs, keeps 2% of the net profit, and shares the rest with investors, the owner, the PDP and a beneficiary', async () => {
+    const { service } = splitSetup();
+    const preview = await service.preview(officer, { poolId: pool.poolId, year: 2026, quarter: 4 });
+    // Income 40,000: costs 25,000 back to the PDP; net 15,000; fee 2% = 300; 14,700 shared: investors 70% = 10,290, manager 4,410.
+    expect(preview).toMatchObject({ platformFeePct: 2, platformFee: 300, netResult: 15000, investorProfit: 10290, managerProfit: 4410, payoutTotal: 40000, problems: [] });
+    expect(preview.pdp).toMatchObject({ userId: 'USR-PDP', costs: 25000, profit: 2646, issue: null });
+    expect(preview.owners).toEqual([expect.objectContaining({ kind: 'PROFIT', userId: 'USR-OWNER', sharePct: 40, amount: 1764, issue: null })]);
+    const b1 = preview.investors.find((investor) => investor.userId === 'USR-B1')!;
+    expect(b1).toMatchObject({ amount: 7717.5, keeps: 6174 });
+    expect(b1.beneficiaries).toEqual([expect.objectContaining({ beneficiaryId: 'BEN-1', name: 'Nur Aina', amount: 1543.5, destination: expect.objectContaining({ id: 'DEST-BEN-1' }) })]);
+  });
+
+  it('creates a share for each payee, with the beneficiary paid into their own account', async () => {
+    const { service, prisma } = splitSetup();
+    await service.create(officer, { projectId: 'PRJ-1', poolId: pool.poolId, organisationId: 'ORG-FELCRA', countryNodeId: 'CN-MYS', currency: 'MYR', periodName: '2026-Q4', year: 2026, quarter: 4, totalAmount: 10290, allocations: [{ beneficiaryUserId: 'USR-U11', destinationId: 'DEST-USR-U11' }, { beneficiaryUserId: 'USR-B1', destinationId: 'DEST-USR-B1' }] });
+    const rows = prisma.distributionAllocation.create.mock.calls.map(([arg]: [{ data: { recipientType: string; amount: Prisma.Decimal; destinationId: string | null; estateBeneficiaryId: string | null } }]) => [arg.data.recipientType, Number(arg.data.amount), arg.data.destinationId]);
+    expect(rows).toEqual([['INVESTOR', 6174, 'DEST-USR-B1'], ['BENEFICIARY', 1543.5, 'DEST-BEN-1'], ['INVESTOR', 2572.5, 'DEST-USR-U11'], ['PDP_COSTS', 25000, 'DEST-USR-PDP'], ['PDP_PROFIT', 2646, 'DEST-USR-PDP'], ['OWNER_PROFIT', 1764, 'DEST-USR-OWNER']]);
+    expect(prisma.distribution.create).toHaveBeenCalledWith({ data: expect.objectContaining({ platformFeePct: new Prisma.Decimal(2), platformFee: new Prisma.Decimal(300), pdpCostRepayment: new Prisma.Decimal(25000), ownerPayout: new Prisma.Decimal(1764), pdpProfit: new Prisma.Decimal(2646) }) });
+  });
+
+  it('pays only once the whole income is recorded, and keeps the fee in the books', async () => {
+    const { service, prisma, ledger } = splitSetup();
+    const row = { id: 'DIST-1', kind: 'PROFIT', status: 'APPROVED', poolId: pool.poolId, projectId: 'PRJ-1', organisationId: 'ORG-FELCRA', countryNodeId: 'CN-MYS', currency: 'MYR', periodName: '2026-Q4', totalAmount: new Prisma.Decimal(10080), managerProfit: new Prisma.Decimal(4320), platformFeePct: new Prisma.Decimal(1.5), platformFee: new Prisma.Decimal(600), pdpCostRepayment: new Prisma.Decimal(25000), ownerPayout: new Prisma.Decimal(1728), pdpProfit: new Prisma.Decimal(2592), version: 2, createdBy: 'USR-OPS', allocations: [], approvals: [] };
+    // 50,000 of income is recorded but the period pays 40,000: it goes ahead. With 30,000 it would not.
+    prisma.distribution.findUnique.mockResolvedValueOnce(row as never);
+    Object.assign(prisma.distribution, { updateMany: jest.fn(async () => ({ count: 1 })), update: jest.fn(async () => ({})) });
+    Object.assign(prisma, { financialAccount: { findUnique: jest.fn(async () => null) } });
+    await service.process(approver, 'DIST-1');
+    expect(ledger.postInTransaction).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.objectContaining({ transactionType: 'PLATFORM_FEE', idempotencyKey: 'platform-fee:DIST-1', entries: [expect.objectContaining({ amount: 600, direction: 'DEBIT' }), expect.objectContaining({ amount: 600, direction: 'CREDIT' })] }));
+    expect(ledger.postInTransaction).not.toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.objectContaining({ transactionType: 'MANAGER_PROFIT_SHARE' }));
+    const short = setup([], 30000, 0);
+    short.prisma.distribution.findUnique.mockResolvedValueOnce(row as never);
+    await expect(short.service.process(approver, 'DIST-1')).rejects.toThrow(/30000.00 of income is available to pay 40000.00/);
+  });
+
+  it('lets only a Super Admin change the fee, within 0% to 20%', async () => {
+    const { service, prisma } = splitSetup();
+    Object.assign(prisma.platformSetting, { upsert: jest.fn(async () => ({})) });
+    await expect(service.setPlatformFeePct(officer, 2)).rejects.toBeInstanceOf(ForbiddenException);
+    const admin = user('Super Admin', 'ORG-WPM', 'USR-ADM');
+    await expect(service.setPlatformFeePct(admin, 25)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.setPlatformFeePct(admin, 2)).resolves.toEqual({ platformFeePct: 2 });
   });
 });
 

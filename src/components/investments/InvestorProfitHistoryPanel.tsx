@@ -64,9 +64,13 @@ export const InvestorProfitHistoryPanel: React.FC = () => {
                   <td className="p-2">{row.poolName}</td>
                   <td className="p-2 text-right font-bold text-emerald-600">{formatProjectMoney(row.amount, row.currency)}</td>
                   <td className="p-2">
-                    {row.paid
-                      ? <span className="font-bold text-emerald-600">{row.paidAt ? t('Paid to your bank on {date}', { date: date(row.paidAt) }) : t('Paid to your bank')}</span>
-                      : <span className="font-bold text-amber-600">{t('Waiting for payout')}</span>}
+                    {row.toBeneficiary
+                      ? (row.paid
+                        ? <span className="font-bold text-emerald-600">{row.paidAt ? t('Paid to your beneficiary on {date}', { date: date(row.paidAt) }) : t('Paid to your beneficiary')}</span>
+                        : <span className="font-bold text-amber-600">{t('Waiting for payout to your beneficiary')}</span>)
+                      : row.paid
+                        ? <span className="font-bold text-emerald-600">{row.paidAt ? t('Paid to your bank on {date}', { date: date(row.paidAt) }) : t('Paid to your bank')}</span>
+                        : <span className="font-bold text-amber-600">{t('Waiting for payout')}</span>}
                   </td>
                 </tr>
               ))}
