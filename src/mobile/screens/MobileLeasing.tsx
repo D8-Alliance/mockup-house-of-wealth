@@ -31,6 +31,15 @@ const today = () => new Date().toISOString().slice(0, 10);
 const errorText = (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message : fallback);
 
 /** An error, in Malay when the server's English wording is known. */
+/** The review-progress sentence with each marked word shown as a coloured badge: green when done, amber while pending. */
+function reviewProgress(sentence: string, done: Record<string, boolean>, doneText: string, pendingText: string): React.ReactNode {
+  return sentence.split('\u0001').map((part, index) => {
+    if (index % 2 === 0) return part;
+    const ok = done[part];
+    return <span key={part} className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-black align-middle ${ok ? 'bg-emerald-600 text-white' : 'bg-amber-400 text-amber-950'}`}>{ok ? doneText : pendingText}</span>;
+  });
+}
+
 const ErrorNote: React.FC<{ text: string }> = ({ text }) => {
   const { serverText } = useT();
   return <p role="alert" className="rounded-xl bg-rose-50 dark:bg-rose-500/10 p-3 text-xs font-bold text-rose-700 dark:text-rose-300">{serverText(text)}</p>;
@@ -521,7 +530,7 @@ const LeaseDetail: React.FC<{ id: string; onBack: () => void; onOpen: (id: strin
   const waitingText = lease.status === 'PROPOSED'
     ? (lease.canRespond ? t('Your turn: accept, propose other terms or decline.') : lease.awaiting === 'OWNER' ? t('Waiting for the owner to answer.') : t('Waiting for the tenant to answer.'))
     : lease.status === 'ACCEPTED'
-      ? t('Both sides agreed. Waiting for Legal ({legal}) and Shariah ({shariah}) approval.', { legal: lease.legalApprovedAt ? t('done') : t('pending'), shariah: lease.shariahApprovedAt ? t('done') : t('pending') })
+      ? reviewProgress(t('Both sides agreed. Waiting for Legal ({legal}) and Shariah ({shariah}) approval.', { legal: '\u0001L\u0001', shariah: '\u0001S\u0001' }), { L: Boolean(lease.legalApprovedAt), S: Boolean(lease.shariahApprovedAt) }, t('done'), t('pending'))
       : lease.status === 'APPROVED' ? t('Approved. Sign the Ijarah agreement; rent is paid to the owner\'s bank account each month and the owner records it here.') : '';
   const isSuperAdmin = currentRole === 'Super Admin';
   const row = (label: string, value: React.ReactNode) => <div className="flex justify-between gap-3 py-1.5"><dt className="text-slate-500">{label}</dt><dd className="font-bold text-right">{value}</dd></div>;

@@ -487,6 +487,16 @@ export class AssetPartnershipsService {
     return null;
   }
 
+  /**
+   * Whether this reviewer still has a decision to give: their own track (Legal or Shariah) is not decided yet, and
+   * they did not give the other one (the two approvals need different people). A Super Admin may take either open track.
+   */
+  private reviewOpen(actor: AuthenticatedUser, row: { legalApprovedBy: string | null; shariahApprovedBy: string | null }): boolean {
+    const open = (track: 'LEGAL' | 'SHARIAH') => !(track === 'LEGAL' ? row.legalApprovedBy : row.shariahApprovedBy) && (track === 'LEGAL' ? row.shariahApprovedBy : row.legalApprovedBy) !== actor.userId;
+    if (actor.role === 'Super Admin') return open('LEGAL') || open('SHARIAH');
+    return open(SHARIAH_REVIEWERS.has(actor.role) ? 'SHARIAH' : 'LEGAL');
+  }
+
   private trackFor(actor: AuthenticatedUser, requested?: 'LEGAL' | 'SHARIAH'): 'LEGAL' | 'SHARIAH' {
     if (actor.role === 'Super Admin') {
       if (!requested) throw new BadRequestException('Say whether this is the Legal or the Shariah approval.');
@@ -559,7 +569,7 @@ export class AssetPartnershipsService {
       canRespond: row.status === 'PROPOSED' && party !== null && row.awaiting === party,
       // The side whose turn it is declines instead; the proposer may withdraw, and either side after acceptance.
       canWithdraw: party !== null && (row.status === 'ACCEPTED' || (row.status === 'PROPOSED' && row.awaiting !== party)),
-      canReview: reviewer && row.status === 'ACCEPTED' && actor.organisationId !== row.ownerOrganisationId && actor.organisationId !== row.pdpOrganisationId,
+      canReview: reviewer && row.status === 'ACCEPTED' && actor.organisationId !== row.ownerOrganisationId && actor.organisationId !== row.pdpOrganisationId && this.reviewOpen(actor, row),
       akad: row.akad,
       terms: row.terms,
       termsHash: termsHash(row),

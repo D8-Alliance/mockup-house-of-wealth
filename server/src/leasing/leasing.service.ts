@@ -826,6 +826,16 @@ export class LeasingService {
     return null;
   }
 
+  /**
+   * Whether this reviewer still has a decision to give: their own track (Legal or Shariah) is not decided yet, and
+   * they did not give the other one (the two approvals need different people). A Super Admin may take either open track.
+   */
+  private reviewOpen(actor: AuthenticatedUser, row: { legalApprovedBy: string | null; shariahApprovedBy: string | null }): boolean {
+    const open = (track: 'LEGAL' | 'SHARIAH') => !(track === 'LEGAL' ? row.legalApprovedBy : row.shariahApprovedBy) && (track === 'LEGAL' ? row.shariahApprovedBy : row.legalApprovedBy) !== actor.userId;
+    if (actor.role === 'Super Admin') return open('LEGAL') || open('SHARIAH');
+    return open(SHARIAH_REVIEWERS.has(actor.role) ? 'SHARIAH' : 'LEGAL');
+  }
+
   private trackFor(actor: AuthenticatedUser, requested?: 'LEGAL' | 'SHARIAH'): 'LEGAL' | 'SHARIAH' {
     if (actor.role === 'Super Admin') {
       if (!requested) throw new BadRequestException('Say whether this is the Legal or the Shariah approval.');
@@ -930,7 +940,7 @@ export class LeasingService {
       myParty: party,
       canRespond: row.status === 'PROPOSED' && party !== null && row.awaiting === party,
       canWithdraw: party !== null && (row.status === 'ACCEPTED' || (row.status === 'PROPOSED' && row.awaiting !== party)),
-      canReview: reviewer && row.status === 'ACCEPTED' && actor.organisationId !== row.ownerOrganisationId && actor.organisationId !== row.tenantOrganisationId,
+      canReview: reviewer && row.status === 'ACCEPTED' && actor.organisationId !== row.ownerOrganisationId && actor.organisationId !== row.tenantOrganisationId && this.reviewOpen(actor, row),
       canRecordPayment: party === 'OWNER' && ['APPROVED', 'ENDED'].includes(row.status),
       canEnd: party === 'OWNER' && row.status === 'APPROVED',
       canRenew: party === 'TENANT' && row.status === 'APPROVED' && day(row.endDate)! >= day(today)! && !renewal,
